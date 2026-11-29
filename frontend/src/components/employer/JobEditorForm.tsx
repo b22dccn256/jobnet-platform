@@ -8,10 +8,11 @@ import type { Job } from '@/types';
 interface Props {
   initialJob?: Job;
   submitting: boolean;
+  disabled?: boolean;
   onSubmit: (payload: UpsertJobPayload) => void;
 }
 
-export default function JobEditorForm({ initialJob, submitting, onSubmit }: Props) {
+export default function JobEditorForm({ initialJob, submitting, disabled = false, onSubmit }: Props) {
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: () => jobsService.getCategories(),
@@ -26,6 +27,7 @@ export default function JobEditorForm({ initialJob, submitting, onSubmit }: Prop
     <Card style={{ borderRadius: 14 }}>
       <Form
         layout="vertical"
+        disabled={disabled}
         initialValues={{
           title: initialJob?.title,
           category: initialCategory,

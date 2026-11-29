@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AuthUserPayload } from '../../common/interfaces/auth-user.interface';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
+import { UpdateScoringWeightsDto } from './dto/scoring-weights.dto';
 import { RecommendationService } from './recommendation.service';
 
 // Phụ trách: Tuấn
@@ -36,5 +37,18 @@ export class RecommendationController {
     @Query() q: PaginationDto,
   ) {
     return this.service.recommendCandidates(jobId, user, q.page, q.limit);
+  }
+
+  @Patch('jobs/:jobId/weights')
+  @Roles(Role.Employer, Role.Admin)
+  @ApiOperation({
+    summary: 'Tùy chỉnh đầu điểm 9 tiêu chí chấm điểm ứng viên cho tin tuyển dụng (Gói Pro)',
+  })
+  updateWeights(
+    @Param('jobId', ParseObjectIdPipe) jobId: string,
+    @CurrentUser() user: AuthUserPayload,
+    @Body() dto: UpdateScoringWeightsDto,
+  ) {
+    return this.service.updateJobWeights(jobId, user, dto);
   }
 }

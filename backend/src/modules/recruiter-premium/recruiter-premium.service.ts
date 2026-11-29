@@ -1,11 +1,86 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Role } from '../../common/enums/role.enum';
 import { AuthUserPayload } from '../../common/interfaces/auth-user.interface';
 import { CompanyService } from '../companies/companies.service';
+import { Job, JobDocument } from '../jobs/schemas/jobs.schema';
 import { QueryRecruiterPremiumDto } from './dto/recruiter-premium.dto';
 import { RecruiterPremium, RecruiterPremiumDocument } from './schemas/recruiter-premium.schema';
+
+export const FREE_STARTER_POST_LIMIT = 2;
+
+const PACKAGE_POPULATE_FIELDS =
+  'name price durationDays postLimit features allowCandidateSuggestion allowCustomWeights';
+
+interface PopulatedPackageLike {
+  _id?: unknown;
+  name?: string;
+  price?: number;
+  durationDays?: number;
+  postLimit?: number;
+  features?: string[];
+  allowCandidateSuggestion?: boolean;
+  allowCustomWeights?: boolean;
+}
+
+export function isProCustomWeightsPackage(pkg?: unknown): boolean {
+  if (!pkg || typeof pkg !== 'object') return false;
+  const p = pkg as PopulatedPackageLike;
+  if (p.allowCustomWeights === true) return true;
+  if (
+    Array.isArray(p.features) &&
+    p.features.some((f) => /9\s*tiêu\s*chí|tùy\s*chỉnh\s*đầu\s*điểm/i.test(f))
+  ) {
+    return true;
+  }
+  if (p.allowCustomWeights === false) {
+    return false;
+  }
+  return Boolean(
+    (p.price ?? 0) >= 1_000_000 ||
+      (p.postLimit ?? 0) >= 50 ||
+      /\bpro\b/i.test(p.name || ''),
+  );
+}
+
+export function isCandidateSuggestionPackage(pkg?: unknown): boolean {
+  if (!pkg || typeof pkg !== 'object') {
+    return true;
+  }
+  if (isProCustomWeightsPackage(pkg)) return true;
+  const p = pkg as PopulatedPackageLike;
+  if (typeof p.allowCandidateSuggestion === 'boolean') {
+    return p.allowCandidateSuggestion;
+  }
+  if (Array.isArray(p.features) && p.features.length > 0) {
+    if (p.features.some((f) => /gợi\s*ý\s*ứng\s*viên/i.test(f))) return true;
+    if ((p.price ?? 0) > 0 && (p.price ?? 0) < 500_000) return false;
+  }
+  return Boolean((p.price ?? 0) >= 500_000 || (p.postLimit ?? 0) >= 10 || p.price === undefined);
+}
+
+export function getPackageTierRank(pkg?: unknown): number {
+  if (!pkg || typeof pkg !== 'object') return 0;
+  if (isProCustomWeightsPackage(pkg)) return 3;
+  if (isCandidateSuggestionPackage(pkg)) return 2;
+  return 1;
+}
+
+export interface CompanyEntitlementsSummary {
+  active: boolean;
+  subscription: RecruiterPremiumDocument | null;
+  activePackagesCount: number;
+  canSuggestCandidates: boolean;
+  canCustomizeWeights: boolean;
+  totalRemainingPosts: number;
+  hasEverPurchased: boolean;
+  postedJobsCount: number;
+  freeQuotaTotal: number;
+  freeRemainingPosts: number;
+  effectiveRemainingPosts: number;
+  latestEndAt: Date | null;
+}
 
 @Injectable()
 export class RecruiterPremiumService {
@@ -13,6 +88,9 @@ export class RecruiterPremiumService {
     @InjectModel(RecruiterPremium.name)
     private readonly model: Model<RecruiterPremiumDocument>,
     private readonly companyService: CompanyService,
+    @Optional()
+    @InjectModel(Job.name)
+    private readonly jobModel?: Model<JobDocument>,
   ) {}
 
   createPendingOrder(companyId: Types.ObjectId | string, packageId: string, paymentRef: string) {
@@ -25,7 +103,10 @@ export class RecruiterPremiumService {
   }
 
   findByPaymentRef(paymentRef: string) {
-    return this.model.findOne({ paymentRef }).exec();
+    return this.model
+      .findOne({ paymentRef })
+      .populate('package', PACKAGE_POPULATE_FIELDS)
+      .exec();
   }
 
   activateOrder(orderId: Types.ObjectId | string, durationDays: number, postLimit: number) {
@@ -42,7 +123,7 @@ export class RecruiterPremiumService {
         },
         { new: true },
       )
-      .populate('package', 'name price durationDays postLimit features')
+      .populate('package', PACKAGE_POPULATE_FIELDS)
       .exec();
   }
 
@@ -52,26 +133,183 @@ export class RecruiterPremiumService {
       .exec();
   }
 
-  findActiveByCompany(companyId: Types.ObjectId | string) {
-    return this.model
-      .findOne({
+  private sortOrdersByHighestTier(orders: RecruiterPremiumDocument[]): RecruiterPremiumDocument[] {
+    return [...orders].sort((a, b) => {
+      const rankDiff = getPackageTierRank(b.package) - getPackageTierRank(a.package);
+      if (rankDiff !== 0) return rankDiff;
+      const priceA = (a.package as unknown as PopulatedPackageLike)?.price ?? 0;
+      const priceB = (b.package as unknown as PopulatedPackageLike)?.price ?? 0;
+      if (priceB !== priceA) return priceB - priceA;
+      const endA = a.endAt ? new Date(a.endAt).getTime() : 0;
+      const endB = b.endAt ? new Date(b.endAt).getTime() : 0;
+      return endB - endA;
+    });
+  }
+
+  async findActiveOrdersByCompany(companyId: Types.ObjectId | string) {
+    const orders = await this.model
+      .find({
         company: new Types.ObjectId(String(companyId)),
         paymentStatus: 'success',
         endAt: { $gt: new Date() },
-        remainingPosts: { $gt: 0 },
       })
-      .sort({ endAt: -1 })
-      .populate('package', 'name price durationDays postLimit features')
+      .populate('package', PACKAGE_POPULATE_FIELDS)
+      .exec();
+    return this.sortOrdersByHighestTier(orders);
+  }
+
+  async findActiveByCompany(companyId: Types.ObjectId | string) {
+    const sorted = await this.findActiveOrdersByCompany(companyId);
+    return sorted[0] || null;
+  }
+
+  async getCompanyEntitlements(
+    companyId: Types.ObjectId | string,
+    existingJobsCountOverride?: number,
+  ): Promise<CompanyEntitlementsSummary> {
+    const companyObjId = new Types.ObjectId(String(companyId));
+    const [activeOrders, paidOrdersCount, postedJobsCount] = await Promise.all([
+      this.findActiveOrdersByCompany(companyObjId),
+      this.model.countDocuments({ company: companyObjId, paymentStatus: 'success' }),
+      existingJobsCountOverride !== undefined
+        ? Promise.resolve(existingJobsCountOverride)
+        : this.jobModel
+          ? this.jobModel.countDocuments({ company: companyObjId })
+          : Promise.resolve(0),
+    ]);
+
+    const subscription = activeOrders[0] || null;
+    const active = activeOrders.length > 0;
+    const canSuggestCandidates = activeOrders.some((o) =>
+      o.package ? isCandidateSuggestionPackage(o.package) : true,
+    );
+    const canCustomizeWeights = activeOrders.some((o) => isProCustomWeightsPackage(o.package));
+    const totalRemainingPosts = activeOrders.reduce(
+      (sum, o) => sum + Math.max(0, o.remainingPosts ?? 0),
+      0,
+    );
+    const latestEndAt = activeOrders.reduce<Date | null>((latest, o) => {
+      if (!o.endAt) return latest;
+      const dt = new Date(o.endAt);
+      return !latest || dt.getTime() > latest.getTime() ? dt : latest;
+    }, null);
+
+    const hasEverPurchased = paidOrdersCount > 0;
+    const freeRemainingPosts = hasEverPurchased
+      ? 0
+      : Math.max(0, FREE_STARTER_POST_LIMIT - postedJobsCount);
+    const effectiveRemainingPosts = hasEverPurchased ? totalRemainingPosts : freeRemainingPosts;
+
+    return {
+      active,
+      subscription,
+      activePackagesCount: activeOrders.length,
+      canSuggestCandidates,
+      canCustomizeWeights,
+      totalRemainingPosts,
+      hasEverPurchased,
+      postedJobsCount,
+      freeQuotaTotal: FREE_STARTER_POST_LIMIT,
+      freeRemainingPosts,
+      effectiveRemainingPosts,
+      latestEndAt,
+    };
+  }
+
+  async consumePostQuota(companyId: Types.ObjectId | string, existingJobsCountOverride?: number) {
+    const companyObjId = new Types.ObjectId(String(companyId));
+    const now = new Date();
+
+    // 1. Ưu tiên trừ lượt đăng từ gói trả phí còn hạn có hạn sử dụng gần nhất (FIFO theo endAt)
+    const consumedOrder = await this.model
+      .findOneAndUpdate(
+        {
+          company: companyObjId,
+          paymentStatus: 'success',
+          endAt: { $gt: now },
+          remainingPosts: { $gt: 0 },
+        },
+        { $inc: { remainingPosts: -1 } },
+        { sort: { endAt: 1, createdAt: 1 }, new: true },
+      )
+      .exec();
+
+    if (consumedOrder) {
+      return {
+        source: 'package' as const,
+        orderId: consumedOrder._id,
+        remainingPosts: consumedOrder.remainingPosts,
+      };
+    }
+
+    // 2. Nếu không còn lượt trả phí khả dụng, kiểm tra lịch sử mua gói của doanh nghiệp
+    const [paidOrdersCount, unexpiredZeroQuotaCount] = await Promise.all([
+      this.model.countDocuments({ company: companyObjId, paymentStatus: 'success' }),
+      this.model.countDocuments({
+        company: companyObjId,
+        paymentStatus: 'success',
+        endAt: { $gt: now },
+      }),
+    ]);
+
+    if (paidOrdersCount > 0) {
+      if (unexpiredZeroQuotaCount > 0) {
+        throw new ForbiddenException(
+          'Doanh nghiệp đã sử dụng hết số lượt đăng tin của gói hiện tại. Vui lòng mua thêm hoặc nâng cấp gói dịch vụ để đăng tin mới.',
+        );
+      }
+      throw new ForbiddenException(
+        'Gói dịch vụ đăng tin của doanh nghiệp đã hết hạn. Vui lòng gia hạn hoặc mua gói mới để tiếp tục đăng tin tuyển dụng.',
+      );
+    }
+
+    // 3. Doanh nghiệp mới chưa từng mua gói được cấp hạn mức dùng thử khởi tạo (2 tin miễn phí)
+    const jobsCount =
+      existingJobsCountOverride !== undefined
+        ? existingJobsCountOverride
+        : this.jobModel
+          ? await this.jobModel.countDocuments({ company: companyObjId })
+          : 0;
+
+    if (jobsCount >= FREE_STARTER_POST_LIMIT) {
+      throw new ForbiddenException(
+        `Doanh nghiệp đã sử dụng hết ${FREE_STARTER_POST_LIMIT} lượt đăng tin miễn phí khởi tạo. Vui lòng nâng cấp gói dịch vụ để tiếp tục đăng tin tuyển dụng.`,
+      );
+    }
+
+    return {
+      source: 'free' as const,
+      orderId: null,
+      remainingPosts: Math.max(0, FREE_STARTER_POST_LIMIT - jobsCount - 1),
+    };
+  }
+
+  async refundPostQuota(orderId?: Types.ObjectId | string | null) {
+    if (!orderId) return;
+    await this.model
+      .findByIdAndUpdate(orderId, { $inc: { remainingPosts: 1 } })
       .exec();
   }
 
-  async getActiveForUser(userId: string) {
+  async getActiveForUser(userId: string): Promise<CompanyEntitlementsSummary> {
     const company = await this.companyService.findOptionalByUser(userId);
     if (!company) {
-      return { active: false, subscription: null };
+      return {
+        active: false,
+        subscription: null,
+        activePackagesCount: 0,
+        canSuggestCandidates: false,
+        canCustomizeWeights: false,
+        totalRemainingPosts: 0,
+        hasEverPurchased: false,
+        postedJobsCount: 0,
+        freeQuotaTotal: FREE_STARTER_POST_LIMIT,
+        freeRemainingPosts: FREE_STARTER_POST_LIMIT,
+        effectiveRemainingPosts: FREE_STARTER_POST_LIMIT,
+        latestEndAt: null,
+      };
     }
-    const subscription = await this.findActiveByCompany(company._id);
-    return { active: Boolean(subscription), subscription };
+    return this.getCompanyEntitlements(company._id);
   }
 
   async findMyOrders(userId: string, query: QueryRecruiterPremiumDto) {
@@ -88,7 +326,7 @@ export class RecruiterPremiumService {
     const [items, total] = await Promise.all([
       this.model
         .find(filter)
-        .populate('package', 'name price durationDays postLimit')
+        .populate('package', PACKAGE_POPULATE_FIELDS)
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -108,7 +346,7 @@ export class RecruiterPremiumService {
       this.model
         .find(filter)
         .populate('company', 'name logo')
-        .populate('package', 'name price durationDays postLimit')
+        .populate('package', PACKAGE_POPULATE_FIELDS)
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -122,7 +360,7 @@ export class RecruiterPremiumService {
     const doc = await this.model
       .findById(id)
       .populate('company', 'name user')
-      .populate('package', 'name price durationDays postLimit features')
+      .populate('package', PACKAGE_POPULATE_FIELDS)
       .exec();
     if (!doc) throw new NotFoundException('Không tìm thấy đơn gói dịch vụ');
 

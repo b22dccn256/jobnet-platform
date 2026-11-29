@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -13,6 +14,7 @@ import { AuthUserPayload } from '../../common/interfaces/auth-user.interface';
 import { escapeRegex } from '../../common/utils/string.util';
 import { CategoryService } from '../categories/categories.service';
 import { CompanyService } from '../companies/companies.service';
+import { RecruiterPremiumService } from '../recruiter-premium/recruiter-premium.service';
 import { SearchService } from '../search/search.service';
 import { CreateJobDto, EmployerQueryJobDto, QueryJobDto, UpdateJobDto } from './dto/job.dto';
 import { Job, JobDocument } from './schemas/jobs.schema';
@@ -26,6 +28,7 @@ export class JobService {
     private readonly companyService: CompanyService,
     private readonly categoryService: CategoryService,
     private readonly searchService: SearchService,
+    @Optional() private readonly recruiterPremiumService?: RecruiterPremiumService,
   ) {}
 
   private validateSalaryRange(salaryMin?: number, salaryMax?: number) {
@@ -66,15 +69,26 @@ export class JobService {
     }
     this.validateSalaryRange(dto.salaryMin, dto.salaryMax);
 
-    return this.model.create({
-      ...dto,
-      title: dto.title.trim(),
-      skills: this.normalizeSkills(dto.skills) || [],
-      company: company._id,
-      category: dto.category ? new Types.ObjectId(dto.category) : undefined,
-      deadline: dto.deadline ? new Date(dto.deadline) : undefined,
-      status: JobStatus.Pending,
-    });
+    const consumed = this.recruiterPremiumService
+      ? await this.recruiterPremiumService.consumePostQuota(company._id)
+      : null;
+
+    try {
+      return await this.model.create({
+        ...dto,
+        title: dto.title.trim(),
+        skills: this.normalizeSkills(dto.skills) || [],
+        company: company._id,
+        category: dto.category ? new Types.ObjectId(dto.category) : undefined,
+        deadline: dto.deadline ? new Date(dto.deadline) : undefined,
+        status: JobStatus.Pending,
+      });
+    } catch (error) {
+      if (consumed?.orderId && this.recruiterPremiumService) {
+        await this.recruiterPremiumService.refundPostQuota(consumed.orderId);
+      }
+      throw error;
+    }
   }
 
   async findPublic(query: QueryJobDto) {

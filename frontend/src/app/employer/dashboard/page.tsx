@@ -117,17 +117,60 @@ export default function EmployerDashboardPage() {
           </span>
           <div>
             <div className="sugg-kpi-card__label">Gói dịch vụ đăng tin</div>
-            <div style={{ marginTop: 4 }}>
+            <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 4 }}>
               {activeSub?.active ? (
-                <Tag color="success" style={{ margin: 0 }}>
-                  Còn {activeSub.subscription?.remainingPosts} lượt đăng
-                </Tag>
-              ) : (
+                <>
+                  <strong style={{ fontSize: 14, color: '#0f172a' }}>
+                    {activeSub.subscription?.package &&
+                    typeof activeSub.subscription.package === 'object'
+                      ? activeSub.subscription.package.name
+                      : 'Gói Premium'}
+                  </strong>
+                  <Space size={6} wrap>
+                    {(activeSub.effectiveRemainingPosts ??
+                      activeSub.subscription?.remainingPosts ??
+                      0) > 0 ? (
+                      <Tag color="success" style={{ margin: 0 }}>
+                        Còn{' '}
+                        {activeSub.effectiveRemainingPosts ??
+                          activeSub.subscription?.remainingPosts}{' '}
+                        lượt đăng
+                        {(activeSub.activePackagesCount ?? 0) > 1
+                          ? ` (${activeSub.activePackagesCount} gói)`
+                          : ''}
+                      </Tag>
+                    ) : (
+                      <Link href="/employer/upgrade">
+                        <Tag color="warning" style={{ margin: 0, cursor: 'pointer' }}>
+                          Hết lượt đăng · Mua thêm &rarr;
+                        </Tag>
+                      </Link>
+                    )}
+                    {activeSub.canCustomizeWeights && (
+                      <Tag color="purple" style={{ margin: 0 }}>
+                        Custom 9 tiêu chí
+                      </Tag>
+                    )}
+                  </Space>
+                </>
+              ) : activeSub?.hasEverPurchased ? (
                 <Link href="/employer/upgrade">
-                  <Tag color="warning" style={{ margin: 0, cursor: 'pointer' }}>
-                    Nâng cấp gói Premium &rarr;
+                  <Tag color="error" style={{ margin: 0, cursor: 'pointer' }}>
+                    Gói đã hết hạn · Gia hạn &rarr;
                   </Tag>
                 </Link>
+              ) : (
+                <Space size={6} wrap>
+                  <Tag color="blue" style={{ margin: 0 }}>
+                    Miễn phí: Còn {activeSub?.freeRemainingPosts ?? 2}/
+                    {activeSub?.freeQuotaTotal ?? 2} lượt
+                  </Tag>
+                  <Link href="/employer/upgrade">
+                    <Tag color="warning" style={{ margin: 0, cursor: 'pointer' }}>
+                      Nâng cấp gói &rarr;
+                    </Tag>
+                  </Link>
+                </Space>
               )}
             </div>
           </div>

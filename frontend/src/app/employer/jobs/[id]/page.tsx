@@ -21,7 +21,9 @@ export default function EmployerEditJobPage({ params }: { params: { id: string }
     mutationFn: (payload: UpsertJobPayload) => jobsService.updateJob(params.id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myEmployerJobs'] });
-      message.success('Đã cập nhật tin tuyển dụng');
+      queryClient.invalidateQueries({ queryKey: ['job', params.id] });
+      queryClient.invalidateQueries({ queryKey: ['recommendedCandidates', params.id] });
+      message.success('Đã cập nhật tin tuyển dụng (đang chờ duyệt lại)');
       router.push('/employer/jobs');
     },
     onError: (err) => message.error(getErrorMessage(err, 'Cập nhật thất bại')),

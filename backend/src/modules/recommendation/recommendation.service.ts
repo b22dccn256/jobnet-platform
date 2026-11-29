@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -18,8 +19,32 @@ import {
   WorkExperience,
   WorkExperienceDocument,
 } from '../profile/work-experiences/schemas/work-experiences.schema';
-import { RecruiterPremiumService } from '../recruiter-premium/recruiter-premium.service';
+import {
+  isCandidateSuggestionPackage,
+  isProCustomWeightsPackage,
+  RecruiterPremiumService,
+} from '../recruiter-premium/recruiter-premium.service';
 import { User, UserDocument } from '../users/schemas/users.schema';
+import { UpdateScoringWeightsDto } from './dto/scoring-weights.dto';
+import {
+  DEFAULT_SCORE_WEIGHTS,
+  normalizeWeightsTo105,
+  sanitizeExactWeights,
+  SCORE_KEYS,
+  ScoreBreakdown,
+  sumScoreWeights,
+  TOTAL_SCORE_BUDGET,
+} from './scoring-weights.util';
+
+export {
+  DEFAULT_SCORE_WEIGHTS,
+  normalizeWeightsTo105,
+  sanitizeExactWeights,
+  SCORE_KEYS,
+  ScoreBreakdown,
+  sumScoreWeights,
+  TOTAL_SCORE_BUDGET,
+};
 
 export interface CandidateProfileBundle {
   user: {
@@ -61,19 +86,10 @@ export interface JobScoringInput {
   education?: string;
   salaryMin?: number;
   salaryMax?: number;
+  scoringWeights?: Partial<ScoreBreakdown>;
 }
 
-export interface ScoreBreakdown {
-  skills: number;
-  experience: number;
-  level: number;
-  projects: number;
-  title: number;
-  salary: number;
-  location: number;
-  education: number;
-  profileQuality: number;
-}
+export const TOTAL_SCORE_CAP = TOTAL_SCORE_BUDGET;
 
 const LEVEL_RANK: Record<string, number> = {
   intern: 0,
@@ -91,8 +107,6 @@ const EXPECTED_YEARS_BY_LEVEL: Record<string, number> = {
 
 @Injectable()
 export class RecommendationService {
-  private readonly maxScore = 105;
-
   constructor(
     @InjectModel(Job.name) private readonly jobModel: Model<JobDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
@@ -114,6 +128,44 @@ export class RecommendationService {
 
   normalize(text = ''): string {
     return normalizeVietnamese(text);
+  }
+
+  canPackageCustomizeWeights(pkg?: unknown): boolean {
+    return isProCustomWeightsPackage(pkg);
+  }
+
+  private async resolveCompanyAccess(companyId?: Types.ObjectId | null): Promise<{
+    active: boolean;
+    canSuggestCandidates: boolean;
+    canCustomizeWeights: boolean;
+  }> {
+    if (!companyId) {
+      return { active: false, canSuggestCandidates: false, canCustomizeWeights: false };
+    }
+    const svc = this.recruiterPremiumService as RecruiterPremiumService & {
+      getCompanyEntitlements?: RecruiterPremiumService['getCompanyEntitlements'];
+    };
+    if (typeof svc.getCompanyEntitlements === 'function') {
+      const ent = await svc.getCompanyEntitlements(companyId);
+      return {
+        active: ent.active,
+        canSuggestCandidates: ent.canSuggestCandidates,
+        canCustomizeWeights: ent.canCustomizeWeights,
+      };
+    }
+    const activeSub = await this.recruiterPremiumService.findActiveByCompany(companyId);
+    if (!activeSub) {
+      return { active: false, canSuggestCandidates: false, canCustomizeWeights: false };
+    }
+    return {
+      active: true,
+      canSuggestCandidates: activeSub.package ? isCandidateSuggestionPackage(activeSub.package) : true,
+      canCustomizeWeights: isProCustomWeightsPackage(activeSub.package),
+    };
+  }
+
+  sanitizeWeights(raw?: Partial<Record<keyof ScoreBreakdown, unknown>> | null): ScoreBreakdown {
+    return normalizeWeightsTo105(raw);
   }
 
   private tokenize(text = ''): string[] {
@@ -142,14 +194,19 @@ export class RecommendationService {
   }
 
   /**
-   * Thuật toán chấm điểm ứng viên (tối đa 105 điểm):
+   * Thuật toán chấm điểm ứng viên (mặc định 105 điểm, hỗ trợ trọng số tùy chỉnh theo gói Pro):
    * kỹ năng 35 | kinh nghiệm 25 | cấp độ 10 | dự án 10 | chức danh 5 |
    * lương 5 | địa điểm 5 | học vấn 5 | chất lượng hồ sơ 5
    */
-  scoreCandidateForJob(job: JobScoringInput, bundle: CandidateProfileBundle) {
+  scoreCandidateForJob(
+    job: JobScoringInput,
+    bundle: CandidateProfileBundle,
+    customWeights?: Partial<ScoreBreakdown> | null,
+  ) {
     const { user, educations, workExperiences, projects } = bundle;
+    const weights = customWeights ? this.sanitizeWeights(customWeights) : DEFAULT_SCORE_WEIGHTS;
 
-    // 1. Kỹ năng (35 điểm)
+    // 1. Kỹ năng (cơ sở 35 điểm)
     const candidateSkillsNorm = new Set<string>(
       [
         ...(user.skills || []),
@@ -174,7 +231,7 @@ export class RecommendationService {
       skillsScore = Math.round((matchedCount / jobSkills.length) * 35);
     }
 
-    // 2. Kinh nghiệm (25 điểm)
+    // 2. Kinh nghiệm (cơ sở 25 điểm)
     const expYears = this.calculateTotalExperienceYears(workExperiences);
     const expectedYears = EXPECTED_YEARS_BY_LEVEL[job.level || 'junior'] ?? 1;
     let yearsPoints = 0;
@@ -191,7 +248,7 @@ export class RecommendationService {
     const relevancePoints = workExperiences.length > 0 ? Math.min(7, expOverlap * 2 + 1) : 0;
     const experienceScore = Math.min(25, yearsPoints + relevancePoints);
 
-    // 3. Cấp độ (10 điểm)
+    // 3. Cấp độ (cơ sở 10 điểm)
     let levelScore = 4;
     if (user.desiredLevel && job.level) {
       const diff = Math.abs(
@@ -200,7 +257,7 @@ export class RecommendationService {
       levelScore = diff === 0 ? 10 : diff === 1 ? 6 : 2;
     }
 
-    // 4. Dự án (10 điểm)
+    // 4. Dự án (cơ sở 10 điểm)
     const baseProjectPoints = Math.min(2, projects.length) * 3;
     const projectTechs = projects
       .flatMap((p) => p.technologies || [])
@@ -212,11 +269,14 @@ export class RecommendationService {
       projects.length === 0
         ? 0
         : jobSkills.length > 0
-          ? Math.min(4, Math.round((projectMatches / jobSkills.length) * 4) + (projectMatches > 0 ? 1 : 0))
+          ? Math.min(
+              4,
+              Math.round((projectMatches / jobSkills.length) * 4) + (projectMatches > 0 ? 1 : 0),
+            )
           : 2;
     const projectsScore = Math.min(10, baseProjectPoints + projectBonus);
 
-    // 5. Chức danh (5 điểm)
+    // 5. Chức danh (cơ sở 5 điểm)
     let titleScore = 0;
     if (user.desiredTitle && job.title) {
       const targetTokens = new Set(this.tokenize(job.title));
@@ -227,7 +287,7 @@ export class RecommendationService {
       }
     }
 
-    // 6. Mức lương (5 điểm)
+    // 6. Mức lương (cơ sở 5 điểm)
     let salaryScore = 5;
     const jobCap = job.salaryMax || job.salaryMin;
     if (user.desiredSalaryMin && jobCap) {
@@ -240,7 +300,7 @@ export class RecommendationService {
       }
     }
 
-    // 7. Địa điểm (5 điểm)
+    // 7. Địa điểm (cơ sở 5 điểm)
     let locationScore = 2;
     if (job.workMode === 'remote') {
       locationScore = 5;
@@ -250,7 +310,7 @@ export class RecommendationService {
       locationScore = candLoc.includes(jobLoc) || jobLoc.includes(candLoc) ? 5 : 0;
     }
 
-    // 8. Học vấn (5 điểm)
+    // 8. Học vấn (cơ sở 5 điểm)
     let educationScore = 0;
     if (educations.length > 0) {
       educationScore = 3;
@@ -258,12 +318,16 @@ export class RecommendationService {
       const eduText = this.normalize(
         educations.map((e) => `${e.degree || ''} ${e.major || ''}`).join(' '),
       );
-      if (!jobEdu || eduText.includes(jobEdu) || jobEdu.includes('dai hoc') && eduText.includes('ky su')) {
+      if (
+        !jobEdu ||
+        eduText.includes(jobEdu) ||
+        (jobEdu.includes('dai hoc') && eduText.includes('ky su'))
+      ) {
         educationScore = 5;
       }
     }
 
-    // 9. Chất lượng hồ sơ (5 điểm – theo Bảng 1.1: ảnh đại diện, mô tả cá nhân, xác thực tài khoản, kinh nghiệm, kỹ năng/học vấn)
+    // 9. Chất lượng hồ sơ (cơ sở 5 điểm)
     const qualityChecks = [
       Boolean(user.avatar),
       Boolean(user.bio),
@@ -273,7 +337,7 @@ export class RecommendationService {
     ];
     const profileQualityScore = qualityChecks.filter(Boolean).length;
 
-    const breakdown: ScoreBreakdown = {
+    const rawBreakdown: ScoreBreakdown = {
       skills: skillsScore,
       experience: experienceScore,
       level: levelScore,
@@ -285,12 +349,21 @@ export class RecommendationService {
       profileQuality: profileQualityScore,
     };
 
-    const totalScore = Object.values(breakdown).reduce((sum, v) => sum + v, 0);
-    const percent = Math.min(100, Math.round((totalScore / this.maxScore) * 100));
+    const breakdown: ScoreBreakdown = { ...rawBreakdown };
+    for (const key of SCORE_KEYS) {
+      const baseMax = DEFAULT_SCORE_WEIGHTS[key];
+      const targetMax = weights[key];
+      breakdown[key] =
+        targetMax === baseMax ? rawBreakdown[key] : Math.round((rawBreakdown[key] / baseMax) * targetMax);
+    }
+
+    const maxScore = SCORE_KEYS.reduce((sum, key) => sum + weights[key], 0);
+    const totalScore = SCORE_KEYS.reduce((sum, key) => sum + breakdown[key], 0);
+    const percent = maxScore > 0 ? Math.min(100, Math.round((totalScore / maxScore) * 100)) : 0;
 
     return {
       totalScore,
-      maxScore: this.maxScore,
+      maxScore,
       percent,
       rank: this.classify(percent),
       breakdown,
@@ -361,6 +434,8 @@ export class RecommendationService {
     const job = await this.jobModel.findById(jobId).populate('company', 'user name').lean().exec();
     if (!job) throw new NotFoundException('Không tìm thấy tin tuyển dụng');
 
+    let canCustomizeWeights = actor.role === Role.Admin;
+
     if (actor.role !== Role.Admin) {
       const ownerId = (job.company as unknown as { user?: Types.ObjectId })?.user;
       if (!ownerId || String(ownerId) !== actor.userId) {
@@ -368,30 +443,120 @@ export class RecommendationService {
       }
 
       const companyId = (job.company as unknown as { _id?: Types.ObjectId })?._id;
-      const activeSub = companyId
-        ? await this.recruiterPremiumService.findActiveByCompany(companyId)
-        : null;
-      if (!activeSub) {
+      const access = await this.resolveCompanyAccess(companyId);
+      if (!access.active) {
         throw new ForbiddenException(
-          'Tính năng gợi ý ứng viên yêu cầu gói nhà tuyển dụng Premium đang hoạt động',
+          'Tính năng gợi ý ứng viên yêu cầu gói dịch vụ nhà tuyển dụng đang hoạt động (từ Gói Tăng Tốc Tuyển Dụng hoặc Gói Doanh Nghiệp Pro).',
         );
       }
+      if (!access.canSuggestCandidates) {
+        throw new ForbiddenException(
+          'Gói dịch vụ hiện tại chưa bao gồm Gợi ý ứng viên thông minh (105đ). Vui lòng nâng cấp lên Gói Tăng Tốc Tuyển Dụng hoặc Gói Doanh Nghiệp Pro.',
+        );
+      }
+      canCustomizeWeights = access.canCustomizeWeights;
     }
+
+    const hasSavedCustom =
+      canCustomizeWeights &&
+      Boolean(job.scoringWeights && Object.keys(job.scoringWeights).length > 0);
+    const effectiveWeights = hasSavedCustom
+      ? this.sanitizeWeights(job.scoringWeights as Partial<ScoreBreakdown>)
+      : { ...DEFAULT_SCORE_WEIGHTS };
+    const maxScore = SCORE_KEYS.reduce((sum, key) => sum + effectiveWeights[key], 0);
 
     const bundles = await this.loadCandidateBundles();
     const scored = bundles
       .map((bundle) => {
-        const scoreResult = this.scoreCandidateForJob(job, bundle);
+        const scoreResult = this.scoreCandidateForJob(job, bundle, effectiveWeights);
         return {
           candidate: bundle.user,
           ...scoreResult,
         };
       })
-      .sort((a, b) => b.totalScore - a.totalScore);
+      .sort((a, b) => b.percent - a.percent || b.totalScore - a.totalScore);
 
     const total = scored.length;
     const items = scored.slice((page - 1) * limit, page * limit);
-    return { jobId, page, limit, total, items };
+    return {
+      jobId,
+      page,
+      limit,
+      total,
+      canCustomizeWeights,
+      isCustomApplied: hasSavedCustom,
+      weights: effectiveWeights,
+      defaultWeights: DEFAULT_SCORE_WEIGHTS,
+      maxScore,
+      items,
+    };
+  }
+
+  async updateJobWeights(
+    jobId: string,
+    actor: AuthUserPayload,
+    dto: UpdateScoringWeightsDto,
+  ) {
+    const job = await this.jobModel.findById(jobId).populate('company', 'user name').lean().exec();
+    if (!job) throw new NotFoundException('Không tìm thấy tin tuyển dụng');
+
+    if (actor.role !== Role.Admin) {
+      const ownerId = (job.company as unknown as { user?: Types.ObjectId })?.user;
+      if (!ownerId || String(ownerId) !== actor.userId) {
+        throw new ForbiddenException('Bạn không có quyền cấu hình tin tuyển dụng này');
+      }
+
+      const companyId = (job.company as unknown as { _id?: Types.ObjectId })?._id;
+      const access = await this.resolveCompanyAccess(companyId);
+      if (!access.active || !access.canCustomizeWeights) {
+        throw new ForbiddenException(
+          'Tính năng tùy chỉnh đầu điểm 9 tiêu chí chỉ dành cho gói cao cấp (Doanh Nghiệp Pro). Vui lòng nâng cấp gói dịch vụ để mở khóa.',
+        );
+      }
+    }
+
+    if (dto.reset) {
+      await this.jobModel.findByIdAndUpdate(jobId, { $unset: { scoringWeights: 1 } }).exec();
+      return this.recommendCandidates(jobId, actor, 1, 20);
+    }
+
+    const base =
+      job.scoringWeights && typeof job.scoringWeights === 'object'
+        ? this.sanitizeWeights(job.scoringWeights as Partial<ScoreBreakdown>)
+        : { ...DEFAULT_SCORE_WEIGHTS };
+
+    const merged: Partial<Record<keyof ScoreBreakdown, unknown>> = { ...base };
+    for (const key of SCORE_KEYS) {
+      if (dto[key] !== undefined) {
+        merged[key] = dto[key];
+      }
+    }
+
+    const nextWeights = sanitizeExactWeights(merged, base);
+    const total = sumScoreWeights(nextWeights);
+    if (total !== TOTAL_SCORE_BUDGET) {
+      const diff = total - TOTAL_SCORE_BUDGET;
+      const hint =
+        diff > 0
+          ? `đang vượt ${diff} điểm`
+          : `đang thiếu ${Math.abs(diff)} điểm`;
+      throw new BadRequestException(
+        `Tổng đầu điểm của 9 tiêu chí phải bằng đúng ${TOTAL_SCORE_BUDGET} điểm (hiện tại ${total} điểm, ${hint}).`,
+      );
+    }
+
+    const isIdenticalToDefault = SCORE_KEYS.every(
+      (k) => nextWeights[k] === DEFAULT_SCORE_WEIGHTS[k],
+    );
+    if (isIdenticalToDefault) {
+      await this.jobModel.findByIdAndUpdate(jobId, { $unset: { scoringWeights: 1 } }).exec();
+    } else {
+      await this.jobModel
+        .findByIdAndUpdate(jobId, { $set: { scoringWeights: nextWeights } })
+        .exec();
+    }
+
+    return this.recommendCandidates(jobId, actor, 1, 20);
   }
 
   async recommendJobsForCandidate(userId: string, page = 1, limit = 10) {

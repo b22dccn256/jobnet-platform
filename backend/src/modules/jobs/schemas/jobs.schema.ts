@@ -53,6 +53,9 @@ export class Job {
 
   @Prop()
   rejectReason: string;
+
+  @Prop({ type: Object })
+  scoringWeights?: Record<string, number>;
 }
 
 export const JobSchema = SchemaFactory.createForClass(Job);

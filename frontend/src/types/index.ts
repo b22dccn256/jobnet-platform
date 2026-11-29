@@ -89,6 +89,7 @@ export interface Job {
   deadline?: string;
   status: JobStatus;
   rejectReason?: string;
+  scoringWeights?: Partial<ScoreBreakdown>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -112,6 +113,8 @@ export interface PremiumPackage {
   durationDays: number;
   postLimit: number;
   features: string[];
+  allowCandidateSuggestion?: boolean;
+  allowCustomWeights?: boolean;
 }
 
 export interface RecruiterPremium {
@@ -124,6 +127,21 @@ export interface RecruiterPremium {
   paymentRef: string;
   paymentStatus: 'pending' | 'success' | 'failed';
   createdAt?: string;
+}
+
+export interface ActivePremiumStatus {
+  active: boolean;
+  subscription: RecruiterPremium | null;
+  activePackagesCount?: number;
+  canSuggestCandidates?: boolean;
+  canCustomizeWeights?: boolean;
+  totalRemainingPosts?: number;
+  hasEverPurchased?: boolean;
+  postedJobsCount?: number;
+  freeQuotaTotal?: number;
+  freeRemainingPosts?: number;
+  effectiveRemainingPosts?: number;
+  latestEndAt?: string | null;
 }
 
 export interface ScoreBreakdown {
@@ -145,6 +163,19 @@ export interface CandidateRecommendationItem {
   percent: number;
   rank: 'EXCELLENT' | 'GOOD' | 'FAIR' | 'WEAK';
   breakdown: ScoreBreakdown;
+}
+
+export interface CandidateRecommendationResponse {
+  jobId: string;
+  total: number;
+  page?: number;
+  limit?: number;
+  canCustomizeWeights?: boolean;
+  isCustomApplied?: boolean;
+  weights?: ScoreBreakdown;
+  defaultWeights?: ScoreBreakdown;
+  maxScore?: number;
+  items: CandidateRecommendationItem[];
 }
 
 export interface JobRecommendationItem {

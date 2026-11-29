@@ -1,0 +1,29 @@
+Bố cục: 
+- Giao diện quản trị 
+- Thêm giao diện tối (nếu được)
+
+1. Tài khoản Ứng viên
+- Tạo và quản lý CV (v)
+- Xuất CV sang PDF (v)
+- Chia sẻ CV công khai (v)
+- Tìm và lọc việc làm (v)
+- Ứng tuyển và rút đơn (v)
+- Gợi ý công việc phù hợp (với độ phù hợp theo phần trăm) (v)
+- Lưu tin việc làm (v)
+- Trợ lý AI tìm việc (xxx)
+- Tìm hiểu và theo dõi công ty (v)
+- Thống kê thị trường việc làm (v) - mở rộng dựa trên bài báo, tin tức,...
+
+2. Tài khoản Nhà tuyển dụng
+- Tổng quan trang tuyển dụng (v)
+- Đăng tin tuyển dụng mới (v)
+- Quản lý danh sách tin tuyển dụng (v)
+- Quản lý hồ sơ ứng viên (v)
+- Gợi ý chấm điểm thông minh (105) - Chưa rõ ràng - Cần thêm thanh điều chỉnh số điểm trên từng hạng mục đánh giá (cần sửa nếu được)các chêt
+- Mua gói dịch vụ và Thanh toán VNPay - Chưa check
+
+3. Tài khoản Quản trị viên
+- Báo cáo và thống kê toàn hệ thống (v)
+- Kiểm tra và duyệt tin tuyển dụng (v)
+- Quản trị người dùng và phân quyền (v)
+- Quản lý gói dịch vụ đăng tin (v)

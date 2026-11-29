@@ -19,6 +19,12 @@ export class PremiumPackage {
 
   @Prop({ type: [String], default: [] })
   features: string[];
+
+  @Prop({ type: Boolean })
+  allowCandidateSuggestion?: boolean;
+
+  @Prop({ type: Boolean })
+  allowCustomWeights?: boolean;
 }
 
 export const PremiumPackageSchema = SchemaFactory.createForClass(PremiumPackage);

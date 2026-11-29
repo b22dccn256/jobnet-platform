@@ -5,9 +5,11 @@ import { describe, it } from 'node:test';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { Role } from '../src/common/enums/role.enum';
+import { JobService } from '../src/modules/jobs/jobs.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { PaymentService } from '../src/modules/payments/payments.service';
 import { RecommendationService } from '../src/modules/recommendation/recommendation.service';
+import { RecruiterPremiumService } from '../src/modules/recruiter-premium/recruiter-premium.service';
 import { SearchService } from '../src/modules/search/search.service';
 import { StorageService } from '../src/modules/storage/storage.service';
 
@@ -258,7 +260,17 @@ describe('Phase 3 Recommendation & Notifications', () => {
     };
 
     let activeSub: Record<string, unknown> | null = null;
-    const jobModel = { findById: () => makeQuery(jobDoc) };
+    const jobModel = {
+      findById: () => makeQuery(jobDoc),
+      findByIdAndUpdate: (_id: string, update: { $set?: { scoringWeights?: Record<string, number> }; $unset?: { scoringWeights?: number } }) => {
+        if (update.$unset?.scoringWeights) {
+          delete (jobDoc as Record<string, unknown>).scoringWeights;
+        } else if (update.$set?.scoringWeights) {
+          (jobDoc as Record<string, unknown>).scoringWeights = update.$set.scoringWeights;
+        }
+        return makeQuery(jobDoc);
+      },
+    };
     const emptyModel = { find: () => makeQuery([]) };
     const recruiterPremiumService = { findActiveByCompany: async () => activeSub };
 
@@ -333,13 +345,285 @@ describe('Phase 3 Recommendation & Notifications', () => {
       ForbiddenException,
     );
 
-    activeSub = { _id: 'sub1', remainingPosts: 5 };
+    activeSub = { _id: 'sub1', remainingPosts: 5, package: { price: 699000, postLimit: 15, allowCustomWeights: false } };
     const result = await service.recommendCandidates('job1', {
       userId: employerId,
       email: 'emp@test.local',
       role: Role.Employer,
     });
     assert.equal(result.total, 0);
+    assert.equal(result.canCustomizeWeights, false);
+    assert.equal(result.maxScore, 105);
+
+    // Non-Pro package cannot customize 9-criteria weights
+    await assert.rejects(
+      () =>
+        service.updateJobWeights(
+          'job1',
+          { userId: employerId, email: 'emp@test.local', role: Role.Employer },
+          { skills: 50, experience: 30 },
+        ),
+      ForbiddenException,
+    );
+
+    // Pro package unlocks custom weights with strict 105-point save validation (no auto-rebalancing)
+    activeSub = { _id: 'sub2', remainingPosts: 50, package: { price: 1499000, postLimit: 50, allowCustomWeights: true } };
+
+    // Saving weights that do NOT sum to 105 (e.g. changing skills=50 alone -> sum=120, or sum=95) MUST be rejected with BadRequestException
+    await assert.rejects(
+      () =>
+        service.updateJobWeights(
+          'job1',
+          { userId: employerId, email: 'emp@test.local', role: Role.Employer },
+          { skills: 50 },
+        ),
+      BadRequestException,
+    );
+    await assert.rejects(
+      () =>
+        service.updateJobWeights(
+          'job1',
+          { userId: employerId, email: 'emp@test.local', role: Role.Employer },
+          { skills: 25, experience: 25, level: 10, projects: 10, title: 5, salary: 5, location: 5, education: 5, profileQuality: 5 },
+        ),
+      BadRequestException,
+    );
+
+    // Exact 105-point custom configuration saves cleanly without altering any chosen criterion
+    const updatedRes = await service.updateJobWeights(
+      'job1',
+      { userId: employerId, email: 'emp@test.local', role: Role.Employer },
+      { skills: 48, experience: 20, projects: 20, level: 6, title: 2, salary: 4, location: 3, education: 0, profileQuality: 2 },
+    );
+    assert.equal(updatedRes.canCustomizeWeights, true);
+    assert.equal(updatedRes.isCustomApplied, true);
+    assert.equal(updatedRes.maxScore, 105);
+    assert.equal(updatedRes.weights.skills, 48);
+    assert.equal(updatedRes.weights.projects, 20);
+    assert.equal(updatedRes.weights.education, 0);
+
+    const customStrong = service.scoreCandidateForJob(jobDoc, {
+      user: {
+        _id: 'c1',
+        email: 'strong@test.local',
+        skills: ['TypeScript', 'NestJS', 'MongoDB'],
+        desiredLevel: 'junior',
+      },
+      educations: [],
+      workExperiences: [
+        {
+          position: 'Backend NestJS Developer',
+          startDate: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000),
+          description: 'NestJS API',
+        },
+      ],
+      projects: [{ name: 'JobNet', technologies: ['NestJS', 'MongoDB'] }],
+      coursesCount: 0,
+      languagesCount: 0,
+    }, updatedRes.weights);
+    assert.equal(customStrong.maxScore, 105);
+    assert.equal(customStrong.breakdown.skills, 48);
+
+    const resetRes = await service.updateJobWeights(
+      'job1',
+      { userId: employerId, email: 'emp@test.local', role: Role.Employer },
+      { reset: true },
+    );
+    assert.equal(resetRes.isCustomApplied, false);
+    assert.equal(resetRes.maxScore, 105);
+
+    // Legacy Pro package without allowCustomWeights field (pre-migration DB document) still unlocks custom weights
+    activeSub = {
+      _id: 'subLegacyPro',
+      remainingPosts: 50,
+      package: { name: 'Gói Doanh Nghiệp Pro', price: 1499000, postLimit: 50 },
+    };
+    const legacyProRes = await service.recommendCandidates('job1', {
+      userId: employerId,
+      email: 'emp@test.local',
+      role: Role.Employer,
+    });
+    assert.equal(legacyProRes.canCustomizeWeights, true);
+
+    // Basic SME package (299k, 5 posts, no suggestion feature) only grants job posts, not AI candidate suggestions
+    activeSub = {
+      _id: 'subBasic',
+      remainingPosts: 5,
+      package: {
+        name: 'Gói Cơ Bản SME',
+        price: 299000,
+        postLimit: 5,
+        features: ['Đăng tối đa 5 tin/tháng', 'Hiển thị nhãn Xác thực SME'],
+      },
+    };
+    await assert.rejects(
+      () =>
+        service.recommendCandidates('job1', {
+          userId: employerId,
+          email: 'emp@test.local',
+          role: Role.Employer,
+        }),
+      ForbiddenException,
+    );
+  });
+
+  it('RecruiterPremiumService + JobService enforce multi-order Pro union, FIFO post consumption, and time-based entitlements', async () => {
+    const employerId = new Types.ObjectId().toString();
+    const companyId = new Types.ObjectId();
+    const now = Date.now();
+
+    interface FakeOrder {
+      _id: string;
+      company: Types.ObjectId;
+      paymentStatus: string;
+      endAt: Date;
+      remainingPosts: number;
+      package: {
+        _id: string;
+        name: string;
+        price: number;
+        durationDays: number;
+        postLimit: number;
+        features?: string[];
+        allowCandidateSuggestion?: boolean;
+        allowCustomWeights?: boolean;
+      };
+    }
+
+    let orders: FakeOrder[] = [];
+    let companyJobCount = 0;
+
+    const premiumModel = {
+      find: () =>
+        makeQuery(
+          orders.filter(
+            (o) => o.paymentStatus === 'success' && o.endAt.getTime() > Date.now(),
+          ),
+        ),
+      countDocuments: async (filter: { endAt?: unknown }) => {
+        if (filter.endAt) {
+          return orders.filter(
+            (o) => o.paymentStatus === 'success' && o.endAt.getTime() > Date.now(),
+          ).length;
+        }
+        return orders.filter((o) => o.paymentStatus === 'success').length;
+      },
+      findOneAndUpdate: () => {
+        const candidates = orders
+          .filter(
+            (o) =>
+              o.paymentStatus === 'success' &&
+              o.endAt.getTime() > Date.now() &&
+              o.remainingPosts > 0,
+          )
+          .sort((a, b) => a.endAt.getTime() - b.endAt.getTime());
+        const target = candidates[0] || null;
+        if (target) {
+          target.remainingPosts -= 1;
+        }
+        return makeQuery(target);
+      },
+      findByIdAndUpdate: (id: string) => {
+        const target = orders.find((o) => o._id === id) || null;
+        if (target) target.remainingPosts += 1;
+        return makeQuery(target);
+      },
+    };
+    const companyService = {
+      findOptionalByUser: async () => ({ _id: companyId, user: employerId }),
+    };
+    const jobModel = {
+      countDocuments: async () => companyJobCount,
+      create: async (data: Record<string, unknown>) => {
+        companyJobCount += 1;
+        return { _id: `job-${companyJobCount}`, ...data };
+      },
+    };
+
+    const premiumService = new RecruiterPremiumService(
+      premiumModel as never,
+      companyService as never,
+      jobModel as never,
+    );
+    const jobService = new JobService(
+      jobModel as never,
+      companyService as never,
+      { findOne: async () => ({}) } as never,
+      { removeJob: async () => undefined } as never,
+      premiumService,
+    );
+
+    // 1. Free starter company gets 2 free posts, blocked on 3rd
+    let ent = await premiumService.getCompanyEntitlements(companyId);
+    assert.equal(ent.active, false);
+    assert.equal(ent.effectiveRemainingPosts, 2);
+
+    await jobService.createForEmployer(employerId, { title: 'Free Job 1' });
+    await jobService.createForEmployer(employerId, { title: 'Free Job 2' });
+    await assert.rejects(
+      () => jobService.createForEmployer(employerId, { title: 'Free Job 3' }),
+      ForbiddenException,
+    );
+
+    // 2. Multi-order: company has Growth (expires LATER, 1 post left) + Pro (expires EARLIER, 1 post left)
+    orders = [
+      {
+        _id: 'ord-growth',
+        company: companyId,
+        paymentStatus: 'success',
+        endAt: new Date(now + 45 * 86400000),
+        remainingPosts: 1,
+        package: {
+          _id: 'pkg-growth',
+          name: 'Gói Tăng Tốc Tuyển Dụng',
+          price: 699000,
+          durationDays: 30,
+          postLimit: 15,
+          allowCandidateSuggestion: true,
+          allowCustomWeights: false,
+        },
+      },
+      {
+        _id: 'ord-pro',
+        company: companyId,
+        paymentStatus: 'success',
+        endAt: new Date(now + 20 * 86400000),
+        remainingPosts: 1,
+        package: {
+          _id: 'pkg-pro',
+          name: 'Gói Doanh Nghiệp Pro',
+          price: 1499000,
+          durationDays: 90,
+          postLimit: 50,
+          allowCandidateSuggestion: true,
+          allowCustomWeights: true,
+        },
+      },
+    ];
+
+    ent = await premiumService.getCompanyEntitlements(companyId);
+    assert.equal(ent.active, true);
+    assert.equal(ent.canCustomizeWeights, true);
+    assert.equal((ent.subscription?.package as { name?: string })?.name, 'Gói Doanh Nghiệp Pro');
+    assert.equal(ent.totalRemainingPosts, 2);
+
+    // 3. Posting 2 jobs consumes FIFO (earliest endAt first: ord-pro -> ord-growth)
+    await jobService.createForEmployer(employerId, { title: 'Paid Job 1' });
+    assert.equal(orders.find((o) => o._id === 'ord-pro')?.remainingPosts, 0);
+    assert.equal(orders.find((o) => o._id === 'ord-growth')?.remainingPosts, 1);
+
+    await jobService.createForEmployer(employerId, { title: 'Paid Job 2' });
+    assert.equal(orders.find((o) => o._id === 'ord-growth')?.remainingPosts, 0);
+
+    // 4. With remainingPosts = 0 across all orders, 3rd paid post is blocked, BUT time-based Pro entitlements stay active!
+    await assert.rejects(
+      () => jobService.createForEmployer(employerId, { title: 'Paid Job 3 (Over Limit)' }),
+      ForbiddenException,
+    );
+    ent = await premiumService.getCompanyEntitlements(companyId);
+    assert.equal(ent.active, true);
+    assert.equal(ent.canCustomizeWeights, true);
+    assert.equal(ent.effectiveRemainingPosts, 0);
   });
 
   it('NotificationsService sends digest emails to matched candidates safely', async () => {

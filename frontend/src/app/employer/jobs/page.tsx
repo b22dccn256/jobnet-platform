@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { Button, Card, Popconfirm, Space, Table, Tag, Tooltip, message } from 'antd';
-import { FileAddOutlined } from '@ant-design/icons';
+import { CrownOutlined, FileAddOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import EmployerNav from '@/components/employer/EmployerNav';
 import { formatSalary } from '@/lib/format';
+import { employerService } from '@/services/employer.service';
 import { jobsService } from '@/services/jobs.service';
 import type { Job, JobStatus } from '@/types';
 
@@ -23,10 +24,16 @@ export default function EmployerJobsPage() {
     queryFn: () => jobsService.getMyJobs({ limit: 50 }),
   });
 
+  const { data: activeSub } = useQuery({
+    queryKey: ['activePremium'],
+    queryFn: () => employerService.getActivePremium(),
+  });
+
   const closeMutation = useMutation({
     mutationFn: jobsService.closeJob,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myEmployerJobs'] });
+      queryClient.invalidateQueries({ queryKey: ['employerJobsSummary'] });
       message.success('Đã đóng tin tuyển dụng');
     },
   });
@@ -35,9 +42,15 @@ export default function EmployerJobsPage() {
     mutationFn: jobsService.deleteJob,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myEmployerJobs'] });
+      queryClient.invalidateQueries({ queryKey: ['employerJobsSummary'] });
+      queryClient.invalidateQueries({ queryKey: ['activePremium'] });
       message.success('Đã xóa tin tuyển dụng');
     },
   });
+
+  const remainingQuota =
+    activeSub?.effectiveRemainingPosts ??
+    (activeSub?.active ? activeSub.subscription?.remainingPosts ?? 0 : 2);
 
   return (
     <div className="container section">
@@ -50,11 +63,26 @@ export default function EmployerJobsPage() {
             Theo dõi trạng thái xét duyệt, chỉnh sửa hoặc đóng các vị trí đã đủ nhân sự
           </p>
         </div>
-        <Link href="/employer/jobs/new">
-          <Button type="primary" icon={<FileAddOutlined />}>
-            Đăng tin mới
-          </Button>
-        </Link>
+        <Space size={10} wrap>
+          {activeSub && (
+            remainingQuota > 0 ? (
+              <Tag color="processing" style={{ padding: '4px 10px', margin: 0 }}>
+                Còn {remainingQuota} lượt đăng tin
+              </Tag>
+            ) : (
+              <Link href="/employer/upgrade">
+                <Tag color="warning" icon={<CrownOutlined />} style={{ padding: '4px 10px', margin: 0, cursor: 'pointer' }}>
+                  Hết lượt đăng · Mua thêm
+                </Tag>
+              </Link>
+            )
+          )}
+          <Link href="/employer/jobs/new">
+            <Button type="primary" icon={<FileAddOutlined />}>
+              Đăng tin mới
+            </Button>
+          </Link>
+        </Space>
       </div>
 
       <Card style={{ borderRadius: 14 }}>

@@ -1,11 +1,13 @@
 import { api } from '@/lib/axios';
 import type {
-  CandidateRecommendationItem,
+  ActivePremiumStatus,
+  CandidateRecommendationResponse,
   Company,
   JobRecommendationItem,
   PaginatedResponse,
   PremiumPackage,
   RecruiterPremium,
+  ScoreBreakdown,
 } from '@/types';
 
 export const employerService = {
@@ -31,7 +33,7 @@ export const employerService = {
 
   getActivePremium: () =>
     api
-      .get<{ active: boolean; subscription: RecruiterPremium | null }>('/recruiter-premium/active')
+      .get<ActivePremiumStatus>('/recruiter-premium/active')
       .then((res) => res.data),
 
   getMyPremiumOrders: () =>
@@ -55,10 +57,15 @@ export const employerService = {
 
   getRecommendedCandidates: (jobId: string, params?: { page?: number; limit?: number }) =>
     api
-      .get<{ jobId: string; total: number; items: CandidateRecommendationItem[] }>(
-        `/recommendation/jobs/${jobId}/candidates`,
-        { params },
-      )
+      .get<CandidateRecommendationResponse>(`/recommendation/jobs/${jobId}/candidates`, { params })
+      .then((res) => res.data),
+
+  updateJobScoringWeights: (
+    jobId: string,
+    payload: Partial<ScoreBreakdown> & { reset?: boolean },
+  ) =>
+    api
+      .patch<CandidateRecommendationResponse>(`/recommendation/jobs/${jobId}/weights`, payload)
       .then((res) => res.data),
 
   getRecommendedJobs: (params?: { page?: number; limit?: number }) =>

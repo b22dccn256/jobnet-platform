@@ -777,6 +777,8 @@ async function seed() {
       price: 299000,
       durationDays: 30,
       postLimit: 5,
+      allowCandidateSuggestion: false,
+      allowCustomWeights: false,
       features: ['Đăng tối đa 5 tin/tháng', 'Hiển thị nhãn Xác thực SME'],
     },
     {
@@ -784,22 +786,34 @@ async function seed() {
       price: 699000,
       durationDays: 30,
       postLimit: 15,
-      features: ['Đăng tối đa 15 tin/tháng', 'Mở khóa Gợi ý ứng viên thông minh'],
+      allowCandidateSuggestion: true,
+      allowCustomWeights: false,
+      features: ['Đăng tối đa 15 tin/tháng', 'Mở khóa Gợi ý ứng viên thông minh (105đ)'],
     },
     {
       name: 'Gói Doanh Nghiệp Pro',
       price: 1499000,
       durationDays: 90,
       postLimit: 50,
-      features: ['Đăng tối đa 50 tin trong 90 ngày', 'Ưu tiên hiển thị & Gợi ý ứng viên AI'],
+      allowCandidateSuggestion: true,
+      allowCustomWeights: true,
+      features: [
+        'Đăng tối đa 50 tin trong 90 ngày',
+        'Ưu tiên hiển thị & Gợi ý ứng viên AI',
+        'Tùy chỉnh đầu điểm 9 tiêu chí chấm điểm ứng viên',
+      ],
     },
   ];
 
   const seededPackages: Array<{ _id: mongoose.Types.ObjectId; durationDays: number; postLimit: number }> = [];
   for (const pkg of packagesData) {
+    const { allowCandidateSuggestion, allowCustomWeights, features, ...insertOnly } = pkg;
     const doc = await PackageModel.findOneAndUpdate(
       { name: pkg.name },
-      { $setOnInsert: pkg },
+      {
+        $setOnInsert: insertOnly,
+        $set: { allowCandidateSuggestion, allowCustomWeights, features },
+      },
       { upsert: true, new: true },
     );
     seededPackages.push({

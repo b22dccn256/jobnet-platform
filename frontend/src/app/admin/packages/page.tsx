@@ -1,10 +1,23 @@
 'use client';
 
-import { Button, Card, Form, Input, InputNumber, Popconfirm, Space, Table, Tag, message } from 'antd';
+import {
+  Button,
+  Card,
+  Form,
+  Input,
+  InputNumber,
+  Popconfirm,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  message,
+} from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminNav from '@/components/admin/AdminNav';
 import { getErrorMessage } from '@/lib/error';
+import { isCandidateSuggestionPackage, isProCustomWeightsPackage } from '@/lib/package-tier';
 import { adminService } from '@/services/admin.service';
 import { employerService } from '@/services/employer.service';
 import type { PremiumPackage } from '@/types';
@@ -60,6 +73,8 @@ export default function AdminPackagesPage() {
               price: v.price,
               durationDays: v.durationDays,
               postLimit: v.postLimit,
+              allowCandidateSuggestion: Boolean(v.allowCustomWeights || v.allowCandidateSuggestion),
+              allowCustomWeights: Boolean(v.allowCustomWeights),
               features: String(v.featuresText || '')
                 .split(',')
                 .map((s) => s.trim())
@@ -84,6 +99,32 @@ export default function AdminPackagesPage() {
           <Form.Item name="featuresText" label="Quyền lợi (phân cách bởi dấu phẩy)">
             <Input placeholder="Đăng tối đa 15 tin, Mở khóa gợi ý ứng viên 105 điểm" />
           </Form.Item>
+          <div className="form-grid-2">
+            <Form.Item
+              name="allowCandidateSuggestion"
+              label="Mở khóa Gợi ý ứng viên thông minh (chuẩn 105đ)"
+              valuePropName="checked"
+              initialValue={true}
+            >
+              <Switch checkedChildren="Có" unCheckedChildren="Không" />
+            </Form.Item>
+            <Form.Item
+              name="allowCustomWeights"
+              label="Mở khóa Tùy chỉnh đầu điểm 9 tiêu chí (Gói Pro)"
+              valuePropName="checked"
+              initialValue={false}
+            >
+              <Switch
+                checkedChildren="Bật (Pro)"
+                unCheckedChildren="Tắt"
+                onChange={(checked) => {
+                  if (checked) {
+                    form.setFieldValue('allowCandidateSuggestion', true);
+                  }
+                }}
+              />
+            </Form.Item>
+          </div>
           <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={createMutation.isPending}>
             Tạo gói dịch vụ
           </Button>
@@ -119,6 +160,26 @@ export default function AdminPackagesPage() {
               title: 'Lượt đăng',
               dataIndex: 'postLimit',
               render: (v: number) => <span style={{ fontVariantNumeric: 'tabular-nums' }}>{v} tin</span>,
+            },
+            {
+              title: 'Chấm điểm 9 tiêu chí',
+              render: (_, r) => {
+                if (isProCustomWeightsPackage(r)) {
+                  return (
+                    <Tag color="purple" style={{ margin: 0 }}>
+                      Cho phép tùy chỉnh (Pro)
+                    </Tag>
+                  );
+                }
+                if (isCandidateSuggestionPackage(r)) {
+                  return (
+                    <Tag color="blue" style={{ margin: 0 }}>
+                      Mặc định 105đ
+                    </Tag>
+                  );
+                }
+                return <Tag style={{ margin: 0 }}>Chỉ đăng tin</Tag>;
+              },
             },
             {
               title: 'Quyền lợi',
