@@ -242,12 +242,34 @@ export interface SalaryByCategoryRow {
   count: number;
 }
 
+export interface CategoryTrendRow {
+  category: string;
+  count: number;
+  sharePercent: number;
+  growthPercent: number;
+  trendSlope: number;
+  trend: 'rising' | 'stable' | 'cooling';
+  avgSalaryMin: number;
+  avgSalaryMax: number;
+  topSkills: string[];
+}
+
+export interface SourceBreakdownRow {
+  source: string;
+  count: number;
+  sharePercent: number;
+  topCategory: string;
+}
+
 export interface MarketOverview {
   source: string;
   period: string;
+  totalAnalyzedJobs?: number;
   salaryByCategory: SalaryByCategoryRow[];
   hotSkills: Array<{ _id: string; count: number }>;
   demandTrend: Array<{ _id: string; count: number }>;
+  categoryTrends?: CategoryTrendRow[];
+  sourceBreakdown?: SourceBreakdownRow[];
 }
 
 export interface AdminReport {

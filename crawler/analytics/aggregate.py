@@ -10,6 +10,8 @@ from statistics import median
 from dotenv import load_dotenv
 from pymongo import MongoClient
 
+from .industry_classifier import compute_industry_trends
+
 _CRAWLER_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(_CRAWLER_DIR.parent / ".env")
 load_dotenv(_CRAWLER_DIR / ".env", override=True)
@@ -43,10 +45,10 @@ def aggregate_market_insights(db) -> dict:
     if has_scraped:
         source_col = db.scraped_jobs
         salary_pipeline = [
-            {"$match": {"salaryMin": {"$ne": None}, "salaryMax": {"$ne": None}}},
+            {"$match": {"salaryMin": {"$gt": 0}, "salaryMax": {"$gt": 0}}},
             {
                 "$group": {
-                    "_id": {"$ifNull": ["$category", "Khác"]},
+                    "_id": {"$ifNull": ["$category", "Ngành nghề khác"]},
                     "avgMin": {"$avg": "$salaryMin"},
                     "avgMax": {"$avg": "$salaryMax"},
                     "minValues": {"$push": "$salaryMin"},
@@ -72,11 +74,12 @@ def aggregate_market_insights(db) -> dict:
             },
             {"$sort": {"_id": 1}},
         ]
+        raw_docs = list(source_col.find({}, {"title": 1, "category": 1, "skills": 1, "salaryMin": 1, "salaryMax": 1, "source": 1, "postedAt": 1, "scrapedAt": 1}))
         source_name = "scraped_jobs"
     else:
         source_col = db.jobs
         salary_pipeline = [
-            {"$match": {"status": "approved", "salaryMin": {"$ne": None}, "salaryMax": {"$ne": None}}},
+            {"$match": {"status": "approved", "salaryMin": {"$gt": 0}, "salaryMax": {"$gt": 0}}},
             {
                 "$lookup": {
                     "from": "categories",
@@ -88,7 +91,7 @@ def aggregate_market_insights(db) -> dict:
             {"$unwind": {"path": "$catInfo", "preserveNullAndEmptyArrays": True}},
             {
                 "$group": {
-                    "_id": {"$ifNull": ["$catInfo.name", "Khác"]},
+                    "_id": {"$ifNull": ["$catInfo.name", "Ngành nghề khác"]},
                     "avgMin": {"$avg": "$salaryMin"},
                     "avgMax": {"$avg": "$salaryMax"},
                     "minValues": {"$push": "$salaryMin"},
@@ -115,16 +118,32 @@ def aggregate_market_insights(db) -> dict:
             },
             {"$sort": {"_id": 1}},
         ]
+        cat_map = {c["_id"]: c.get("name", "Ngành nghề khác") for c in db.categories.find({}, {"name": 1})}
+        raw_docs = [
+            {
+                "title": d.get("title"),
+                "category": cat_map.get(d.get("category"), "Ngành nghề khác"),
+                "skills": d.get("skills") or [],
+                "salaryMin": d.get("salaryMin"),
+                "salaryMax": d.get("salaryMax"),
+                "source": "jobnet.local",
+                "postedAt": d.get("createdAt"),
+            }
+            for d in source_col.find({"status": "approved"})
+        ]
         source_name = "jobs"
 
     salary = _format_salary_rows(list(source_col.aggregate(salary_pipeline)))
     skills = list(source_col.aggregate(skills_pipeline))
     demand = list(source_col.aggregate(demand_pipeline))
+    category_trends, source_breakdown = compute_industry_trends(raw_docs)
 
     for insight_type, data in (
         ("salary_by_category", salary),
         ("hot_skills", skills),
         ("demand_trend", demand),
+        ("category_trends", category_trends),
+        ("source_breakdown", source_breakdown),
     ):
         db.market_insights.update_one(
             {"type": insight_type, "period": period},
@@ -135,9 +154,10 @@ def aggregate_market_insights(db) -> dict:
     return {
         "source": source_name,
         "period": period,
-        "categories": len(salary),
+        "categories": len(category_trends) or len(salary),
         "skills": len(skills),
         "days": len(demand),
+        "sources": len(source_breakdown),
     }
 
 
@@ -148,7 +168,8 @@ def main():
         summary = aggregate_market_insights(db)
         print(
             f"Done ({summary['source']}, {summary['period']}): "
-            f"{summary['categories']} categories, {summary['skills']} skills, {summary['days']} days"
+            f"{summary['categories']} categories, {summary['skills']} skills, "
+            f"{summary['days']} days, {summary['sources']} sources"
         )
     finally:
         client.close()

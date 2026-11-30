@@ -5,7 +5,10 @@ export type MarketInsightDocument = HydratedDocument<MarketInsight>;
 
 @Schema({ timestamps: true, collection: 'market_insights' })
 export class MarketInsight {
-  @Prop({ required: true, enum: ['salary_by_category', 'hot_skills', 'demand_trend'] })
+  @Prop({
+    required: true,
+    enum: ['salary_by_category', 'hot_skills', 'demand_trend', 'category_trends', 'source_breakdown'],
+  })
   type: string;
 
   @Prop()

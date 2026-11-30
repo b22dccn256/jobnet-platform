@@ -6,6 +6,7 @@ import { ROLES_KEY } from '../src/common/decorators/roles.decorator';
 import { ChatbotController } from '../src/modules/chatbot/chatbot.controller';
 import { ChatbotService } from '../src/modules/chatbot/chatbot.service';
 import { MarketInsightService } from '../src/modules/market-insights/market-insights.service';
+import { classifyIndustryTfIdf, computeIndustryTrendsFromJobs } from '../src/modules/market-insights/market-taxonomy.util';
 import { ScrapedJobService } from '../src/modules/scraped-jobs/scraped-jobs.service';
 
 function makeQuery<T>(value: T) {
@@ -134,6 +135,47 @@ describe('Phase 4 Chatbot, ScrapedJobs & MarketInsights', () => {
 
     const recalc = await service.recalculate();
     assert.equal(recalc.source, 'scraped_jobs');
-    assert.equal(upserted.length, 3);
+    assert.equal(upserted.length, 5);
+  });
+
+  it('classifyIndustryTfIdf & computeIndustryTrendsFromJobs classify multi-source jobs accurately', () => {
+    const itRes = classifyIndustryTfIdf('Senior Backend NestJS Engineer', '', ['TypeScript', 'Docker']);
+    assert.equal(itRes.category, 'Công nghệ thông tin & Phần mềm');
+    assert.ok(itRes.confidence > 0.05);
+
+    const finRes = classifyIndustryTfIdf('Trưởng Phòng Tài Chính Kế Toán', 'Accounting', []);
+    assert.equal(finRes.category, 'Tài chính, Kế toán & Kiểm toán');
+
+    const engRes = classifyIndustryTfIdf('Chuyên Viên Thiết Kế Cầu Đường', '', []);
+    assert.equal(engRes.category, 'Kỹ thuật, Xây dựng & Chuỗi cung ứng');
+
+    const { categoryTrends, sourceBreakdown } = computeIndustryTrendsFromJobs([
+      {
+        title: 'Backend Developer',
+        category: itRes.category,
+        skills: ['NestJS'],
+        source: 'topdev.vn',
+        postedAt: '2026-11-24T00:00:00Z',
+      },
+      {
+        title: 'Fullstack Engineer',
+        category: itRes.category,
+        skills: ['React'],
+        source: 'remotive.com',
+        postedAt: '2026-11-29T00:00:00Z',
+      },
+      {
+        title: 'Kế toán tổng hợp',
+        category: finRes.category,
+        skills: ['Excel'],
+        source: 'topdev.vn',
+        postedAt: '2026-11-29T00:00:00Z',
+      },
+    ]);
+
+    assert.equal(categoryTrends[0].category, 'Công nghệ thông tin & Phần mềm');
+    assert.equal(categoryTrends[0].count, 2);
+    assert.equal(sourceBreakdown[0].source, 'topdev.vn');
+    assert.equal(sourceBreakdown[0].count, 2);
   });
 });

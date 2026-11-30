@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Tag } from 'antd';
 import {
+  BarChartOutlined,
   BulbOutlined,
   CrownOutlined,
   DashboardOutlined,
@@ -23,6 +24,7 @@ const ITEMS = [
   { href: '/employer/candidates', label: 'Hồ sơ ứng tuyển', icon: <TeamOutlined /> },
   { href: '/employer/suggestions', label: 'Gợi ý ứng viên (105đ)', icon: <BulbOutlined /> },
   { href: '/employer/upgrade', label: 'Nâng cấp gói VNPay', icon: <CrownOutlined /> },
+  { href: '/market-insights', label: 'Xu hướng thị trường', icon: <BarChartOutlined /> },
 ];
 
 export default function EmployerNav() {

@@ -65,7 +65,24 @@ cp frontend/.env.example frontend/.env.local
      ```
   *(Khi không bật Elasticsearch/MinIO, Backend tự động chuyển sang chế độ fallback tìm kiếm trên MongoDB và lưu file vào `backend/uploads/`.)*
 
-### Bước 3: Chạy Backend (NestJS – Cổng `4000`)
+### Bước 3: Cài dependencies & Chạy nhanh toàn bộ dự án bằng 1 lệnh
+
+Ở thư mục gốc dự án:
+
+```bash
+npm install --prefix backend && npm install --prefix frontend   # hoặc: npm run install:all
+npm run seed                                                  # Khởi tạo dữ liệu mẫu (chạy 1 lần đầu)
+npm run dev                                                   # Chạy gộp Backend (4000) + Frontend (3000) + Chatbot (8000 nếu có .venv)
+```
+
+- Chỉ chạy Backend + Frontend (bỏ qua Chatbot): `npm run dev:app`
+- Bấm `Ctrl + C` một lần để dừng gọn toàn bộ các service.
+
+---
+
+### (Tuỳ chọn) Chạy từng service riêng lẻ
+
+#### Backend (NestJS – Cổng `4000`)
 
 ```bash
 cd backend

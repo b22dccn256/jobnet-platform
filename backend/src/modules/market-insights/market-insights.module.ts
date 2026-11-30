@@ -1,3 +1,4 @@
+import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { JobModule } from '../jobs/jobs.module';
@@ -8,6 +9,7 @@ import { MarketInsight, MarketInsightSchema } from './schemas/market-insights.sc
 
 @Module({
   imports: [
+    HttpModule,
     MongooseModule.forFeature([{ name: MarketInsight.name, schema: MarketInsightSchema }]),
     ScrapedJobModule,
     JobModule,

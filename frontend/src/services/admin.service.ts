@@ -42,4 +42,7 @@ export const adminService = {
 
   recalculateMarket: () =>
     api.post('/market-insights/recalculate').then((res) => res.data),
+
+  syncMarketSources: (pages = 2) =>
+    api.post('/market-insights/sync', null, { params: { pages } }).then((res) => res.data),
 };

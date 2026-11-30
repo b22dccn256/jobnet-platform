@@ -27,6 +27,7 @@ if "scrapy" not in sys.modules:
     fake_scrapy.Field = lambda *args, **kwargs: None
     sys.modules["scrapy"] = fake_scrapy
 
+from analytics.industry_classifier import classify_industry, compute_industry_trends  # noqa: E402
 from jobcrawler.spiders.public_jobs import (  # noqa: E402
     extract_skills_from_text,
     parse_posted_at,
@@ -46,6 +47,28 @@ class CrawlerHelpersTest(unittest.TestCase):
         self.assertEqual(skills, ["Python", "MongoDB", "Docker", "Flask"])
         self.assertIsNotNone(parse_posted_at("2026-11-23T10:00:00Z"))
         self.assertIsNone(parse_posted_at("invalid-date"))
+
+    def test_tfidf_industry_classifier_and_trends(self):
+        cat_it, conf_it = classify_industry("Senior Backend NestJS Developer", "", ["TypeScript", "Docker"])
+        self.assertEqual(cat_it, "Công nghệ thông tin & Phần mềm")
+        self.assertGreater(conf_it, 0.05)
+
+        cat_fin, _ = classify_industry("Trưởng Phòng Tài Chính Kế Toán", "Accounting", [])
+        self.assertEqual(cat_fin, "Tài chính, Kế toán & Kiểm toán")
+
+        cat_eng, _ = classify_industry("Chuyên Viên Thiết Kế Cầu Đường", "", [])
+        self.assertEqual(cat_eng, "Kỹ thuật, Xây dựng & Chuỗi cung ứng")
+
+        trends, sources = compute_industry_trends([
+            {"title": "Backend Dev", "category": cat_it, "skills": ["NestJS"], "source": "topdev.vn", "postedAt": "2026-11-25T00:00:00Z"},
+            {"title": "Frontend Dev", "category": cat_it, "skills": ["React"], "source": "remotive.com", "postedAt": "2026-11-29T00:00:00Z"},
+            {"title": "Kế toán trưởng", "category": cat_fin, "skills": [], "source": "topdev.vn", "postedAt": "2026-11-29T00:00:00Z"},
+        ])
+        self.assertEqual(trends[0]["category"], "Công nghệ thông tin & Phần mềm")
+        self.assertEqual(trends[0]["count"], 2)
+        self.assertEqual(round(sum(t["sharePercent"] for t in trends), 1), 100.0)
+        self.assertEqual(sources[0]["source"], "topdev.vn")
+        self.assertEqual(sources[0]["count"], 2)
 
 
 if __name__ == "__main__":

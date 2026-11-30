@@ -55,6 +55,18 @@ export class MarketInsightController {
     return this.service.recalculate();
   }
 
+  @Post('sync')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.Admin)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Thu thập dữ liệu tuyển dụng công khai từ các trang tham khảo & phân tích xu hướng ngành nghề (Admin)',
+  })
+  sync(@Query('pages') pages?: string) {
+    const numPages = pages ? Number(pages) : 2;
+    return this.service.syncFromPublicSources(Number.isFinite(numPages) ? numPages : 2);
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.Admin)

@@ -7,6 +7,7 @@ from pathlib import Path
 import scrapy
 from dotenv import load_dotenv
 
+from analytics.industry_classifier import classify_industry
 from ..items import ScrapedJobItem
 
 _CRAWLER_DIR = Path(__file__).resolve().parents[2]
@@ -103,14 +104,107 @@ def parse_posted_at(raw: str | None) -> datetime | None:
 
 
 class PublicJobsSpider(scrapy.Spider):
-    """Spider thu thập tin tuyển dụng công khai (hỗ trợ Schema.org JobPosting & CSS fallback)."""
+    """Spider thu thập tin tuyển dụng công khai (Public JSON APIs + Schema.org JobPosting + CSS fallback)."""
 
     name = "public_jobs"
 
+    DEFAULT_API_FEEDS = [
+        "https://api.topdev.vn/td/v2/jobs?fields%5Bjob%5D=id,title,skills_str,job_types_str,salary,published,detail_url,company,addresses&page=1&limit=40",
+        "https://remotive.com/api/remote-jobs?limit=40",
+        "https://www.arbeitnow.com/api/job-board-api?page=1",
+    ]
+
     def start_requests(self):
-        urls = [u.strip() for u in os.getenv("START_URLS", "").split(",") if u.strip()]
+        env_urls = [u.strip() for u in os.getenv("START_URLS", "").split(",") if u.strip()]
+        urls = env_urls or self.DEFAULT_API_FEEDS
         for url in urls:
-            yield scrapy.Request(url, callback=self.parse_list)
+            if "api.topdev.vn" in url:
+                yield scrapy.Request(url, callback=self.parse_topdev_api, dont_filter=True)
+            elif "remotive.com/api/remote-jobs" in url:
+                yield scrapy.Request(url, callback=self.parse_remotive_api, dont_filter=True)
+            elif "arbeitnow.com/api/job-board-api" in url:
+                yield scrapy.Request(url, callback=self.parse_arbeitnow_api, dont_filter=True)
+            else:
+                yield scrapy.Request(url, callback=self.parse_list)
+
+    def parse_topdev_api(self, response):
+        payload = json.loads(response.text)
+        for row in payload.get("data") or []:
+            title = str(row.get("title") or "").strip()
+            url = str(row.get("detail_url") or "").strip()
+            if not title or not url:
+                continue
+            skills = [s.strip() for s in str(row.get("skills_str") or "").split(",") if s.strip()]
+            if not skills:
+                skills = extract_skills_from_text(title)
+            sal = row.get("salary") or {}
+            sal_min = sal.get("min_filter") if isinstance(sal, dict) else None
+            sal_max = sal.get("max_filter") if isinstance(sal, dict) else None
+            pub_date = (row.get("published") or {}).get("date") if isinstance(row.get("published"), dict) else None
+            posted_at = None
+            if isinstance(pub_date, str):
+                m = re.match(r"^(\d{2})-(\d{2})-(\d{4})$", pub_date.strip())
+                if m:
+                    posted_at = datetime(int(m.group(3)), int(m.group(2)), int(m.group(1)), tzinfo=timezone.utc)
+            item = ScrapedJobItem()
+            item["source"] = "topdev.vn"
+            item["sourceUrl"] = url
+            item["title"] = title
+            item["company"] = str((row.get("company") or {}).get("display_name") or "").strip()
+            item["location"] = str((row.get("addresses") or {}).get("address_region_list") or "Việt Nam").strip()
+            item["salaryMin"] = int(sal_min) if isinstance(sal_min, (int, float)) and sal_min > 0 else None
+            item["salaryMax"] = int(sal_max) if isinstance(sal_max, (int, float)) and sal_max > 0 else None
+            item["skills"] = skills
+            item["category"] = classify_industry(title, "", skills)[0]
+            item["postedAt"] = posted_at
+            yield item
+
+    def parse_remotive_api(self, response):
+        payload = json.loads(response.text)
+        for row in payload.get("jobs") or []:
+            title = str(row.get("title") or "").strip()
+            url = str(row.get("url") or "").strip()
+            if not title or not url:
+                continue
+            skills = [str(t).strip() for t in (row.get("tags") or []) if str(t).strip()][:8] or extract_skills_from_text(title)
+            sal_min, sal_max = parse_salary_vnd(str(row.get("salary") or ""))
+            raw_cat = str(row.get("category") or "")
+            item = ScrapedJobItem()
+            item["source"] = "remotive.com"
+            item["sourceUrl"] = url
+            item["title"] = title
+            item["company"] = str(row.get("company_name") or "").strip()
+            item["location"] = str(row.get("candidate_required_location") or "Remote").strip()
+            item["salaryMin"] = sal_min
+            item["salaryMax"] = sal_max
+            item["skills"] = skills
+            item["category"] = classify_industry(title, raw_cat, skills)[0]
+            item["postedAt"] = parse_posted_at(row.get("publication_date"))
+            yield item
+
+    def parse_arbeitnow_api(self, response):
+        payload = json.loads(response.text)
+        for row in payload.get("data") or []:
+            title = str(row.get("title") or "").strip()
+            url = str(row.get("url") or "").strip()
+            if not title or not url:
+                continue
+            tags = [str(t).strip() for t in (row.get("tags") or []) if str(t).strip()]
+            skills = extract_skills_from_text(title) or tags[:5]
+            ts = row.get("created_at")
+            posted_at = datetime.fromtimestamp(ts, tz=timezone.utc) if isinstance(ts, (int, float)) else None
+            item = ScrapedJobItem()
+            item["source"] = "arbeitnow.com"
+            item["sourceUrl"] = url
+            item["title"] = title
+            item["company"] = str(row.get("company_name") or "").strip()
+            item["location"] = str(row.get("location") or "Remote").strip()
+            item["salaryMin"] = None
+            item["salaryMax"] = None
+            item["skills"] = skills
+            item["category"] = classify_industry(title, " ".join(tags), skills)[0]
+            item["postedAt"] = posted_at
+            yield item
 
     def parse_list(self, response):
         links = response.css("a.job-link::attr(href), a[href*='/job']::attr(href)").getall()
@@ -160,8 +254,9 @@ class PublicJobsSpider(scrapy.Spider):
             else:
                 item["salaryMin"], item["salaryMax"] = parse_salary_vnd(str(sal_val or ""))
             desc = str(ld.get("description") or "")
+            raw_cat = str(ld.get("occupationalCategory") or "")
             item["skills"] = extract_skills_from_text(f"{item['title']} {desc}")
-            item["category"] = str(ld.get("occupationalCategory") or "Công nghệ thông tin").strip()
+            item["category"] = classify_industry(item["title"], raw_cat, item["skills"])[0]
             item["postedAt"] = parse_posted_at(ld.get("datePosted"))
             yield item
             return
@@ -180,6 +275,7 @@ class PublicJobsSpider(scrapy.Spider):
         item["salaryMin"] = sal_min
         item["salaryMax"] = sal_max
         item["skills"] = tags or extract_skills_from_text(f"{title} {body_text[:2000]}")
-        item["category"] = response.css(".category::text").get(default="Công nghệ thông tin").strip()
+        raw_cat = response.css(".category::text").get(default="").strip()
+        item["category"] = classify_industry(title, raw_cat, item["skills"])[0]
         item["postedAt"] = parse_posted_at(response.css("time::attr(datetime)").get())
         yield item

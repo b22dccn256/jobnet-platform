@@ -1,19 +1,21 @@
 'use client';
 
-import { Button, Card, Skeleton, Statistic, Tag, message } from 'antd';
+import { Button, Card, Skeleton, Space, Statistic, Tag, message } from 'antd';
 import {
   BankOutlined,
+  CloudDownloadOutlined,
   DollarCircleOutlined,
   FileDoneOutlined,
   SyncOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminNav from '@/components/admin/AdminNav';
 import { getErrorMessage } from '@/lib/error';
 import { adminService } from '@/services/admin.service';
 
 export default function AdminReportsPage() {
+  const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['adminReports'],
     queryFn: () => adminService.getReports(),
@@ -21,8 +23,22 @@ export default function AdminReportsPage() {
 
   const recalcMutation = useMutation({
     mutationFn: adminService.recalculateMarket,
-    onSuccess: () => message.success('Đã tổng hợp lại chỉ số thị trường (trung bình & trung vị)'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['marketOverview'] });
+      message.success('Đã tổng hợp lại chỉ số thị trường (trung bình & trung vị)');
+    },
     onError: (err) => message.error(getErrorMessage(err, 'Không thể tổng hợp')),
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: () => adminService.syncMarketSources(2),
+    onSuccess: (res: { syncedCount?: number; totalAnalyzedJobs?: number }) => {
+      queryClient.invalidateQueries({ queryKey: ['marketOverview'] });
+      message.success(
+        `Đã thu thập ${res?.syncedCount ?? 0} tin tham khảo (tổng ${res?.totalAnalyzedJobs ?? 0} tin phân tích TF-IDF)`,
+      );
+    },
+    onError: (err) => message.error(getErrorMessage(err, 'Không thể thu thập nguồn ngoài')),
   });
 
   return (
@@ -31,16 +47,26 @@ export default function AdminReportsPage() {
 
       <div className="section__head">
         <div>
-          <h1 className="section__title">Báo cáo hoạt động & Doanh thu VNPay</h1>
+          <h1 className="section__title">Báo cáo hoạt động &amp; Doanh thu VNPay</h1>
           <p className="section__subtitle">Số liệu tổng hợp toàn hệ thống theo thời gian thực</p>
         </div>
-        <Button
-          icon={<SyncOutlined />}
-          loading={recalcMutation.isPending}
-          onClick={() => recalcMutation.mutate()}
-        >
-          Cập nhật thống kê thị trường
-        </Button>
+        <Space wrap>
+          <Button
+            type="primary"
+            icon={<CloudDownloadOutlined />}
+            loading={syncMutation.isPending}
+            onClick={() => syncMutation.mutate()}
+          >
+            Thu thập web ngoài &amp; Xu hướng
+          </Button>
+          <Button
+            icon={<SyncOutlined />}
+            loading={recalcMutation.isPending}
+            onClick={() => recalcMutation.mutate()}
+          >
+            Tính lại snapshot
+          </Button>
+        </Space>
       </div>
 
       {isLoading || !data ? (

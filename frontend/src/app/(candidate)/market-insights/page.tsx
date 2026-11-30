@@ -1,7 +1,9 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { Card, Empty, Skeleton, Tag } from 'antd';
+import Link from 'next/link';
+import { Button, Card, Empty, Skeleton, Space, Tag } from 'antd';
+import { FundOutlined, RocketOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { marketService } from '@/services/market.service';
 
@@ -23,14 +25,19 @@ export default function MarketInsightsPage() {
     queryFn: () => marketService.getOverview(),
   });
 
+  const sourceLabel =
+    data?.source === 'market_insights' || data?.source === 'scraped_jobs'
+      ? 'Đa nguồn tham khảo (TopDev, Remotive, Arbeitnow)'
+      : 'Tin nội bộ JobNet';
+
   if (isLoading) {
     return (
       <div className="container section">
         <div className="section__head">
           <div>
-            <h1 className="section__title">Phân tích & Xu hướng thị trường việc làm</h1>
+            <h1 className="section__title">Thống kê &amp; Xu hướng thị trường tuyển dụng</h1>
             <p className="section__subtitle">
-              So sánh mức lương trung bình, trung vị theo ngành, kỹ năng nổi bật và nhu cầu tuyển dụng
+              Tổng hợp số lượng việc làm theo ngành nghề từ các nền tảng tham khảo bằng TF-IDF Cosine Similarity &amp; Linear Regression
             </p>
           </div>
         </div>
@@ -53,14 +60,32 @@ export default function MarketInsightsPage() {
     <div className="container section">
       <div className="section__head">
         <div>
-          <h1 className="section__title">Phân tích & Xu hướng thị trường việc làm</h1>
+          <h1 className="section__title">Thống kê &amp; Xu hướng thị trường tuyển dụng</h1>
           <p className="section__subtitle">
-            So sánh mức lương trung bình, trung vị theo ngành, kỹ năng nổi bật và nhu cầu tuyển dụng
+            Phân tích cơ cấu ngành nghề, tỷ trọng nhu cầu và tốc độ tăng trưởng từ các cổng việc làm tham khảo (TF-IDF + Hồi quy tuyến tính)
           </p>
         </div>
-        <Tag color="blue">
-          Kỳ {data.period} · Nguồn: {data.source}
-        </Tag>
+        <Space wrap style={{ maxWidth: '100%' }}>
+          <Tag
+            color="blue"
+            icon={<FundOutlined />}
+            style={{
+              padding: '4px 10px',
+              margin: 0,
+              whiteSpace: 'normal',
+              maxWidth: '100%',
+              height: 'auto',
+              lineHeight: 1.4,
+            }}
+          >
+            Kỳ {data.period} · {sourceLabel}
+          </Tag>
+          <Link href="/jobs">
+            <Button type="primary" icon={<RocketOutlined />}>
+              Tìm việc theo xu hướng
+            </Button>
+          </Link>
+        </Space>
       </div>
 
       <MarketInsightsCharts data={data} />

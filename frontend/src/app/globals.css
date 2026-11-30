@@ -2626,12 +2626,13 @@ button {
 
 .sugg-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 16px;
   margin-bottom: 20px;
 }
 
 .sugg-kpi-card {
+  min-width: 0;
   background: #f8fbff;
   border: 1px solid #bfdbfe;
   border-radius: 12px;
