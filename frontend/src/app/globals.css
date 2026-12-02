@@ -4301,3 +4301,96 @@ button {
   border-radius: 2px;
   background: #071938;
 }
+
+
+/* ==========================================================================
+   Footer – 5-Column Standard Layout & Bottom Bar
+   ========================================================================== */
+@media (min-width: 1024px) {
+  .site-footer__grid--5 {
+    grid-template-columns: 1.45fr 1fr 1fr 1fr 1.15fr;
+    gap: 28px;
+  }
+}
+
+.site-footer__contact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: rgba(226, 232, 240, 0.8);
+}
+
+.site-footer__contact span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-footer__bottom--bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.site-footer__meta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.site-footer__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.site-footer__status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+.site-footer__lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(226, 232, 240, 0.75);
+}
+
+.site-footer__lang button {
+  background: transparent;
+  border: 0;
+  padding: 2px 4px;
+  color: rgba(226, 232, 240, 0.7);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 0.15s ease;
+}
+
+.site-footer__lang button.is-active,
+.site-footer__lang button:hover {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.site-footer__social {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(226, 232, 240, 0.85);
+  transition: color 0.15s ease;
+}
+
+.site-footer__social:hover {
+  color: #ffffff;
+}
