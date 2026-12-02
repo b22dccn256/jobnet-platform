@@ -17,6 +17,10 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import JobCardItem from '@/components/common/JobCardItem';
 import { startRouteProgress } from '@/components/common/RouteProgressBar';
+import {
+  LandingAiAndMarketSections,
+  LandingFeaturedJobsPreview,
+} from '@/components/home/LandingInteractiveSections';
 import { jobsService } from '@/services/jobs.service';
 
 const HOT_KEYWORDS = ['TypeScript', 'NestJS', 'React', 'Next.js', 'Python', 'UI/UX'];
@@ -241,6 +245,10 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      <LandingFeaturedJobsPreview searchTerm={searchTerm} selectedLocation={selectedLocation} />
+
+      <LandingAiAndMarketSections />
 
       <section className="section section--muted">
         <div className="container">
