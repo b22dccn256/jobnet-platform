@@ -4394,3 +4394,96 @@ button {
 .site-footer__social:hover {
   color: #ffffff;
 }
+
+
+/* ==========================================================================
+   Employer Workspace – Left Vertical Sidebar Layout
+   ========================================================================== */
+.emp-subnav__header {
+  display: none;
+}
+
+.emp-subnav__footer {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .container.section:has(.emp-subnav) {
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .container.section:has(.emp-subnav:has(.is-collapsed)),
+  .container.section:has(.emp-subnav.is-collapsed) {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .container.section:has(.emp-subnav) > *:not(.emp-subnav) {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .container.section:has(.emp-subnav) > .emp-subnav {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+    position: sticky;
+    top: calc(var(--header-height) + 20px);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 16px 12px;
+    margin-bottom: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-xs);
+  }
+
+  .emp-subnav__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px 8px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .emp-subnav.is-collapsed .emp-subnav__header {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .emp-subnav__heading {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+  }
+
+  .container.section:has(.emp-subnav) .emp-subnav__links {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .container.section:has(.emp-subnav) .emp-subnav__links .site-nav__link {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+
+  .emp-subnav.is-collapsed .emp-subnav__links .site-nav__link {
+    justify-content: center;
+    padding: 10px 8px;
+  }
+
+  .emp-subnav__footer {
+    display: block;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+  }
+}

@@ -3,13 +3,15 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Tag } from 'antd';
+import { Button, Tag } from 'antd';
 import {
   BarChartOutlined,
   BulbOutlined,
   CrownOutlined,
   DashboardOutlined,
   FileAddOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   ProfileOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
@@ -34,13 +36,26 @@ export default function EmployerNav() {
   const router = useRouter();
   const company = useSelector((state: RootState) => state.auth.company);
   const [mounted, setMounted] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   return (
-    <div className="emp-subnav">
+    <aside className={`emp-subnav${collapsed ? ' is-collapsed' : ''}`} aria-label="Điều hướng Nhà tuyển dụng">
+      <div className="emp-subnav__header">
+        {!collapsed && <span className="emp-subnav__heading">Quản lý tuyển dụng</span>}
+        <Button
+          type="text"
+          size="small"
+          icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          onClick={() => setCollapsed((prev) => !prev)}
+          aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+          className="emp-subnav__collapse-btn"
+        />
+      </div>
+
       <div className="emp-subnav__links">
         {ITEMS.map((item) => {
           const active =
@@ -55,18 +70,22 @@ export default function EmployerNav() {
               prefetch={true}
               onMouseEnter={() => router.prefetch(item.href)}
               className={`site-nav__link${active ? ' is-active' : ''}`}
+              title={collapsed ? item.label : undefined}
             >
               {item.icon}
-              <span>{item.label}</span>
+              {!collapsed && <span>{item.label}</span>}
             </Link>
           );
         })}
       </div>
-      {mounted && company?.name && (
-        <Tag color="blue" style={{ margin: 0 }}>
-          {company.name}
-        </Tag>
+
+      {mounted && company?.name && !collapsed && (
+        <div className="emp-subnav__footer">
+          <Tag color="blue" style={{ margin: 0, whiteSpace: 'normal', lineHeight: 1.4 }}>
+            {company.name}
+          </Tag>
+        </div>
       )}
-    </div>
+    </aside>
   );
 }
