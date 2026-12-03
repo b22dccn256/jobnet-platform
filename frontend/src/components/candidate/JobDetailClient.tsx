@@ -44,7 +44,8 @@ const CvPaperPreview = dynamic(() => import('@/components/candidate/CvPaperPrevi
   loading: () => <p>Đang tải bản xem trước CV...</p>,
 });
 import { getErrorMessage } from '@/lib/error';
-import { formatSalary, LEVEL_LABEL, WORK_MODE_LABEL } from '@/lib/format';
+import { formatSalary, getLevelLabel, getWorkModeLabel, localizeCategoryName } from '@/lib/format';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 import { cvService } from '@/services/cv.service';
 import { jobsService } from '@/services/jobs.service';
@@ -62,6 +63,7 @@ export default function JobDetailClient({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { lang, tr } = useLanguage();
   const { user, accessToken } = useSelector((state: RootState) => state.auth);
   const [hydratedAt] = useState(() => (initialJob ? fetchedAt || Date.now() : undefined));
   const [applyOpen, setApplyOpen] = useState(false);
@@ -100,15 +102,21 @@ export default function JobDetailClient({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['jobLiked', jobId] });
       queryClient.invalidateQueries({ queryKey: ['savedJobs'] });
-      message.success(likeState?.liked ? 'Đã bỏ lưu tin' : 'Đã lưu công việc yêu thích');
+      message.success(
+        likeState?.liked
+          ? tr('Đã bỏ lưu tin', 'Removed from saved')
+          : tr('Đã lưu công việc yêu thích', 'Job saved'),
+      );
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể thao tác')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể thao tác', 'Action failed'))),
   });
 
   const applyMutation = useMutation({
     mutationFn: () => {
       if (cvMode === 'upload' && !uploadedCvKey) {
-        return Promise.reject(new Error('Vui lòng tải lên tệp CV (PDF, DOC, DOCX) trước khi nộp'));
+        return Promise.reject(
+          new Error(tr('Vui lòng tải lên tệp CV (PDF, DOC, DOCX) trước khi nộp', 'Please upload a CV file first')),
+        );
       }
       return applicationsService.apply({
         jobId,
@@ -117,17 +125,19 @@ export default function JobDetailClient({
       });
     },
     onSuccess: () => {
-      message.success('Ứng tuyển thành công!');
+      message.success(tr('Ứng tuyển thành công!', 'Application submitted!'));
       setApplyOpen(false);
       queryClient.invalidateQueries({ queryKey: ['myApplications'] });
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Ứng tuyển thất bại')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Ứng tuyển thất bại', 'Application failed'))),
   });
 
   if (!job) {
     return (
       <div className="container section">
-        <Card>Không tìm thấy thông tin việc làm hoặc tin chưa được công khai.</Card>
+        <Card>
+          {tr('Không tìm thấy thông tin việc làm hoặc tin chưa được công khai.', 'Job posting not found or unavailable.')}
+        </Card>
       </div>
     );
   }
@@ -135,7 +145,7 @@ export default function JobDetailClient({
   const companyObj = typeof job.company === 'object' && job.company !== null ? job.company : null;
   const categoryObj =
     typeof job.category === 'object' && job.category !== null ? (job.category as Category) : null;
-  const companyName = companyObj?.name || job.companyName || 'Doanh nghiệp tuyển dụng';
+  const companyName = companyObj?.name || job.companyName || tr('Doanh nghiệp tuyển dụng', 'Hiring Company');
   const companyLogo = companyObj?.logo || job.companyLogo;
 
   const deadlineDate = job.deadline ? new Date(job.deadline) : null;
@@ -149,12 +159,12 @@ export default function JobDetailClient({
       {/* Breadcrumb bar matching Hình 3.4 */}
       <div className="job-detail-topbar">
         <button type="button" className="job-detail-back" onClick={() => router.back()}>
-          <ArrowLeftOutlined /> Quay lại
+          <ArrowLeftOutlined /> {tr('Quay lại', 'Back')}
         </button>
         <div className="job-detail-crumb">
-          <Link href="/jobs">Công việc</Link>
+          <Link href="/jobs">{tr('Công việc', 'Jobs')}</Link>
           <span>›</span>
-          <span>Chi tiết tin tuyển dụng</span>
+          <span>{tr('Chi tiết tin tuyển dụng', 'Job Details')}</span>
         </div>
       </div>
 
@@ -190,17 +200,23 @@ export default function JobDetailClient({
 
         <div className="job-detail-hero__cta">
           <Space wrap>
-            <Tooltip title="Sao chép liên kết việc làm">
+            <Tooltip title={tr('Sao chép liên kết việc làm', 'Copy job link')}>
               <Button
                 size="large"
                 icon={<CopyOutlined />}
                 onClick={() => {
                   navigator.clipboard.writeText(window.location.href);
-                  message.success('Đã sao chép liên kết tin tuyển dụng');
+                  message.success(tr('Đã sao chép liên kết tin tuyển dụng', 'Job link copied'));
                 }}
               />
             </Tooltip>
-            <Tooltip title={likeState?.liked ? 'Bỏ lưu tin' : 'Lưu công việc'}>
+            <Tooltip
+              title={
+                likeState?.liked
+                  ? tr('Bỏ lưu tin', 'Unsave job')
+                  : tr('Lưu công việc', 'Save job')
+              }
+            >
               <Button
                 size="large"
                 icon={
@@ -215,7 +231,7 @@ export default function JobDetailClient({
                   toggleLikeMutation.mutate();
                 }}
               >
-                {likeState?.liked ? 'Đã lưu' : 'Lưu tin'}
+                {likeState?.liked ? tr('Đã lưu', 'Saved') : tr('Lưu tin', 'Save')}
               </Button>
             </Tooltip>
             <Button
@@ -226,18 +242,21 @@ export default function JobDetailClient({
               onClick={() => {
                 if (!accessToken) return router.push('/login');
                 if (user?.role !== 'candidate') {
-                  message.info('Chỉ tài khoản ứng viên mới có thể ứng tuyển');
+                  message.info(
+                    tr('Chỉ tài khoản ứng viên mới có thể ứng tuyển', 'Only candidate accounts can apply'),
+                  );
                   return;
                 }
                 setApplyOpen(true);
               }}
             >
-              {isExpired ? 'Đã hết hạn' : 'Ứng tuyển'}
+              {isExpired ? tr('Đã hết hạn', 'Expired') : tr('Ứng tuyển', 'Apply Now')}
             </Button>
           </Space>
           {deadlineDate && (
             <div className={`job-detail-hero__deadline${isExpired ? ' is-expired' : ''}`}>
-              Hạn nộp: {deadlineDate.toLocaleDateString('vi-VN')}
+              {tr('Hạn nộp:', 'Deadline:')}{' '}
+              {deadlineDate.toLocaleDateString(lang === 'EN' ? 'en-US' : 'vi-VN')}
             </div>
           )}
         </div>
@@ -250,9 +269,11 @@ export default function JobDetailClient({
           <div className="cv-card">
             {(categoryObj || (job.skills && job.skills.length > 0)) && (
               <div className="job-detail-section">
-                <h3>Ngành nghề & Kỹ năng chuyên môn</h3>
+                <h3>{tr('Ngành nghề & Kỹ năng chuyên môn', 'Industry & Skills')}</h3>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {categoryObj && <Tag color="processing">{categoryObj.name}</Tag>}
+                  {categoryObj && (
+                    <Tag color="processing">{localizeCategoryName(categoryObj.name, lang)}</Tag>
+                  )}
                   {(job.skills || []).map((s) => (
                     <span key={s} className="skill-chip">
                       {s}
@@ -264,28 +285,28 @@ export default function JobDetailClient({
 
             {job.description && (
               <div className="job-detail-section">
-                <h3>Mô tả công việc</h3>
+                <h3>{tr('Mô tả công việc', 'Job Description')}</h3>
                 <p className="cv-prose">{job.description}</p>
               </div>
             )}
 
             {job.requirements && (
               <div className="job-detail-section">
-                <h3>Yêu cầu ứng viên</h3>
+                <h3>{tr('Yêu cầu ứng viên', 'Requirements')}</h3>
                 <p className="cv-prose">{job.requirements}</p>
               </div>
             )}
 
             {job.benefits && (
               <div className="job-detail-section">
-                <h3>Quyền lợi & Chế độ đãi ngộ</h3>
+                <h3>{tr('Quyền lợi & Chế độ đãi ngộ', 'Benefits & Perks')}</h3>
                 <p className="cv-prose">{job.benefits}</p>
               </div>
             )}
 
             {(companyObj?.address || job.location) && (
               <div className="job-detail-section">
-                <h3>Địa chỉ làm việc</h3>
+                <h3>{tr('Địa chỉ làm việc', 'Work Location')}</h3>
                 <p className="cv-prose">{companyObj?.address || job.location}</p>
               </div>
             )}
@@ -295,45 +316,49 @@ export default function JobDetailClient({
         {/* Right: Job Overview Grid + Company Summary */}
         <aside className="job-detail-right">
           <div className="cv-card">
-            <h3 style={{ margin: '0 0 16px', fontSize: 16 }}>Tổng quan công việc</h3>
+            <h3 style={{ margin: '0 0 16px', fontSize: 16 }}>
+              {tr('Tổng quan công việc', 'Job Overview')}
+            </h3>
             <div className="job-overview-grid">
               <div className="job-overview-stat">
                 <EnvironmentOutlined className="job-overview-stat__icon" />
-                <span className="job-overview-stat__label">Địa điểm</span>
-                <strong>{job.location || 'Toàn quốc'}</strong>
+                <span className="job-overview-stat__label">{tr('Địa điểm', 'Location')}</span>
+                <strong>{job.location || tr('Toàn quốc', 'Nationwide')}</strong>
               </div>
               <div className="job-overview-stat">
                 <LaptopOutlined className="job-overview-stat__icon" />
-                <span className="job-overview-stat__label">Hình thức</span>
-                <strong>{WORK_MODE_LABEL[job.workMode] || job.workMode}</strong>
+                <span className="job-overview-stat__label">{tr('Hình thức', 'Work Mode')}</span>
+                <strong>{getWorkModeLabel(job.workMode, lang)}</strong>
               </div>
               <div className="job-overview-stat">
                 <TrophyOutlined className="job-overview-stat__icon" />
-                <span className="job-overview-stat__label">Cấp bậc</span>
-                <strong>{LEVEL_LABEL[job.level] || job.level}</strong>
+                <span className="job-overview-stat__label">{tr('Cấp bậc', 'Level')}</span>
+                <strong>{getLevelLabel(job.level, lang)}</strong>
               </div>
               <div className="job-overview-stat">
                 <CalendarOutlined className="job-overview-stat__icon" />
-                <span className="job-overview-stat__label">Ngày đăng</span>
+                <span className="job-overview-stat__label">{tr('Ngày đăng', 'Posted')}</span>
                 <strong>
-                  {job.createdAt ? new Date(job.createdAt).toLocaleDateString('vi-VN') : 'Mới đăng'}
+                  {job.createdAt
+                    ? new Date(job.createdAt).toLocaleDateString(lang === 'EN' ? 'en-US' : 'vi-VN')
+                    : tr('Mới đăng', 'Recent')}
                 </strong>
               </div>
               <div className="job-overview-stat">
                 <DollarCircleOutlined className="job-overview-stat__icon" />
-                <span className="job-overview-stat__label">Mức lương</span>
-                <strong>{formatSalary(job.salaryMin, job.salaryMax)}</strong>
+                <span className="job-overview-stat__label">{tr('Mức lương', 'Salary')}</span>
+                <strong>{formatSalary(job.salaryMin, job.salaryMax, lang)}</strong>
               </div>
               <div className="job-overview-stat">
                 <BookOutlined className="job-overview-stat__icon" />
-                <span className="job-overview-stat__label">Học vấn</span>
-                <strong>{job.education || 'Không yêu cầu'}</strong>
+                <span className="job-overview-stat__label">{tr('Học vấn', 'Education')}</span>
+                <strong>{job.education || tr('Không yêu cầu', 'Not required')}</strong>
               </div>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 18 }}>
               <Tag color="blue" style={{ padding: '4px 10px', borderRadius: 6 }}>
-                Trạng thái: Đang tuyển
+                {tr('Trạng thái: Đang tuyển', 'Status: Hiring')}
               </Tag>
               {daysLeft !== null && (
                 <Tag
@@ -341,7 +366,9 @@ export default function JobDetailClient({
                   icon={<ClockCircleOutlined />}
                   style={{ padding: '4px 10px', borderRadius: 6 }}
                 >
-                  {daysLeft < 0 ? 'Đã hết hạn' : `${daysLeft} ngày còn lại`}
+                  {daysLeft < 0
+                    ? tr('Đã hết hạn', 'Expired')
+                    : tr(`${daysLeft} ngày còn lại`, `${daysLeft} days left`)}
                 </Tag>
               )}
             </div>
@@ -372,13 +399,13 @@ export default function JobDetailClient({
               <dl className="cv-kv-list">
                 {companyObj.size && (
                   <div className="cv-kv-row">
-                    <dt>Quy mô nhân sự:</dt>
+                    <dt>{tr('Quy mô nhân sự:', 'Company size:')}</dt>
                     <dd>{companyObj.size}</dd>
                   </div>
                 )}
                 {companyObj.address && (
                   <div className="cv-kv-row">
-                    <dt>Địa chỉ:</dt>
+                    <dt>{tr('Địa chỉ:', 'Address:')}</dt>
                     <dd>{companyObj.address}</dd>
                   </div>
                 )}
@@ -401,7 +428,7 @@ export default function JobDetailClient({
               </dl>
 
               <Link href={`/companies/${companyObj._id}`} style={{ display: 'block', marginTop: 14 }}>
-                <Button block>Xem trang công ty</Button>
+                <Button block>{tr('Xem trang công ty', 'View Company Page')}</Button>
               </Link>
             </div>
           )}
@@ -410,7 +437,7 @@ export default function JobDetailClient({
 
       {/* Apply Modal matching Hình 3.5 */}
       <Modal
-        title="Ứng tuyển công việc"
+        title={tr('Ứng tuyển công việc', 'Apply for Job')}
         open={applyOpen}
         onCancel={() => setApplyOpen(false)}
         width={620}
@@ -419,7 +446,7 @@ export default function JobDetailClient({
         <div className="apply-modal">
           <div className="apply-modal__heading">
             <FilePdfOutlined style={{ color: '#2563eb' }} />
-            <strong>Chọn CV để ứng tuyển ({job.title})</strong>
+            <strong>{tr(`Chọn CV để ứng tuyển (${job.title})`, `Select CV to apply (${job.title})`)}</strong>
           </div>
 
           <Radio.Group
@@ -430,26 +457,27 @@ export default function JobDetailClient({
             <div className={`apply-cv-option${cvMode === 'profile' ? ' is-selected' : ''}`}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Radio value="profile">
-                  <strong>Hồ sơ từ Profile của tôi trên JobNet</strong>
+                  <strong>{tr('Hồ sơ từ Profile của tôi trên JobNet', 'My JobNet Profile CV')}</strong>
                 </Radio>
                 <Button
                   type="link"
                   size="small"
                   onClick={() => setPreviewCvOpen(true)}
                 >
-                  Xem trước
+                  {tr('Xem trước', 'Preview')}
                 </Button>
               </div>
               {myCv && (
                 <p className="apply-cv-option__hint">
-                  Hoàn thiện {myCv.completeness}% · {myCv.profile.desiredTitle || myCv.profile.email}
+                  {tr('Hoàn thiện', 'Completeness')} {myCv.completeness}% ·{' '}
+                  {myCv.profile.desiredTitle || myCv.profile.email}
                 </p>
               )}
             </div>
 
             <div className={`apply-cv-option${cvMode === 'upload' ? ' is-selected' : ''}`}>
               <Radio value="upload">
-                <strong>Tải lên hồ sơ ứng tuyển từ máy tính</strong>
+                <strong>{tr('Tải lên hồ sơ ứng tuyển từ máy tính', 'Upload CV from device')}</strong>
               </Radio>
               <div style={{ marginTop: 10 }} onClick={() => setCvMode('upload')}>
                 <Upload.Dragger
@@ -464,9 +492,9 @@ export default function JobDetailClient({
                       const res = await cvService.uploadFile(file, 'cv');
                       setUploadedCvKey(res.key);
                       setUploadedFileName(file.name);
-                      message.success('Đã tải tệp CV lên hệ thống');
+                      message.success(tr('Đã tải tệp CV lên hệ thống', 'CV uploaded successfully'));
                     } catch (err) {
-                      message.error(getErrorMessage(err, 'Tải tệp thất bại'));
+                      message.error(getErrorMessage(err, tr('Tải tệp thất bại', 'Upload failed')));
                     } finally {
                       setUploading(false);
                     }
@@ -478,13 +506,16 @@ export default function JobDetailClient({
                   </p>
                   <p style={{ margin: '4px 0', color: '#2563eb', fontWeight: 600 }}>
                     {uploading
-                      ? 'Đang tải tệp lên...'
+                      ? tr('Đang tải tệp lên...', 'Uploading...')
                       : uploadedFileName
-                        ? `Đã chọn: ${uploadedFileName}`
-                        : 'Nhấn để thêm tệp hoặc kéo thả tệp tại đây'}
+                        ? `${tr('Đã chọn:', 'Selected:')} ${uploadedFileName}`
+                        : tr('Nhấn để thêm tệp hoặc kéo thả tệp tại đây', 'Click or drag & drop CV file here')}
                   </p>
                   <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>
-                    Định dạng hỗ trợ: DOC, DOCX, PDF · Kích thước tối đa: 5MB
+                    {tr(
+                      'Định dạng hỗ trợ: DOC, DOCX, PDF · Kích thước tối đa: 5MB',
+                      'Supported formats: DOC, DOCX, PDF · Max size: 5MB',
+                    )}
                   </p>
                 </Upload.Dragger>
               </div>
@@ -493,9 +524,12 @@ export default function JobDetailClient({
 
           <Form layout="vertical" style={{ marginTop: 18 }} onFinish={() => applyMutation.mutate()}>
             <div style={{ marginBottom: 6 }}>
-              <strong style={{ fontSize: 14 }}>Thư ứng tuyển</strong>
+              <strong style={{ fontSize: 14 }}>{tr('Thư ứng tuyển', 'Cover Letter')}</strong>
               <p style={{ margin: '2px 0 8px', fontSize: 12.5, color: '#64748b' }}>
-                Thư ứng tuyển ngắn gọn giúp bạn tạo ấn tượng chuyên nghiệp với nhà tuyển dụng.
+                {tr(
+                  'Thư ứng tuyển ngắn gọn giúp bạn tạo ấn tượng chuyên nghiệp với nhà tuyển dụng.',
+                  'A concise cover letter helps make a strong impression on the employer.',
+                )}
               </p>
             </div>
             <Input.TextArea
@@ -503,7 +537,10 @@ export default function JobDetailClient({
               maxLength={2000}
               value={coverLetter}
               onChange={(e) => setCoverLetter(e.target.value)}
-              placeholder="Kính gửi Quý Công ty, tôi rất quan tâm tới vị trí này vì kinh nghiệm của tôi phù hợp với..."
+              placeholder={tr(
+                'Kính gửi Quý Công ty, tôi rất quan tâm tới vị trí này vì kinh nghiệm của tôi phù hợp với...',
+                'Dear Hiring Team, I am excited about this role because my experience aligns with...',
+              )}
             />
             <div style={{ textAlign: 'right', fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
               {coverLetter.length} / 2000
@@ -511,7 +548,7 @@ export default function JobDetailClient({
 
             <div className="apply-modal__footer">
               <Button size="large" onClick={() => setApplyOpen(false)}>
-                Hủy
+                {tr('Hủy', 'Cancel')}
               </Button>
               <Button
                 type="primary"
@@ -520,7 +557,7 @@ export default function JobDetailClient({
                 loading={applyMutation.isPending}
                 style={{ flex: 1 }}
               >
-                Xác nhận ứng tuyển
+                {tr('Xác nhận ứng tuyển', 'Submit Application')}
               </Button>
             </div>
           </Form>
@@ -529,17 +566,17 @@ export default function JobDetailClient({
 
       {/* Quick CV Preview Modal */}
       <Modal
-        title="Xem trước Hồ sơ CV trực tuyến của bạn"
+        title={tr('Xem trước Hồ sơ CV trực tuyến của bạn', 'Preview Your Online CV')}
         open={previewCvOpen}
         onCancel={() => setPreviewCvOpen(false)}
         width={880}
         footer={
           <Space>
             <Link href="/cv">
-              <Button>Chỉnh sửa CV</Button>
+              <Button>{tr('Chỉnh sửa CV', 'Edit CV')}</Button>
             </Link>
             <Button type="primary" onClick={() => setPreviewCvOpen(false)}>
-              Đóng
+              {tr('Đóng', 'Close')}
             </Button>
           </Space>
         }
@@ -549,7 +586,7 @@ export default function JobDetailClient({
             <CvPaperPreview cv={myCv} />
           </div>
         ) : (
-          <p>Đang tải dữ liệu CV...</p>
+          <p>{tr('Đang tải dữ liệu CV...', 'Loading CV data...')}</p>
         )}
       </Modal>
     </div>

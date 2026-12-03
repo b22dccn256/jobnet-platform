@@ -12,9 +12,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminNav from '@/components/admin/AdminNav';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { adminService } from '@/services/admin.service';
 
 export default function AdminReportsPage() {
+  const { tr } = useLanguage();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['adminReports'],
@@ -25,9 +27,14 @@ export default function AdminReportsPage() {
     mutationFn: adminService.recalculateMarket,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['marketOverview'] });
-      message.success('Đã tổng hợp lại chỉ số thị trường (trung bình & trung vị)');
+      message.success(
+        tr(
+          'Đã tổng hợp lại chỉ số thị trường (trung bình & trung vị)',
+          'Market metrics recalculated (mean & median)',
+        ),
+      );
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể tổng hợp')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể tổng hợp', 'Recalculation failed'))),
   });
 
   const syncMutation = useMutation({
@@ -35,10 +42,13 @@ export default function AdminReportsPage() {
     onSuccess: (res: { syncedCount?: number; totalAnalyzedJobs?: number }) => {
       queryClient.invalidateQueries({ queryKey: ['marketOverview'] });
       message.success(
-        `Đã thu thập ${res?.syncedCount ?? 0} tin tham khảo (tổng ${res?.totalAnalyzedJobs ?? 0} tin phân tích TF-IDF)`,
+        tr(
+          `Đã thu thập ${res?.syncedCount ?? 0} tin tham khảo (tổng ${res?.totalAnalyzedJobs ?? 0} tin phân tích TF-IDF)`,
+          `Synced ${res?.syncedCount ?? 0} reference jobs (${res?.totalAnalyzedJobs ?? 0} total analyzed with TF-IDF)`,
+        ),
       );
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể thu thập nguồn ngoài')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể thu thập nguồn ngoài', 'External sync failed'))),
   });
 
   return (
@@ -47,8 +57,8 @@ export default function AdminReportsPage() {
 
       <div className="section__head">
         <div>
-          <h1 className="section__title">Báo cáo hoạt động &amp; Doanh thu VNPay</h1>
-          <p className="section__subtitle">Số liệu tổng hợp toàn hệ thống theo thời gian thực</p>
+          <h1 className="section__title">{tr('Báo cáo hoạt động & Doanh thu VNPay', 'Platform Reports & VNPay Revenue')}</h1>
+          <p className="section__subtitle">{tr('Số liệu tổng hợp toàn hệ thống theo thời gian thực', 'Real-time system-wide metrics')}</p>
         </div>
         <Space wrap>
           <Button
@@ -57,14 +67,14 @@ export default function AdminReportsPage() {
             loading={syncMutation.isPending}
             onClick={() => syncMutation.mutate()}
           >
-            Thu thập web ngoài &amp; Xu hướng
+            {tr('Thu thập web ngoài & Xu hướng', 'Sync External Jobs & Trends')}
           </Button>
           <Button
             icon={<SyncOutlined />}
             loading={recalcMutation.isPending}
             onClick={() => recalcMutation.mutate()}
           >
-            Tính lại snapshot
+            {tr('Tính lại snapshot', 'Recalculate snapshot')}
           </Button>
         </Space>
       </div>
@@ -81,13 +91,13 @@ export default function AdminReportsPage() {
                 <DollarCircleOutlined />
               </span>
               <div>
-                <div className="sugg-kpi-card__label">Tổng doanh thu VNPay</div>
+                <div className="sugg-kpi-card__label">{tr('Tổng doanh thu VNPay', 'Total VNPay Revenue')}</div>
                 <strong className="sugg-kpi-card__value">
                   {data.revenue.toLocaleString('vi-VN')} đ
                 </strong>
                 <div>
                   <Tag color="success" style={{ marginTop: 4 }}>
-                    {data.premiumOrders} giao dịch thành công
+                    {data.premiumOrders} {tr('giao dịch thành công', 'successful orders')}
                   </Tag>
                 </div>
               </div>
@@ -98,10 +108,10 @@ export default function AdminReportsPage() {
                 <TeamOutlined />
               </span>
               <div>
-                <div className="sugg-kpi-card__label">Tài khoản người dùng</div>
+                <div className="sugg-kpi-card__label">{tr('Tài khoản người dùng', 'User Accounts')}</div>
                 <strong className="sugg-kpi-card__value">{data.users.total}</strong>
                 <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                  ỨV: {data.users.candidates} · NTD: {data.users.employers} · Admin: {data.users.admins}
+                  {tr('ỨV', 'Cand')}: {data.users.candidates} · {tr('NTD', 'Emp')}: {data.users.employers} · Admin: {data.users.admins}
                 </div>
               </div>
             </div>
@@ -111,7 +121,7 @@ export default function AdminReportsPage() {
                 <BankOutlined />
               </span>
               <div>
-                <div className="sugg-kpi-card__label">Doanh nghiệp đăng ký</div>
+                <div className="sugg-kpi-card__label">{tr('Doanh nghiệp đăng ký', 'Registered Companies')}</div>
                 <strong className="sugg-kpi-card__value">{data.companies}</strong>
               </div>
             </div>
@@ -121,13 +131,13 @@ export default function AdminReportsPage() {
                 <FileDoneOutlined />
               </span>
               <div>
-                <div className="sugg-kpi-card__label">Tổng đơn ứng tuyển</div>
+                <div className="sugg-kpi-card__label">{tr('Tổng đơn ứng tuyển', 'Total Applications')}</div>
                 <strong className="sugg-kpi-card__value">{data.applications}</strong>
               </div>
             </div>
           </div>
 
-          <Card title="Tình trạng tin tuyển dụng trên hệ thống" style={{ borderRadius: 14 }}>
+          <Card title={tr('Tình trạng tin tuyển dụng trên hệ thống', 'Job Postings Status Breakdown')} style={{ borderRadius: 14 }}>
             <div
               style={{
                 display: 'grid',
@@ -135,23 +145,23 @@ export default function AdminReportsPage() {
                 gap: 16,
               }}
             >
-              <Statistic title="Tổng số tin" value={data.jobs.total} />
+              <Statistic title={tr('Tổng số tin', 'Total jobs')} value={data.jobs.total} />
               <Statistic
-                title="Chờ kiểm duyệt"
+                title={tr('Chờ kiểm duyệt', 'Pending review')}
                 value={data.jobs.pending}
                 valueStyle={{ color: '#d97706' }}
               />
               <Statistic
-                title="Đang hiển thị"
+                title={tr('Đang hiển thị', 'Approved')}
                 value={data.jobs.approved}
                 valueStyle={{ color: '#059669' }}
               />
               <Statistic
-                title="Đã từ chối"
+                title={tr('Đã từ chối', 'Rejected')}
                 value={data.jobs.rejected}
                 valueStyle={{ color: '#dc2626' }}
               />
-              <Statistic title="Đã đóng" value={data.jobs.closed} />
+              <Statistic title={tr('Đã đóng', 'Closed')} value={data.jobs.closed} />
             </div>
           </Card>
         </>

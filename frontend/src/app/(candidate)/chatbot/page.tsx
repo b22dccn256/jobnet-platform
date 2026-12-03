@@ -5,35 +5,44 @@ import { Button, Card, Input, Space, Tag, message } from 'antd';
 import { RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 import JobCardItem from '@/components/common/JobCardItem';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { chatbotService, type ChatTurn } from '@/services/chatbot.service';
 import type { Job } from '@/types';
-
-const SAMPLE_PROMPTS = [
-  'Tìm việc Junior NestJS hoặc TypeScript tại Hà Nội lương từ 15 triệu',
-  'Có việc làm React / Next.js làm remote không?',
-  'Tìm việc Python dữ liệu hoặc AI tại Hồ Chí Minh',
-];
 
 interface MessageBlock extends ChatTurn {
   jobs?: Job[];
 }
 
 export default function ChatbotPage() {
+  const { tr } = useLanguage();
+  const samplePrompts = [
+    tr(
+      'Tìm việc Junior NestJS hoặc TypeScript tại Hà Nội lương từ 15 triệu',
+      'Junior NestJS or TypeScript jobs in Hanoi from 15M VND',
+    ),
+    tr('Có việc làm React / Next.js làm remote không?', 'Any remote React / Next.js positions?'),
+    tr('Tìm việc Python dữ liệu hoặc AI tại Hồ Chí Minh', 'Python Data or AI jobs in Ho Chi Minh City'),
+  ];
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<MessageBlock[]>([
-    {
-      role: 'assistant',
-      content:
-        'Xin chào! Tôi là trợ lý AI của JobNet (LLaMA 3.3 – Groq). Bạn hãy mô tả công việc, kỹ năng, địa điểm hoặc mức lương mong muốn bằng câu tự nhiên nhé!',
-    },
-  ]);
+  const [messages, setMessages] = useState<MessageBlock[]>([]);
+
+  const greetingMessage: MessageBlock = {
+    role: 'assistant',
+    content: tr(
+      'Xin chào! Tôi là trợ lý AI của JobNet (LLaMA 3.3 – Groq). Bạn hãy mô tả công việc, kỹ năng, địa điểm hoặc mức lương mong muốn bằng câu tự nhiên nhé!',
+      'Hello! I am JobNet AI Assistant (LLaMA 3.3 – Groq). Describe your desired job title, skills, location, or salary naturally!',
+    ),
+  };
 
   const sendPrompt = async (promptText: string) => {
     const trimmed = promptText.trim();
     if (!trimmed || loading) return;
 
-    const historyPayload: ChatTurn[] = messages.map((m) => ({ role: m.role, content: m.content }));
+    const historyPayload: ChatTurn[] = [greetingMessage, ...messages].map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
     setMessages((prev) => [...prev, { role: 'user', content: trimmed }]);
     setInput('');
 
@@ -49,13 +58,19 @@ export default function ChatbotPage() {
         },
       ]);
     } catch (err) {
-      const errMsg = getErrorMessage(err, 'Không thể kết nối tới dịch vụ Chatbot');
+      const errMsg = getErrorMessage(
+        err,
+        tr('Không thể kết nối tới dịch vụ Chatbot', 'Cannot connect to Chatbot service'),
+      );
       message.error(errMsg);
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: `Xin lỗi, hiện không thể xử lý yêu cầu (${errMsg}). Bạn vui lòng thử lại sau giây lát nhé.`,
+          content: tr(
+            `Xin lỗi, hiện không thể xử lý yêu cầu (${errMsg}). Bạn vui lòng thử lại sau giây lát nhé.`,
+            `Sorry, could not process your request (${errMsg}). Please try again shortly.`,
+          ),
         },
       ]);
     } finally {
@@ -68,10 +83,13 @@ export default function ChatbotPage() {
       <div className="section__head">
         <div>
           <h1 className="section__title">
-            <RobotOutlined style={{ color: '#2563eb' }} /> Trợ lý AI hỗ trợ tìm việc
+            <RobotOutlined style={{ color: '#2563eb' }} /> {tr('Trợ lý AI hỗ trợ tìm việc', 'AI Job Search Assistant')}
           </h1>
           <p className="section__subtitle">
-            Kết hợp phân tích quy tắc tiếng Việt và mô hình LLaMA 3.3 70B trên dữ liệu việc làm thực tế
+            {tr(
+              'Kết hợp phân tích quy tắc tiếng Việt và mô hình LLaMA 3.3 70B trên dữ liệu việc làm thực tế',
+              'Combining rule-based parsing and LLaMA 3.3 70B over live job listings',
+            )}
           </p>
         </div>
       </div>
@@ -79,7 +97,7 @@ export default function ChatbotPage() {
       <Card style={{ borderRadius: 16 }}>
         <div style={{ marginBottom: 14 }}>
           <Space wrap style={{ width: '100%' }}>
-            {SAMPLE_PROMPTS.map((p) => (
+            {samplePrompts.map((p) => (
               <Tag
                 key={p}
                 color="processing"
@@ -115,7 +133,7 @@ export default function ChatbotPage() {
             marginBottom: 16,
           }}
         >
-          {messages.map((m, idx) => (
+          {[greetingMessage, ...messages].map((m, idx) => (
             <div
               key={idx}
               style={{
@@ -138,7 +156,7 @@ export default function ChatbotPage() {
                 <strong style={{ display: 'block', marginBottom: 4, fontSize: 12, opacity: 0.8 }}>
                   {m.role === 'user' ? (
                     <>
-                      <UserOutlined /> Bạn
+                      <UserOutlined /> {tr('Bạn', 'You')}
                     </>
                   ) : (
                     <>
@@ -163,7 +181,7 @@ export default function ChatbotPage() {
         <div style={{ display: 'flex', gap: 10 }}>
           <Input
             size="large"
-            placeholder="Nhập nhu cầu tìm việc của bạn..."
+            placeholder={tr('Nhập nhu cầu tìm việc của bạn...', 'Describe the job you are looking for...')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onPressEnter={() => sendPrompt(input)}
@@ -176,7 +194,7 @@ export default function ChatbotPage() {
             loading={loading}
             onClick={() => sendPrompt(input)}
           >
-            Gửi
+            {tr('Gửi', 'Send')}
           </Button>
         </div>
       </Card>

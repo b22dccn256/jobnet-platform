@@ -8,10 +8,12 @@ import { useQuery } from '@tanstack/react-query';
 import CvPaperPreview from '@/components/candidate/CvPaperPreview';
 import EmployerNav from '@/components/employer/EmployerNav';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { cvService } from '@/services/cv.service';
 import type { CvTemplateType } from '@/types';
 
 export default function EmployerCandidateDetailPage({ params }: { params: { id: string } }) {
+  const { tr } = useLanguage();
   const router = useRouter();
   const [template, setTemplate] = useState<CvTemplateType | undefined>(undefined);
   const [downloading, setDownloading] = useState(false);
@@ -30,10 +32,11 @@ export default function EmployerCandidateDetailPage({ params }: { params: { id: 
       <div className="section__head" style={{ marginBottom: 18 }}>
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => router.back()}>
-            Quay lại
+            {tr('Quay lại', 'Back')}
           </Button>
           <strong style={{ fontSize: 18 }}>
-            Chi tiết CV ứng viên {cv?.profile?.fullName ? `– ${cv.profile.fullName}` : ''}
+            {tr('Chi tiết CV ứng viên', 'Candidate CV details')}{' '}
+            {cv?.profile?.fullName ? `– ${cv.profile.fullName}` : ''}
           </strong>
         </Space>
 
@@ -43,9 +46,9 @@ export default function EmployerCandidateDetailPage({ params }: { params: { id: 
               value={activeTemplate}
               onChange={(v) => setTemplate(v)}
               options={[
-                { value: 'modern', label: 'Hiện đại' },
-                { value: 'classic', label: 'Cổ điển' },
-                { value: 'minimal', label: 'Tối giản' },
+                { value: 'modern', label: tr('Hiện đại', 'Modern') },
+                { value: 'classic', label: tr('Cổ điển', 'Classic') },
+                { value: 'minimal', label: tr('Tối giản', 'Minimal') },
               ]}
             />
             <Button
@@ -59,20 +62,20 @@ export default function EmployerCandidateDetailPage({ params }: { params: { id: 
                     `/cv/candidate/${params.id}/pdf?template=${activeTemplate}`,
                   );
                 } catch (err) {
-                  message.error(getErrorMessage(err, 'Không thể tải PDF'));
+                  message.error(getErrorMessage(err, tr('Không thể tải PDF', 'Could not download PDF')));
                 } finally {
                   setDownloading(false);
                 }
               }}
             >
-              Tải CV PDF
+              {tr('Tải CV PDF', 'Download CV PDF')}
             </Button>
           </Space>
         )}
       </div>
 
       {isLoading || !cv ? (
-        <Card>Đang tải hồ sơ ứng viên...</Card>
+        <Card>{tr('Đang tải hồ sơ ứng viên...', 'Loading candidate profile...')}</Card>
       ) : (
         <CvPaperPreview cv={cv} template={activeTemplate} />
       )}

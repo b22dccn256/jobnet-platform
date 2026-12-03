@@ -12,10 +12,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import EmployerNav from '@/components/employer/EmployerNav';
 import { getErrorMessage } from '@/lib/error';
 import { isCandidateSuggestionPackage, isProCustomWeightsPackage } from '@/lib/package-tier';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { employerService } from '@/services/employer.service';
 import type { PremiumPackage, RecruiterPremium } from '@/types';
 
 export default function EmployerUpgradePage() {
+  const { lang, tr } = useLanguage();
   const { data: packages } = useQuery({
     queryKey: ['premiumPackages'],
     queryFn: () => employerService.getPackages(),
@@ -36,7 +38,7 @@ export default function EmployerUpgradePage() {
     onSuccess: (res) => {
       window.location.href = res.paymentUrl;
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể khởi tạo thanh toán VNPay')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể khởi tạo thanh toán VNPay', 'Could not initiate VNPay payment'))),
   });
 
   const list = packages?.items || [];
@@ -53,17 +55,24 @@ export default function EmployerUpgradePage() {
 
       <div className="section__head">
         <div>
-          <h1 className="section__title">Nâng cấp gói dịch vụ Nhà tuyển dụng</h1>
+          <h1 className="section__title">{tr('Nâng cấp gói dịch vụ Nhà tuyển dụng', 'Upgrade Employer Plan')}</h1>
           <p className="section__subtitle">
-            Mở rộng hạn mức đăng tin, gợi ý ứng viên 105 điểm và tùy chỉnh trọng số 9 tiêu chí qua VNPay
+            {tr(
+              'Mở rộng hạn mức đăng tin, gợi ý ứng viên 105 điểm và tùy chỉnh trọng số 9 tiêu chí qua VNPay',
+              'Expand job posting quota, 105-point candidate matching, and custom 9-criteria weights via VNPay',
+            )}
           </p>
         </div>
         {activeSub?.active && (
           <Tag color="success" icon={<CrownOutlined />} style={{ padding: '6px 14px', fontSize: 13 }}>
-            Đang dùng: <strong>{activePkgObj?.name || 'Gói Premium'}</strong> · Còn{' '}
+            {tr('Đang dùng:', 'Current plan:')}{' '}
+            <strong>{activePkgObj?.name || tr('Gói Premium', 'Premium Plan')}</strong> ·{' '}
+            {tr('Còn', '')}{' '}
             <strong>{activeSub.effectiveRemainingPosts ?? activeSub.subscription?.remainingPosts ?? 0}</strong>{' '}
-            lượt đăng
-            {displayEndAt ? ` · HSD ${new Date(displayEndAt).toLocaleDateString('vi-VN')}` : ''}
+            {tr('lượt đăng', 'posts left')}
+            {displayEndAt
+              ? ` · ${tr('HSD', 'Exp')} ${new Date(displayEndAt).toLocaleDateString(lang === 'EN' ? 'en-US' : 'vi-VN')}`
+              : ''}
           </Tag>
         )}
       </div>
@@ -79,14 +88,16 @@ export default function EmployerUpgradePage() {
             hasCustomWeights &&
             !features.some((f) => f.toLowerCase().includes('9 tiêu chí'))
           ) {
-            features.push('Tùy chỉnh đầu điểm 9 tiêu chí gợi ý ứng viên');
+            features.push(
+              tr('Tùy chỉnh đầu điểm 9 tiêu chí gợi ý ứng viên', 'Customize 9-criteria candidate scoring weights'),
+            );
           }
 
-          let ctaLabel = 'Thanh toán qua VNPay';
+          let ctaLabel = tr('Thanh toán qua VNPay', 'Pay via VNPay');
           if (isCurrentPlan) {
-            ctaLabel = 'Mua thêm lượt / Gia hạn';
+            ctaLabel = tr('Mua thêm lượt / Gia hạn', 'Buy more / Renew');
           } else if (activeSub?.active && activePkgObj && pkg.price > activePkgObj.price) {
-            ctaLabel = 'Nâng cấp qua VNPay';
+            ctaLabel = tr('Nâng cấp qua VNPay', 'Upgrade via VNPay');
           }
 
           return (
@@ -94,7 +105,9 @@ export default function EmployerUpgradePage() {
               key={pkg._id}
               className={`pricing-card${isFeatured ? ' is-featured' : ''}`}
             >
-              {isFeatured && <span className="pricing-card__ribbon">Được chọn nhiều nhất</span>}
+              {isFeatured && (
+                <span className="pricing-card__ribbon">{tr('Được chọn nhiều nhất', 'Most popular')}</span>
+              )}
 
               <div className="pricing-card__head">
                 <div
@@ -112,16 +125,16 @@ export default function EmployerUpgradePage() {
                   <Space size={4} wrap>
                     {isCurrentPlan && (
                       <Tag color="success" style={{ margin: 0 }}>
-                        Đang sử dụng
+                        {tr('Đang sử dụng', 'Active')}
                       </Tag>
                     )}
                     {hasCustomWeights ? (
                       <Tag color="purple" icon={<SlidersOutlined />} style={{ margin: 0 }}>
-                        Custom 9 tiêu chí
+                        {tr('Custom 9 tiêu chí', 'Custom 9 criteria')}
                       </Tag>
                     ) : hasSuggestions ? (
                       <Tag color="blue" icon={<ThunderboltOutlined />} style={{ margin: 0 }}>
-                        Gợi ý 105đ
+                        {tr('Gợi ý 105đ', '105pt Matching')}
                       </Tag>
                     ) : null}
                   </Space>
@@ -131,7 +144,10 @@ export default function EmployerUpgradePage() {
                   <span>VND</span>
                 </div>
                 <p className="pricing-card__meta">
-                  Hiệu lực {pkg.durationDays} ngày · Tối đa {pkg.postLimit} tin đăng
+                  {tr(
+                    `Hiệu lực ${pkg.durationDays} ngày · Tối đa ${pkg.postLimit} tin đăng`,
+                    `Valid ${pkg.durationDays} days · Up to ${pkg.postLimit} job posts`,
+                  )}
                 </p>
               </div>
 
@@ -155,7 +171,8 @@ export default function EmployerUpgradePage() {
                   {ctaLabel}
                 </Button>
                 <p className="pricing-card__secure">
-                  <SafetyCertificateOutlined /> Xác thực chữ ký số HMAC-SHA512
+                  <SafetyCertificateOutlined />{' '}
+                  {tr('Xác thực chữ ký số HMAC-SHA512', 'HMAC-SHA512 digital signature verified')}
                 </p>
               </div>
             </article>
@@ -165,7 +182,7 @@ export default function EmployerUpgradePage() {
 
       {myOrders && myOrders.items.length > 0 && (
         <Card
-          title="Lịch sử giao dịch & Hạn mức từng gói dịch vụ"
+          title={tr('Lịch sử giao dịch & Hạn mức từng gói dịch vụ', 'Transaction history & Plan quotas')}
           style={{ borderRadius: 14, marginTop: 28 }}
         >
           <Table<RecruiterPremium>
@@ -176,12 +193,12 @@ export default function EmployerUpgradePage() {
             scroll={{ x: 680 }}
             columns={[
               {
-                title: 'Gói dịch vụ',
+                title: tr('Gói dịch vụ', 'Package'),
                 render: (_, r) => {
                   const p = typeof r.package === 'object' ? (r.package as PremiumPackage) : null;
                   return (
                     <Space size={6} wrap>
-                      <strong style={{ color: '#0f172a' }}>{p?.name || 'Gói dịch vụ'}</strong>
+                      <strong style={{ color: '#0f172a' }}>{p?.name || tr('Gói dịch vụ', 'Service plan')}</strong>
                       {p && isProCustomWeightsPackage(p) && (
                         <Tag color="purple" style={{ margin: 0 }}>
                           Pro
@@ -192,7 +209,7 @@ export default function EmployerUpgradePage() {
                 },
               },
               {
-                title: 'Mã giao dịch',
+                title: tr('Mã giao dịch', 'Transaction ref'),
                 dataIndex: 'paymentRef',
                 render: (v: string) => (
                   <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#475569' }}>
@@ -201,47 +218,48 @@ export default function EmployerUpgradePage() {
                 ),
               },
               {
-                title: 'Lượt đăng còn lại',
+                title: tr('Lượt đăng còn lại', 'Remaining posts'),
                 render: (_, r) => {
                   if (r.paymentStatus !== 'success') return '—';
                   const p = typeof r.package === 'object' ? (r.package as PremiumPackage) : null;
                   return (
                     <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
                       {r.remainingPosts ?? 0}
-                      {p?.postLimit ? ` / ${p.postLimit} tin` : ' tin'}
+                      {p?.postLimit ? ` / ${p.postLimit} ${tr('tin', 'posts')}` : ` ${tr('tin', 'posts')}`}
                     </span>
                   );
                 },
               },
               {
-                title: 'Thời hạn hiệu lực',
+                title: tr('Thời hạn hiệu lực', 'Validity period'),
                 render: (_, r) => {
                   if (!r.startAt || !r.endAt) return '—';
+                  const locale = lang === 'EN' ? 'en-US' : 'vi-VN';
                   return (
                     <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 13 }}>
-                      {new Date(r.startAt).toLocaleDateString('vi-VN')} &rarr;{' '}
-                      {new Date(r.endAt).toLocaleDateString('vi-VN')}
+                      {new Date(r.startAt).toLocaleDateString(locale)} &rarr;{' '}
+                      {new Date(r.endAt).toLocaleDateString(locale)}
                     </span>
                   );
                 },
               },
               {
-                title: 'Trạng thái',
+                title: tr('Trạng thái', 'Status'),
                 render: (_, r) => {
                   if (r.paymentStatus === 'pending') {
-                    return <Tag color="default">Chờ thanh toán</Tag>;
+                    return <Tag color="default">{tr('Chờ thanh toán', 'Pending')}</Tag>;
                   }
                   if (r.paymentStatus === 'failed') {
-                    return <Tag color="error">Thanh toán thất bại</Tag>;
+                    return <Tag color="error">{tr('Thanh toán thất bại', 'Failed')}</Tag>;
                   }
                   const isUnexpired = r.endAt ? new Date(r.endAt).getTime() > Date.now() : false;
                   if (!isUnexpired) {
-                    return <Tag color="default">Đã hết hạn</Tag>;
+                    return <Tag color="default">{tr('Đã hết hạn', 'Expired')}</Tag>;
                   }
                   if ((r.remainingPosts ?? 0) <= 0) {
-                    return <Tag color="processing">Còn hiệu lực · Hết lượt đăng</Tag>;
+                    return <Tag color="processing">{tr('Còn hiệu lực · Hết lượt đăng', 'Active · 0 posts left')}</Tag>;
                   }
-                  return <Tag color="success">Đang hiệu lực</Tag>;
+                  return <Tag color="success">{tr('Đang hiệu lực', 'Active')}</Tag>;
                 },
               },
             ]}

@@ -26,6 +26,7 @@ import {
   isProCustomWeightsPackage,
   syncCapabilityFeatures,
 } from '@/lib/package-tier';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { adminService } from '@/services/admin.service';
 import { employerService } from '@/services/employer.service';
 import type { PremiumPackage } from '@/types';
@@ -40,22 +41,22 @@ const WRAP_TAG_STYLE: React.CSSProperties = {
   maxWidth: '100%',
 };
 
-function renderScoringTag(r: PremiumPackage) {
+function renderScoringTag(r: PremiumPackage, tr: (vi: string, en: string) => string) {
   if (isProCustomWeightsPackage(r)) {
     return (
       <Tag color="purple" style={WRAP_TAG_STYLE}>
-        Cho phép tùy chỉnh (Pro)
+        {tr('Cho phép tùy chỉnh (Pro)', 'Custom weights (Pro)')}
       </Tag>
     );
   }
   if (isCandidateSuggestionPackage(r)) {
     return (
       <Tag color="blue" style={WRAP_TAG_STYLE}>
-        Mặc định 105đ
+        {tr('Mặc định 105đ', 'Standard 105pt')}
       </Tag>
     );
   }
-  return <Tag style={WRAP_TAG_STYLE}>Chỉ đăng tin</Tag>;
+  return <Tag style={WRAP_TAG_STYLE}>{tr('Chỉ đăng tin', 'Job posting only')}</Tag>;
 }
 
 function getPackageDisplayFeatures(r: PremiumPackage) {
@@ -79,7 +80,11 @@ function renderFeatures(r: PremiumPackage) {
   );
 }
 
-function renderPackageSummary(r: PremiumPackage, withFeatures: boolean) {
+function renderPackageSummary(
+  r: PremiumPackage,
+  withFeatures: boolean,
+  tr: (vi: string, en: string) => string,
+) {
   const features = getPackageDisplayFeatures(r);
   return (
     <div style={{ display: 'grid', gap: 4, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -88,9 +93,9 @@ function renderPackageSummary(r: PremiumPackage, withFeatures: boolean) {
         {r.price.toLocaleString('vi-VN')} đ
       </span>
       <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12.5, color: '#64748b' }}>
-        {r.durationDays} ngày · {r.postLimit} tin
+        {r.durationDays} {tr('ngày', 'days')} · {r.postLimit} {tr('tin', 'posts')}
       </span>
-      <div>{renderScoringTag(r)}</div>
+      <div>{renderScoringTag(r, tr)}</div>
       {withFeatures && features.length > 0 && (
         <div style={{ marginTop: 4 }}>{renderFeatures(r)}</div>
       )}
@@ -99,6 +104,7 @@ function renderPackageSummary(r: PremiumPackage, withFeatures: boolean) {
 }
 
 export default function AdminPackagesPage() {
+  const { tr } = useLanguage();
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
   const [editing, setEditing] = useState<PremiumPackage | null>(null);
@@ -142,9 +148,9 @@ export default function AdminPackagesPage() {
       queryClient.invalidateQueries({ queryKey: ['activePremium'] });
       queryClient.invalidateQueries({ queryKey: ['myPremiumOrders'] });
       setEditing(null);
-      message.success('Đã cập nhật gói dịch vụ');
+      message.success(tr('Đã cập nhật gói dịch vụ', 'Package updated'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể cập nhật gói')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể cập nhật gói', 'Could not update package'))),
   });
 
   const { data, isLoading } = useQuery({
@@ -157,16 +163,16 @@ export default function AdminPackagesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['premiumPackages'] });
       form.resetFields();
-      message.success('Đã thêm gói dịch vụ mới');
+      message.success(tr('Đã thêm gói dịch vụ mới', 'New package created'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể tạo gói')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể tạo gói', 'Could not create package'))),
   });
 
   const deleteMutation = useMutation({
     mutationFn: adminService.deletePackage,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['premiumPackages'] });
-      message.success('Đã xóa gói dịch vụ');
+      message.success(tr('Đã xóa gói dịch vụ', 'Package deleted'));
     },
   });
 
@@ -176,14 +182,17 @@ export default function AdminPackagesPage() {
 
       <div className="section__head" style={{ marginBottom: 16 }}>
         <div>
-          <h1 className="section__title">Quản lý gói dịch vụ Premium</h1>
+          <h1 className="section__title">{tr('Quản lý gói dịch vụ Premium', 'Manage Premium Packages')}</h1>
           <p className="section__subtitle">
-            Thiết lập mức phí, hạn mức tin đăng và quyền lợi mở khóa gợi ý ứng viên cho doanh nghiệp
+            {tr(
+              'Thiết lập mức phí, hạn mức tin đăng và quyền lợi mở khóa gợi ý ứng viên cho doanh nghiệp',
+              'Configure pricing, job posting limits, and candidate matching permissions for employers',
+            )}
           </p>
         </div>
       </div>
 
-      <Card title="Tạo gói đăng tin Premium mới" style={{ borderRadius: 14, marginBottom: 24 }}>
+      <Card title={tr('Tạo gói đăng tin Premium mới', 'Create New Premium Package')} style={{ borderRadius: 14, marginBottom: 24 }}>
         <Form
           form={form}
           layout="vertical"
@@ -207,40 +216,48 @@ export default function AdminPackagesPage() {
           }}
         >
           <div className="form-grid-2">
-            <Form.Item name="name" label="Tên gói" rules={[{ required: true, message: 'Nhập tên gói' }]}>
-              <Input placeholder="VD: Gói SME Chuyên Nghiệp" />
+            <Form.Item
+              name="name"
+              label={tr('Tên gói', 'Package name')}
+              rules={[{ required: true, message: tr('Nhập tên gói', 'Enter package name') }]}
+            >
+              <Input placeholder={tr('VD: Gói SME Chuyên Nghiệp', 'e.g. SME Professional Plan')} />
             </Form.Item>
-            <Form.Item name="price" label="Giá gói (VND)" rules={[{ required: true, message: 'Nhập giá gói' }]}>
+            <Form.Item
+              name="price"
+              label={tr('Giá gói (VND)', 'Price (VND)')}
+              rules={[{ required: true, message: tr('Nhập giá gói', 'Enter price') }]}
+            >
               <InputNumber style={{ width: '100%' }} min={0} step={100000} />
             </Form.Item>
-            <Form.Item name="durationDays" label="Thời hạn (ngày)" initialValue={30}>
+            <Form.Item name="durationDays" label={tr('Thời hạn (ngày)', 'Duration (days)')} initialValue={30}>
               <InputNumber style={{ width: '100%' }} min={1} />
             </Form.Item>
-            <Form.Item name="postLimit" label="Số lượt đăng tin" initialValue={15}>
+            <Form.Item name="postLimit" label={tr('Số lượt đăng tin', 'Job post limit')} initialValue={15}>
               <InputNumber style={{ width: '100%' }} min={1} />
             </Form.Item>
           </div>
-          <Form.Item name="featuresText" label="Quyền lợi (phân cách bởi dấu phẩy)">
-            <Input placeholder="Đăng tối đa 15 tin, Mở khóa gợi ý ứng viên 105 điểm" />
+          <Form.Item name="featuresText" label={tr('Quyền lợi (phân cách bởi dấu phẩy)', 'Features (comma-separated)')}>
+            <Input placeholder={tr('Đăng tối đa 15 tin, Mở khóa gợi ý ứng viên 105 điểm', 'Up to 15 job posts, Unlock 105-point candidate matching')} />
           </Form.Item>
           <div className="form-grid-2">
             <Form.Item
               name="allowCandidateSuggestion"
-              label="Mở khóa Gợi ý ứng viên thông minh (chuẩn 105đ)"
+              label={tr('Mở khóa Gợi ý ứng viên thông minh (chuẩn 105đ)', 'Unlock Smart Candidate Matching (standard 105pt)')}
               valuePropName="checked"
               initialValue={true}
             >
-              <Switch checkedChildren="Có" unCheckedChildren="Không" />
+              <Switch checkedChildren={tr('Có', 'Yes')} unCheckedChildren={tr('Không', 'No')} />
             </Form.Item>
             <Form.Item
               name="allowCustomWeights"
-              label="Mở khóa Tùy chỉnh đầu điểm 9 tiêu chí (Gói Pro)"
+              label={tr('Mở khóa Tùy chỉnh đầu điểm 9 tiêu chí (Gói Pro)', 'Unlock Custom 9-Criteria Weights (Pro)')}
               valuePropName="checked"
               initialValue={false}
             >
               <Switch
-                checkedChildren="Bật (Pro)"
-                unCheckedChildren="Tắt"
+                checkedChildren={tr('Bật (Pro)', 'On (Pro)')}
+                unCheckedChildren={tr('Tắt', 'Off')}
                 onChange={(checked) => {
                   if (checked) {
                     form.setFieldValue('allowCandidateSuggestion', true);
@@ -250,12 +267,12 @@ export default function AdminPackagesPage() {
             </Form.Item>
           </div>
           <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={createMutation.isPending}>
-            Tạo gói dịch vụ
+            {tr('Tạo gói dịch vụ', 'Create package')}
           </Button>
         </Form>
       </Card>
 
-      <Card title="Danh sách các gói dịch vụ hiện hành" style={{ borderRadius: 14 }}>
+      <Card title={tr('Danh sách các gói dịch vụ hiện hành', 'Active Service Packages')} style={{ borderRadius: 14 }}>
         <Table<PremiumPackage>
           rowKey="_id"
           loading={isLoading}
@@ -263,15 +280,15 @@ export default function AdminPackagesPage() {
           tableLayout="fixed"
           columns={[
             {
-              title: 'Gói dịch vụ',
+              title: tr('Gói dịch vụ', 'Package'),
               width: compact ? undefined : '42%',
-              render: (_, r) => renderPackageSummary(r, compact),
+              render: (_, r) => renderPackageSummary(r, compact, tr),
             },
             ...(compact
               ? []
               : [
                   {
-                    title: 'Quyền lợi',
+                    title: tr('Quyền lợi', 'Benefits'),
                     render: (_: unknown, r: PremiumPackage) => renderFeatures(r),
                   },
                 ]),
@@ -283,12 +300,12 @@ export default function AdminPackagesPage() {
                 <Space direction="vertical" size={8}>
                   <Button
                     size="small"
-                    aria-label="Chỉnh sửa gói dịch vụ"
+                    aria-label={tr('Chỉnh sửa gói dịch vụ', 'Edit package')}
                     icon={<EditOutlined />}
                     onClick={() => openEdit(r)}
                   />
-                  <Popconfirm title="Xóa gói này?" onConfirm={() => deleteMutation.mutate(r._id)}>
-                    <Button danger size="small" aria-label="Xóa gói dịch vụ" icon={<DeleteOutlined />} />
+                  <Popconfirm title={tr('Xóa gói này?', 'Delete this package?')} onConfirm={() => deleteMutation.mutate(r._id)}>
+                    <Button danger size="small" aria-label={tr('Xóa gói dịch vụ', 'Delete package')} icon={<DeleteOutlined />} />
                   </Popconfirm>
                 </Space>
               ),
@@ -299,12 +316,12 @@ export default function AdminPackagesPage() {
 
       {clientReady && (
       <Modal
-        title={editing ? `Chỉnh sửa: ${editing.name}` : 'Chỉnh sửa gói dịch vụ'}
+        title={editing ? `${tr('Chỉnh sửa:', 'Edit:')} ${editing.name}` : tr('Chỉnh sửa gói dịch vụ', 'Edit service package')}
         open={Boolean(editing)}
         onCancel={() => setEditing(null)}
         onOk={() => editForm.submit()}
-        okText="Lưu thay đổi"
-        cancelText="Hủy"
+        okText={tr('Lưu thay đổi', 'Save changes')}
+        cancelText={tr('Hủy', 'Cancel')}
         confirmLoading={updateMutation.isPending}
         forceRender
         width={640}
@@ -335,43 +352,51 @@ export default function AdminPackagesPage() {
           }}
         >
           <div className="form-grid-2">
-            <Form.Item name="name" label="Tên gói" rules={[{ required: true, message: 'Nhập tên gói' }]}>
+            <Form.Item
+              name="name"
+              label={tr('Tên gói', 'Package name')}
+              rules={[{ required: true, message: tr('Nhập tên gói', 'Enter package name') }]}
+            >
               <Input />
             </Form.Item>
-            <Form.Item name="price" label="Giá gói (VND)" rules={[{ required: true, message: 'Nhập giá gói' }]}>
+            <Form.Item
+              name="price"
+              label={tr('Giá gói (VND)', 'Price (VND)')}
+              rules={[{ required: true, message: tr('Nhập giá gói', 'Enter price') }]}
+            >
               <InputNumber style={{ width: '100%' }} min={0} step={100000} />
             </Form.Item>
             <Form.Item
               name="durationDays"
-              label="Thời hạn (ngày)"
-              rules={[{ required: true, message: 'Nhập thời hạn' }]}
+              label={tr('Thời hạn (ngày)', 'Duration (days)')}
+              rules={[{ required: true, message: tr('Nhập thời hạn', 'Enter duration') }]}
             >
               <InputNumber style={{ width: '100%' }} min={1} />
             </Form.Item>
             <Form.Item
               name="postLimit"
-              label="Số lượt đăng tin"
-              rules={[{ required: true, message: 'Nhập số lượt đăng' }]}
+              label={tr('Số lượt đăng tin', 'Job post limit')}
+              rules={[{ required: true, message: tr('Nhập số lượt đăng', 'Enter post limit') }]}
             >
               <InputNumber style={{ width: '100%' }} min={1} />
             </Form.Item>
           </div>
           <Form.Item
             name="features"
-            label="Quyền lợi"
-            extra="Gõ nội dung rồi nhấn Enter để thêm; bấm × để xóa từng quyền lợi."
+            label={tr('Quyền lợi', 'Benefits')}
+            extra={tr('Gõ nội dung rồi nhấn Enter để thêm; bấm × để xóa từng quyền lợi.', 'Type and press Enter to add; click × to remove a benefit.')}
           >
             <Select mode="tags" tokenSeparators={[]} open={false} suffixIcon={null} />
           </Form.Item>
           <div className="form-grid-2">
             <Form.Item
               name="allowCandidateSuggestion"
-              label="Mở khóa Gợi ý ứng viên thông minh (chuẩn 105đ)"
+              label={tr('Mở khóa Gợi ý ứng viên thông minh (chuẩn 105đ)', 'Unlock Smart Candidate Matching (standard 105pt)')}
               valuePropName="checked"
             >
               <Switch
-                checkedChildren="Có"
-                unCheckedChildren="Không"
+                checkedChildren={tr('Có', 'Yes')}
+                unCheckedChildren={tr('Không', 'No')}
                 onChange={(checked) => {
                   const nextPro = checked ? Boolean(editForm.getFieldValue('allowCustomWeights')) : false;
                   const currentFeatures = (editForm.getFieldValue('features') || []) as string[];
@@ -384,12 +409,12 @@ export default function AdminPackagesPage() {
             </Form.Item>
             <Form.Item
               name="allowCustomWeights"
-              label="Mở khóa Tùy chỉnh đầu điểm 9 tiêu chí (Gói Pro)"
+              label={tr('Mở khóa Tùy chỉnh đầu điểm 9 tiêu chí (Gói Pro)', 'Unlock Custom 9-Criteria Weights (Pro)')}
               valuePropName="checked"
             >
               <Switch
-                checkedChildren="Bật (Pro)"
-                unCheckedChildren="Tắt"
+                checkedChildren={tr('Bật (Pro)', 'On (Pro)')}
+                unCheckedChildren={tr('Tắt', 'Off')}
                 onChange={(checked) => {
                   const nextSuggestion = checked
                     ? true
@@ -404,8 +429,10 @@ export default function AdminPackagesPage() {
             </Form.Item>
           </div>
           <div style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.55 }}>
-            Đơn đã thanh toán giữ nguyên số tiền và số lượt đăng còn lại. Thay đổi quyền Gợi ý ứng viên /
-            Tùy chỉnh 9 tiêu chí áp dụng ngay cho nhà tuyển dụng đang dùng gói này.
+            {tr(
+              'Đơn đã thanh toán giữ nguyên số tiền và số lượt đăng còn lại. Thay đổi quyền Gợi ý ứng viên / Tùy chỉnh 9 tiêu chí áp dụng ngay cho nhà tuyển dụng đang dùng gói này.',
+              'Paid orders keep their amount and remaining post quota. Changes to Smart Matching / Custom 9-Criteria weights apply immediately to employers currently on this plan.',
+            )}
           </div>
         </Form>
       </Modal>

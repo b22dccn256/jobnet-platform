@@ -10,7 +10,7 @@ from statistics import median
 from dotenv import load_dotenv
 from pymongo import MongoClient
 
-from .industry_classifier import compute_industry_trends
+from .industry_classifier import compute_industry_trends_with_window
 
 _CRAWLER_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(_CRAWLER_DIR.parent / ".env")
@@ -74,7 +74,7 @@ def aggregate_market_insights(db) -> dict:
             },
             {"$sort": {"_id": 1}},
         ]
-        raw_docs = list(source_col.find({}, {"title": 1, "category": 1, "skills": 1, "salaryMin": 1, "salaryMax": 1, "source": 1, "postedAt": 1, "scrapedAt": 1}))
+        raw_docs = list(source_col.find({}, {"title": 1, "category": 1, "rawCategory": 1, "skills": 1, "salaryMin": 1, "salaryMax": 1, "source": 1, "postedAt": 1, "scrapedAt": 1}))
         source_name = "scraped_jobs"
     else:
         source_col = db.jobs
@@ -136,7 +136,10 @@ def aggregate_market_insights(db) -> dict:
     salary = _format_salary_rows(list(source_col.aggregate(salary_pipeline)))
     skills = list(source_col.aggregate(skills_pipeline))
     demand = list(source_col.aggregate(demand_pipeline))
-    category_trends, source_breakdown = compute_industry_trends(raw_docs)
+    category_trends, source_breakdown, comparison_window = compute_industry_trends_with_window(raw_docs)
+    total_analyzed = len(raw_docs)
+    iso_year, iso_week, _ = now.isocalendar()
+    week_period = f"{iso_year}-W{iso_week:02d}"
 
     for insight_type, data in (
         ("salary_by_category", salary),
@@ -144,12 +147,36 @@ def aggregate_market_insights(db) -> dict:
         ("demand_trend", demand),
         ("category_trends", category_trends),
         ("source_breakdown", source_breakdown),
+        ("trend_window", comparison_window),
     ):
         db.market_insights.update_one(
             {"type": insight_type, "period": period},
             {"$set": {"data": data, "generatedAt": now}},
             upsert=True,
         )
+
+    db.market_insights.update_one(
+        {"type": "weekly_snapshot", "period": week_period},
+        {
+            "$set": {
+                "data": {
+                    "capturedAt": now.isoformat(),
+                    "totalAnalyzedJobs": total_analyzed,
+                    "comparisonWindow": comparison_window,
+                    "categoryShares": [
+                        {
+                            "category": c["category"],
+                            "count": c["count"],
+                            "sharePercent": c["sharePercent"],
+                        }
+                        for c in category_trends
+                    ],
+                },
+                "generatedAt": now,
+            }
+        },
+        upsert=True,
+    )
 
     return {
         "source": source_name,

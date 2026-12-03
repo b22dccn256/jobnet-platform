@@ -2,6 +2,7 @@
 export function normalizeVietnamese(text = ''): string {
   return text
     .toLowerCase()
+    .replace(/ß/g, 'ss')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')

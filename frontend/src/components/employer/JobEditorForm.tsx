@@ -2,6 +2,8 @@
 
 import { Button, Card, Form, Input, InputNumber, Select } from 'antd';
 import { useQuery } from '@tanstack/react-query';
+import { localizeCategoryName } from '@/lib/format';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { jobsService, type UpsertJobPayload } from '@/services/jobs.service';
 import type { Job } from '@/types';
 
@@ -13,6 +15,7 @@ interface Props {
 }
 
 export default function JobEditorForm({ initialJob, submitting, disabled = false, onSubmit }: Props) {
+  const { lang, tr } = useLanguage();
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: () => jobsService.getCategories(),
@@ -66,28 +69,31 @@ export default function JobEditorForm({ initialJob, submitting, disabled = false
         }}
       >
         <div className="form-grid-2">
-          <Form.Item name="title" label="Tiêu đề vị trí tuyển dụng" rules={[{ required: true }]}>
-            <Input placeholder="VD: Backend NestJS Developer" />
+          <Form.Item name="title" label={tr('Tiêu đề vị trí tuyển dụng', 'Job title')} rules={[{ required: true }]}>
+            <Input placeholder={tr('VD: Backend NestJS Developer', 'e.g. Backend NestJS Developer')} />
           </Form.Item>
-          <Form.Item name="category" label="Danh mục nghề nghiệp">
+          <Form.Item name="category" label={tr('Danh mục nghề nghiệp', 'Job category')}>
             <Select
               allowClear
-              options={(categories?.items || []).map((c) => ({ value: c._id, label: c.name }))}
+              options={(categories?.items || []).map((c) => ({
+                value: c._id,
+                label: localizeCategoryName(c.name, lang),
+              }))}
             />
           </Form.Item>
-          <Form.Item name="location" label="Địa điểm làm việc">
-            <Input placeholder="VD: Hà Nội" />
+          <Form.Item name="location" label={tr('Địa điểm làm việc', 'Work location')}>
+            <Input placeholder={tr('VD: Hà Nội', 'e.g. Hanoi')} />
           </Form.Item>
-          <Form.Item name="workMode" label="Hình thức làm việc">
+          <Form.Item name="workMode" label={tr('Hình thức làm việc', 'Work mode')}>
             <Select
               options={[
-                { value: 'onsite', label: 'Tại văn phòng (Onsite)' },
-                { value: 'remote', label: 'Từ xa (Remote)' },
-                { value: 'hybrid', label: 'Linh hoạt (Hybrid)' },
+                { value: 'onsite', label: tr('Tại văn phòng (Onsite)', 'Onsite') },
+                { value: 'remote', label: tr('Từ xa (Remote)', 'Remote') },
+                { value: 'hybrid', label: tr('Linh hoạt (Hybrid)', 'Hybrid') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="level" label="Cấp bậc yêu cầu">
+          <Form.Item name="level" label={tr('Cấp bậc yêu cầu', 'Required level')}>
             <Select
               options={[
                 { value: 'intern', label: 'Intern' },
@@ -97,35 +103,37 @@ export default function JobEditorForm({ initialJob, submitting, disabled = false
               ]}
             />
           </Form.Item>
-          <Form.Item name="education" label="Yêu cầu học vấn">
-            <Input placeholder="VD: Đại học / Cao đẳng" />
+          <Form.Item name="education" label={tr('Yêu cầu học vấn', 'Education requirement')}>
+            <Input placeholder={tr('VD: Đại học / Cao đẳng', 'e.g. Bachelor / College')} />
           </Form.Item>
-          <Form.Item name="salaryMin" label="Lương tối thiểu (VND)">
+          <Form.Item name="salaryMin" label={tr('Lương tối thiểu (VND)', 'Minimum salary (VND)')}>
             <InputNumber style={{ width: '100%' }} min={0} step={1000000} />
           </Form.Item>
-          <Form.Item name="salaryMax" label="Lương tối đa (VND)">
+          <Form.Item name="salaryMax" label={tr('Lương tối đa (VND)', 'Maximum salary (VND)')}>
             <InputNumber style={{ width: '100%' }} min={0} step={1000000} />
           </Form.Item>
-          <Form.Item name="deadline" label="Hạn nộp hồ sơ">
+          <Form.Item name="deadline" label={tr('Hạn nộp hồ sơ', 'Application deadline')}>
             <Input type="date" />
           </Form.Item>
-          <Form.Item name="skillsText" label="Kỹ năng yêu cầu (phân cách bởi dấu phẩy)">
+          <Form.Item name="skillsText" label={tr('Kỹ năng yêu cầu (phân cách bởi dấu phẩy)', 'Required skills (comma-separated)')}>
             <Input placeholder="TypeScript, NestJS, MongoDB" />
           </Form.Item>
         </div>
 
-        <Form.Item name="description" label="Mô tả công việc">
+        <Form.Item name="description" label={tr('Mô tả công việc', 'Job description')}>
           <Input.TextArea rows={4} />
         </Form.Item>
-        <Form.Item name="requirements" label="Yêu cầu ứng viên">
+        <Form.Item name="requirements" label={tr('Yêu cầu ứng viên', 'Requirements')}>
           <Input.TextArea rows={4} />
         </Form.Item>
-        <Form.Item name="benefits" label="Quyền lợi">
+        <Form.Item name="benefits" label={tr('Quyền lợi', 'Benefits')}>
           <Input.TextArea rows={3} />
         </Form.Item>
 
         <Button type="primary" htmlType="submit" loading={submitting} size="large">
-          {initialJob ? 'Lưu thay đổi (gửi duyệt lại)' : 'Đăng tin tuyển dụng'}
+          {initialJob
+            ? tr('Lưu thay đổi (gửi duyệt lại)', 'Save changes (resubmit for review)')
+            : tr('Đăng tin tuyển dụng', 'Publish job posting')}
         </Button>
       </Form>
     </Card>

@@ -17,6 +17,7 @@ import {
   classifyIndustryTfIdf,
   computeIndustryTrendsFromJobs,
   SourceBreakdownRow,
+  TrendComparisonWindow,
 } from './market-taxonomy.util';
 import { MarketInsight, MarketInsightDocument } from './schemas/market-insights.schema';
 
@@ -68,9 +69,16 @@ function extractSkillsQuick(text = ''): string[] {
   return out;
 }
 
+const DEFAULT_FX_RATES = { usd: 25_000, eur: 27_000 };
+const FX_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
 @Injectable()
 export class MarketInsightService {
   private readonly logger = new Logger(MarketInsightService.name);
+  private fxCache: { usd: number; eur: number; updatedAt: number } = {
+    ...DEFAULT_FX_RATES,
+    updatedAt: 0,
+  };
 
   constructor(
     @InjectModel(MarketInsight.name) private readonly model: Model<MarketInsightDocument>,
@@ -140,6 +148,7 @@ export class MarketInsightService {
     demand: Array<{ _id: string; count: number }>;
     categoryTrends: CategoryTrendRow[];
     sourceBreakdown: SourceBreakdownRow[];
+    comparisonWindow: TrendComparisonWindow | null;
   }> {
     const scrapedCount = await this.scrapedJobModel.countDocuments();
     if (scrapedCount > 0) {
@@ -182,13 +191,13 @@ export class MarketInsightService {
         typeof this.scrapedJobModel.find === 'function'
           ? this.scrapedJobModel
               .find()
-              .select('title category skills salaryMin salaryMax source postedAt scrapedAt')
+              .select('title category rawCategory skills salaryMin salaryMax source postedAt scrapedAt')
               .lean()
               .exec()
           : Promise.resolve([]),
       ]);
 
-      const { categoryTrends, sourceBreakdown } = computeIndustryTrendsFromJobs(
+      const { categoryTrends, sourceBreakdown, comparisonWindow } = computeIndustryTrendsFromJobs(
         Array.isArray(scrapedDocs) ? scrapedDocs : [],
       );
 
@@ -200,6 +209,7 @@ export class MarketInsightService {
         demand,
         categoryTrends,
         sourceBreakdown,
+        comparisonWindow,
       };
     }
 
@@ -270,7 +280,8 @@ export class MarketInsightService {
         postedAt: (j as { createdAt?: Date }).createdAt,
       };
     });
-    const { categoryTrends, sourceBreakdown } = computeIndustryTrendsFromJobs(normalizedInternal);
+    const { categoryTrends, sourceBreakdown, comparisonWindow } =
+      computeIndustryTrendsFromJobs(normalizedInternal);
 
     return {
       source: 'jobs',
@@ -280,27 +291,56 @@ export class MarketInsightService {
       demand,
       categoryTrends,
       sourceBreakdown,
+      comparisonWindow,
     };
   }
 
-  private parseVndFromText(raw = ''): { min?: number; max?: number } {
+  private async getExchangeRates(): Promise<{ usd: number; eur: number }> {
+    const now = Date.now();
+    if (this.fxCache.updatedAt > 0 && now - this.fxCache.updatedAt < FX_CACHE_TTL_MS) {
+      return { usd: this.fxCache.usd, eur: this.fxCache.eur };
+    }
+    try {
+      const payload = await this.fetchJson('https://open.er-api.com/v6/latest/USD', 5000);
+      const rates = (payload?.rates || {}) as Record<string, unknown>;
+      const vndPerUsd = typeof rates.VND === 'number' ? rates.VND : 0;
+      const eurPerUsd = typeof rates.EUR === 'number' ? rates.EUR : 0;
+      const usd = Math.round(vndPerUsd);
+      const eur = eurPerUsd > 0 ? Math.round(vndPerUsd / eurPerUsd) : this.fxCache.eur;
+      if (usd >= 20_000 && usd <= 35_000 && eur >= 20_000 && eur <= 35_000) {
+        this.fxCache = { usd, eur, updatedAt: now };
+        return { usd, eur };
+      }
+    } catch (error) {
+      this.logger.warn(`Exchange rate fetch skipped, using fallback: ${(error as Error).message}`);
+    }
+    return { usd: this.fxCache.usd, eur: this.fxCache.eur };
+  }
+
+  private parseVndFromText(
+    raw = '',
+    rates: { usd: number; eur: number } = DEFAULT_FX_RATES,
+  ): { min?: number; max?: number } {
     const text = raw.toLowerCase().trim();
     if (!text || /thỏa thuận|thoa thuan|competitive|negotiable/i.test(text)) {
       return {};
     }
     const nums = (text.replace(/[,.]/g, '').match(/\d+/g) || []).map(Number).filter(Boolean);
     if (nums.length === 0) return {};
-    const isUsd = /usd|\$|eur|€/i.test(text);
+    const isEur = /eur|€/i.test(text);
+    const isUsd = /usd|\$/i.test(text);
+    const isForeign = isEur || isUsd;
     const isHourly = /\/hr|\/hour|per hour|giờ/i.test(text);
     const isYearly = /\/yr|\/year|annual|năm/i.test(text);
+    const fxRate = isEur ? rates.eur : rates.usd;
 
     const convert = (val: number): number | undefined => {
       let monthly = val;
-      if (isUsd) {
-        let usdMonthly = val;
-        if (isHourly || val < 250) usdMonthly = val * 160;
-        else if (isYearly || val >= 15_000) usdMonthly = val / 12;
-        monthly = Math.round(usdMonthly * 25_000);
+      if (isForeign) {
+        let foreignMonthly = val;
+        if (isHourly || val < 250) foreignMonthly = val * 160;
+        else if (isYearly || val >= 15_000) foreignMonthly = val / 12;
+        monthly = Math.round(foreignMonthly * fxRate);
       } else {
         monthly = val < 1000 ? val * 1_000_000 : val;
       }
@@ -318,11 +358,11 @@ export class MarketInsightService {
     return converted.length === 1 ? { min: converted[0] } : {};
   }
 
-  private async fetchJson(url: string): Promise<Record<string, unknown>> {
+  private async fetchJson(url: string, timeoutMs = 12000): Promise<Record<string, unknown>> {
     if (this.httpService) {
       const res = await firstValueFrom(
         this.httpService.get<Record<string, unknown>>(url, {
-          timeout: 12000,
+          timeout: timeoutMs,
           headers: { 'User-Agent': 'JobNetStudentProject/1.0' },
         }),
       );
@@ -330,7 +370,7 @@ export class MarketInsightService {
     }
     const res = await fetch(url, {
       headers: { 'User-Agent': 'JobNetStudentProject/1.0' },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     return (await res.json()) as Record<string, unknown>;
   }
@@ -341,6 +381,7 @@ export class MarketInsightService {
    */
   async syncFromPublicSources(pagesPerSource = 2) {
     const pages = Math.max(1, Math.min(4, pagesPerSource));
+    const rates = await this.getExchangeRates();
     const collected: Array<{
       source: string;
       sourceUrl: string;
@@ -351,6 +392,7 @@ export class MarketInsightService {
       salaryMax?: number;
       skills: string[];
       category: string;
+      rawCategory?: string;
       postedAt?: Date;
     }> = [];
 
@@ -407,6 +449,7 @@ export class MarketInsightService {
                 salaryMin: salMin,
                 salaryMax: salMax,
                 skills,
+                rawCategory: '',
                 category: classifyIndustryTfIdf(title, '', skills).category,
                 postedAt,
               });
@@ -432,8 +475,8 @@ export class MarketInsightService {
               ? row.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
               : [];
             const skills = tags.length > 0 ? tags : extractSkillsQuick(title);
-            const rawCategory = String(row.category || '');
-            const salParsed = this.parseVndFromText(String(row.salary || ''));
+            const rawCategory = String(row.category || '').trim();
+            const salParsed = this.parseVndFromText(String(row.salary || ''), rates);
             const parsedDate = row.publication_date
               ? new Date(String(row.publication_date))
               : undefined;
@@ -446,6 +489,7 @@ export class MarketInsightService {
               salaryMin: salParsed.min,
               salaryMax: salParsed.max,
               skills,
+              rawCategory,
               category: classifyIndustryTfIdf(title, rawCategory, skills).category,
               postedAt:
                 parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : undefined,
@@ -480,6 +524,7 @@ export class MarketInsightService {
               company: String(row.company_name || '').trim(),
               location: String(row.location || 'Remote').trim(),
               skills,
+              rawCategory: '',
               category: classifyIndustryTfIdf(title, tags.join(' '), skills).category,
               postedAt: createdTs ? new Date(createdTs * 1000) : undefined,
             });
@@ -538,17 +583,28 @@ export class MarketInsightService {
     }
   }
 
+  private getIsoWeekPeriod(date: Date): string {
+    const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+    return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
   async recalculate() {
     const now = new Date();
     const period = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    const weekPeriod = this.getIsoWeekPeriod(now);
     const computed = await this.computeLiveInsights();
 
-    const pairs: Array<[string, unknown[]]> = [
+    const pairs: Array<[string, unknown]> = [
       ['salary_by_category', computed.salary],
       ['hot_skills', computed.skills],
       ['demand_trend', computed.demand],
       ['category_trends', computed.categoryTrends],
       ['source_breakdown', computed.sourceBreakdown],
+      ['trend_window', computed.comparisonWindow],
     ];
 
     for (const [type, data] of pairs) {
@@ -559,8 +615,29 @@ export class MarketInsightService {
       );
     }
 
+    await this.model.findOneAndUpdate(
+      { type: 'weekly_snapshot', period: weekPeriod },
+      {
+        $set: {
+          data: {
+            capturedAt: now.toISOString(),
+            totalAnalyzedJobs: computed.totalAnalyzedJobs,
+            comparisonWindow: computed.comparisonWindow,
+            categoryShares: computed.categoryTrends.map((c) => ({
+              category: c.category,
+              count: c.count,
+              sharePercent: c.sharePercent,
+            })),
+          },
+          generatedAt: now,
+        },
+      },
+      { upsert: true, new: true },
+    );
+
     return {
       period,
+      weekPeriod,
       source: computed.source,
       totalAnalyzedJobs: computed.totalAnalyzedJobs,
       salaryByCategory: computed.salary,
@@ -568,19 +645,39 @@ export class MarketInsightService {
       demandTrend: computed.demand,
       categoryTrends: computed.categoryTrends,
       sourceBreakdown: computed.sourceBreakdown,
+      comparisonWindow: computed.comparisonWindow,
     };
   }
 
   async getOverview() {
-    const [salaryDoc, skillsDoc, demandDoc, catTrendDoc, sourceDoc] = await Promise.all([
-      this.model.findOne({ type: 'salary_by_category' }).sort({ generatedAt: -1 }).lean().exec(),
-      this.model.findOne({ type: 'hot_skills' }).sort({ generatedAt: -1 }).lean().exec(),
-      this.model.findOne({ type: 'demand_trend' }).sort({ generatedAt: -1 }).lean().exec(),
-      this.model.findOne({ type: 'category_trends' }).sort({ generatedAt: -1 }).lean().exec(),
-      this.model.findOne({ type: 'source_breakdown' }).sort({ generatedAt: -1 }).lean().exec(),
-    ]);
+    const [salaryDoc, skillsDoc, demandDoc, catTrendDoc, sourceDoc, trendWindowDoc, weeklyDocs] =
+      await Promise.all([
+        this.model.findOne({ type: 'salary_by_category' }).sort({ generatedAt: -1 }).lean().exec(),
+        this.model.findOne({ type: 'hot_skills' }).sort({ generatedAt: -1 }).lean().exec(),
+        this.model.findOne({ type: 'demand_trend' }).sort({ generatedAt: -1 }).lean().exec(),
+        this.model.findOne({ type: 'category_trends' }).sort({ generatedAt: -1 }).lean().exec(),
+        this.model.findOne({ type: 'source_breakdown' }).sort({ generatedAt: -1 }).lean().exec(),
+        this.model.findOne({ type: 'trend_window' }).sort({ generatedAt: -1 }).lean().exec(),
+        typeof this.model.find === 'function'
+          ? this.model
+              .find({ type: 'weekly_snapshot' })
+              .sort({ period: -1 })
+              .limit(8)
+              .lean()
+              .exec()
+          : Promise.resolve([]),
+      ]);
 
-    if (salaryDoc && skillsDoc && demandDoc && catTrendDoc && sourceDoc) {
+    const weeklyHistory = Array.isArray(weeklyDocs)
+      ? weeklyDocs
+          .map((doc) => ({
+            period: doc.period,
+            ...(doc.data && typeof doc.data === 'object' ? doc.data : {}),
+          }))
+          .reverse()
+      : [];
+
+    if (salaryDoc && skillsDoc && demandDoc && catTrendDoc && sourceDoc && trendWindowDoc) {
       const trends = (catTrendDoc.data || []) as CategoryTrendRow[];
       const totalAnalyzedJobs = trends.reduce((sum, r) => sum + (r.count || 0), 0);
       return {
@@ -592,6 +689,8 @@ export class MarketInsightService {
         demandTrend: demandDoc.data || [],
         categoryTrends: trends,
         sourceBreakdown: (sourceDoc.data || []) as SourceBreakdownRow[],
+        comparisonWindow: (trendWindowDoc.data || null) as TrendComparisonWindow | null,
+        weeklyHistory,
       };
     }
 
@@ -603,9 +702,16 @@ export class MarketInsightService {
       salaryByCategory: salaryDoc?.data || live.salary,
       hotSkills: skillsDoc?.data || live.skills,
       demandTrend: demandDoc?.data || live.demand,
-      categoryTrends: (catTrendDoc?.data as CategoryTrendRow[] | undefined) || live.categoryTrends,
+      categoryTrends:
+        trendWindowDoc && catTrendDoc?.data
+          ? (catTrendDoc.data as CategoryTrendRow[])
+          : live.categoryTrends,
       sourceBreakdown:
-        (sourceDoc?.data as SourceBreakdownRow[] | undefined) || live.sourceBreakdown,
+        trendWindowDoc && sourceDoc?.data
+          ? (sourceDoc.data as SourceBreakdownRow[])
+          : live.sourceBreakdown,
+      comparisonWindow: live.comparisonWindow,
+      weeklyHistory,
     };
   }
 

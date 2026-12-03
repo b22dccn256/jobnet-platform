@@ -7,10 +7,12 @@ import { useQuery } from '@tanstack/react-query';
 import CvPaperPreview from '@/components/candidate/CvPaperPreview';
 import { api } from '@/lib/axios';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { cvService } from '@/services/cv.service';
 import type { CandidateCvData, CvTemplateType } from '@/types';
 
 export default function SharedCvPage({ params }: { params: { token: string } }) {
+  const { tr } = useLanguage();
   const [template, setTemplate] = useState<CvTemplateType | undefined>(undefined);
   const [downloading, setDownloading] = useState(false);
 
@@ -23,7 +25,7 @@ export default function SharedCvPage({ params }: { params: { token: string } }) 
   if (isLoading) {
     return (
       <div className="container section">
-        <Card>Đang tải hồ sơ CV được chia sẻ...</Card>
+        <Card>{tr('Đang tải hồ sơ CV được chia sẻ...', 'Loading shared CV...')}</Card>
       </div>
     );
   }
@@ -32,7 +34,12 @@ export default function SharedCvPage({ params }: { params: { token: string } }) 
     return (
       <div className="container section">
         <Card>
-          <Empty description="Liên kết CV không tồn tại hoặc ứng viên đã tắt chế độ chia sẻ công khai." />
+          <Empty
+            description={tr(
+              'Liên kết CV không tồn tại hoặc ứng viên đã tắt chế độ chia sẻ công khai.',
+              'CV link not found or public sharing is disabled.',
+            )}
+          />
         </Card>
       </div>
     );
@@ -45,10 +52,10 @@ export default function SharedCvPage({ params }: { params: { token: string } }) 
       <div className="section__head" style={{ marginBottom: 20 }}>
         <div>
           <h1 className="section__title" style={{ marginBottom: 4 }}>
-            Hồ sơ CV trực tuyến – {cv.profile.fullName || cv.profile.email}
+            {tr('Hồ sơ CV trực tuyến', 'Online CV Profile')} – {cv.profile.fullName || cv.profile.email}
           </h1>
           <p className="section__subtitle">
-            {cv.profile.desiredTitle || 'Ứng viên trên nền tảng JobNet'}
+            {cv.profile.desiredTitle || tr('Ứng viên trên nền tảng JobNet', 'Candidate on JobNet')}
           </p>
         </div>
         <Space wrap>
@@ -56,9 +63,9 @@ export default function SharedCvPage({ params }: { params: { token: string } }) 
             value={activeTemplate}
             onChange={(v) => setTemplate(v)}
             options={[
-              { value: 'modern', label: 'Hiện đại' },
-              { value: 'classic', label: 'Cổ điển' },
-              { value: 'minimal', label: 'Tối giản' },
+              { value: 'modern', label: tr('Hiện đại', 'Modern') },
+              { value: 'classic', label: tr('Cổ điển', 'Classic') },
+              { value: 'minimal', label: tr('Tối giản', 'Minimal') },
             ]}
           />
           <Button
@@ -72,13 +79,13 @@ export default function SharedCvPage({ params }: { params: { token: string } }) 
                   `/cv/shared/${params.token}/pdf?template=${activeTemplate}`,
                 );
               } catch (err) {
-                message.error(getErrorMessage(err, 'Không thể tải PDF'));
+                message.error(getErrorMessage(err, tr('Không thể tải PDF', 'Could not download PDF')));
               } finally {
                 setDownloading(false);
               }
             }}
           >
-            Tải xuống PDF
+            {tr('Tải xuống PDF', 'Download PDF')}
           </Button>
         </Space>
       </div>

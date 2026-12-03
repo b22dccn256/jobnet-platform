@@ -27,6 +27,7 @@ import {
   type CriterionMeta,
   type PresetKey,
 } from '@/lib/scoring-weights';
+import { useLanguage } from '@/providers/LanguageProvider';
 import type { ScoreBreakdown } from '@/types';
 
 interface ScoringWeightStudioDrawerProps {
@@ -50,6 +51,9 @@ function ScoringWeightStudioDrawerInner({
   onClose,
   onApply,
 }: ScoringWeightStudioDrawerProps) {
+  const { lang, tr } = useLanguage();
+  const isEn = lang === 'EN';
+  const ptUnit = tr('đ', 'pt');
   const [draftWeights, setDraftWeights] = useState<ScoreBreakdown>(() =>
     normalizeWeightsTo105(activeWeights),
   );
@@ -104,6 +108,8 @@ function ScoringWeightStudioDrawerInner({
     const effectiveSliderMax = Math.max(meta.sliderMax, val);
     const fillRatio = Math.max(0, Math.min(1, val / effectiveSliderMax));
     const deltaFromDefault = val - DEFAULT_WEIGHTS[meta.key];
+    const metaLabel = isEn ? meta.labelEn : meta.label;
+    const metaHint = isEn ? meta.hintEn : meta.hint;
 
     return (
       <div
@@ -116,10 +122,13 @@ function ScoringWeightStudioDrawerInner({
             <span className="w-row__dot" style={{ backgroundColor: meta.color }} />
             <div style={{ minWidth: 0 }}>
               <div className="w-row__label-line">
-                <span className="w-row__label">{meta.label}</span>
-                <span className="w-row__base-tag">chuẩn {DEFAULT_WEIGHTS[meta.key]}đ</span>
+                <span className="w-row__label">{metaLabel}</span>
+                <span className="w-row__base-tag">
+                  {tr('chuẩn', 'base')} {DEFAULT_WEIGHTS[meta.key]}
+                  {ptUnit}
+                </span>
               </div>
-              <div className="w-row__sub">{meta.hint}</div>
+              <div className="w-row__sub">{metaHint}</div>
             </div>
           </div>
 
@@ -127,9 +136,12 @@ function ScoringWeightStudioDrawerInner({
             {deltaFromDefault !== 0 && (
               <span
                 className={`w-row__delta ${deltaFromDefault > 0 ? 'is-pos' : 'is-neg'}`}
-                title={`Chênh lệch so với mức mặc định (${DEFAULT_WEIGHTS[meta.key]}đ)`}
+                title={tr(
+                  `Chênh lệch so với mức mặc định (${DEFAULT_WEIGHTS[meta.key]}đ)`,
+                  `Delta vs default (${DEFAULT_WEIGHTS[meta.key]}pt)`,
+                )}
               >
-                {deltaFromDefault > 0 ? `+${deltaFromDefault}đ` : `${deltaFromDefault}đ`}
+                {deltaFromDefault > 0 ? `+${deltaFromDefault}${ptUnit}` : `${deltaFromDefault}${ptUnit}`}
               </span>
             )}
 
@@ -138,7 +150,7 @@ function ScoringWeightStudioDrawerInner({
                 type="button"
                 className="w-row__step-btn"
                 disabled={!canCustomize || val <= 0}
-                aria-label={`Giảm 1 điểm ${meta.label}`}
+                aria-label={tr(`Giảm 1 điểm ${metaLabel}`, `Decrease ${metaLabel} by 1`)}
                 onClick={() => setCriterion(meta.key, val - 1)}
               >
                 <MinusOutlined />
@@ -150,7 +162,7 @@ function ScoringWeightStudioDrawerInner({
                 max={SINGLE_CRITERION_MAX}
                 value={val}
                 disabled={!canCustomize}
-                aria-label={`Đầu điểm ${meta.label}`}
+                aria-label={tr(`Đầu điểm ${metaLabel}`, `Weight for ${metaLabel}`)}
                 onChange={(e) => {
                   const raw = e.target.value;
                   if (raw === '') {
@@ -163,12 +175,12 @@ function ScoringWeightStudioDrawerInner({
                   }
                 }}
               />
-              <span className="w-row__unit">đ</span>
+              <span className="w-row__unit">{ptUnit}</span>
               <button
                 type="button"
                 className="w-row__step-btn"
                 disabled={!canCustomize || val >= SINGLE_CRITERION_MAX}
-                aria-label={`Tăng 1 điểm ${meta.label}`}
+                aria-label={tr(`Tăng 1 điểm ${metaLabel}`, `Increase ${metaLabel} by 1`)}
                 onClick={() => setCriterion(meta.key, val + 1)}
               >
                 <PlusOutlined />
@@ -195,7 +207,7 @@ function ScoringWeightStudioDrawerInner({
             step={1}
             value={val}
             disabled={!canCustomize}
-            aria-label={`Thanh trượt ${meta.label}`}
+            aria-label={tr(`Thanh trượt ${metaLabel}`, `${metaLabel} slider`)}
             style={{ '--thumb-color': meta.color } as React.CSSProperties}
             onPointerDown={() => {
               if (canCustomize) setDraggingKey(meta.key);
@@ -224,13 +236,13 @@ function ScoringWeightStudioDrawerInner({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <SlidersOutlined style={{ color: '#2563eb' }} />
-            <span>Tùy chỉnh đầu điểm 9 tiêu chí</span>
+            <span>{tr('Tùy chỉnh đầu điểm 9 tiêu chí', 'Customize 9-criteria weights')}</span>
           </div>
           <Tag
             color={isValid105 ? 'success' : diffFrom105 < 0 ? 'warning' : 'error'}
             style={{ margin: 0, fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}
           >
-            {totalPoints} / {TOTAL_SCORE_CAP}đ
+            {totalPoints} / {TOTAL_SCORE_CAP}{ptUnit}
           </Tag>
         </div>
       }
@@ -246,15 +258,15 @@ function ScoringWeightStudioDrawerInner({
         canCustomize ? (
           <div className="weight-drawer-footer">
             <div className="weight-drawer-footer__total">
-              <span>Tổng hiện tại:</span>
+              <span>{tr('Tổng hiện tại:', 'Current total:')}</span>
               <strong data-state={budgetState}>
-                {totalPoints} / {TOTAL_SCORE_CAP}đ
+                {totalPoints} / {TOTAL_SCORE_CAP}{ptUnit}
               </strong>
               {!isValid105 && (
                 <span className={`weight-drawer-footer__hint is-${budgetState}`}>
                   {diffFrom105 < 0
-                    ? `(Cần cộng thêm ${Math.abs(diffFrom105)}đ)`
-                    : `(Cần giảm bớt ${diffFrom105}đ)`}
+                    ? tr(`(Cần cộng thêm ${Math.abs(diffFrom105)}đ)`, `(Add ${Math.abs(diffFrom105)}pt more)`)
+                    : tr(`(Cần giảm bớt ${diffFrom105}đ)`, `(Reduce by ${diffFrom105}pt)`)}
                 </span>
               )}
             </div>
@@ -264,7 +276,7 @@ function ScoringWeightStudioDrawerInner({
                 disabled={submitting}
                 onClick={handleResetDefault}
               >
-                Mặc định 105đ
+                {tr('Mặc định 105đ', 'Default 105pt')}
               </Button>
               <Button
                 type="primary"
@@ -276,18 +288,18 @@ function ScoringWeightStudioDrawerInner({
                   }
                 }}
               >
-                Áp dụng &amp; Chấm lại
+                {tr('Áp dụng & Chấm lại', 'Apply & Re-score')}
               </Button>
             </Space>
           </div>
         ) : (
           <div className="weight-drawer-footer">
             <span style={{ fontSize: 13, color: '#64748b' }}>
-              Yêu cầu Gói Doanh Nghiệp Pro để lưu trọng số riêng
+              {tr('Yêu cầu Gói Doanh Nghiệp Pro để lưu trọng số riêng', 'Enterprise Pro package required to save custom weights')}
             </span>
             <Link href="/employer/upgrade" onClick={onClose}>
               <Button type="primary" icon={<CrownOutlined />}>
-                Nâng cấp lên Gói Pro
+                {tr('Nâng cấp lên Gói Pro', 'Upgrade to Pro')}
               </Button>
             </Link>
           </div>
@@ -300,12 +312,15 @@ function ScoringWeightStudioDrawerInner({
           showIcon
           icon={<CrownOutlined />}
           style={{ marginBottom: 16, borderRadius: 12 }}
-          message="Quyền lợi nâng cao thuộc Gói Doanh Nghiệp Pro"
-          description="Gói hiện tại của bạn hỗ trợ gợi ý ứng viên theo bộ trọng số chuẩn 105đ. Hãy nâng cấp lên Gói Doanh Nghiệp Pro để tùy chỉnh đầu điểm riêng cho từng vị trí tuyển dụng."
+          message={tr('Quyền lợi nâng cao thuộc Gói Doanh Nghiệp Pro', 'Enterprise Pro feature')}
+          description={tr(
+            'Gói hiện tại của bạn hỗ trợ gợi ý ứng viên theo bộ trọng số chuẩn 105đ. Hãy nâng cấp lên Gói Doanh Nghiệp Pro để tùy chỉnh đầu điểm riêng cho từng vị trí tuyển dụng.',
+            'Your current plan uses the standard 105-point weights. Upgrade to Enterprise Pro to customize scoring weights per job posting.',
+          )}
           action={
             <Link href="/employer/upgrade" onClick={onClose}>
               <Button size="small" type="primary">
-                Xem gói Pro
+                {tr('Xem gói Pro', 'View Pro plans')}
               </Button>
             </Link>
           }
@@ -321,30 +336,32 @@ function ScoringWeightStudioDrawerInner({
           <div className="w-equilibrium__position">
             {jobTitle ? (
               <>
-                <span>Vị trí:</span> <strong>{jobTitle}</strong>
+                <span>{tr('Vị trí:', 'Role:')}</span> <strong>{jobTitle}</strong>
               </>
             ) : (
-              <strong>Ngân sách cố định 105 điểm</strong>
+              <strong>{tr('Ngân sách cố định 105 điểm', 'Fixed 105-point budget')}</strong>
             )}
           </div>
           <span className={`w-equilibrium__status is-${budgetState}`}>
             {isValid105 ? (
               <>
-                <CheckCircleFilled /> Đủ chuẩn 105 / 105đ
+                <CheckCircleFilled /> {tr('Đủ chuẩn 105 / 105đ', 'Balanced 105 / 105pt')}
               </>
             ) : diffFrom105 < 0 ? (
               <>
-                <ExclamationCircleFilled /> Còn thiếu {Math.abs(diffFrom105)}đ ({totalPoints}/105đ)
+                <ExclamationCircleFilled />{' '}
+                {tr(`Còn thiếu ${Math.abs(diffFrom105)}đ`, `Need ${Math.abs(diffFrom105)}pt more`)} ({totalPoints}/105{ptUnit})
               </>
             ) : (
               <>
-                <ExclamationCircleFilled /> Đang vượt {diffFrom105}đ ({totalPoints}/105đ)
+                <ExclamationCircleFilled />{' '}
+                {tr(`Đang vượt ${diffFrom105}đ`, `Over by ${diffFrom105}pt`)} ({totalPoints}/105{ptUnit})
               </>
             )}
           </span>
         </div>
 
-        <div className="w-equilibrium__bar" role="img" aria-label="Thanh ngân sách 105 điểm">
+        <div className="w-equilibrium__bar" role="img" aria-label={tr('Thanh ngân sách 105 điểm', '105-point budget bar')}>
           {CRITERIA_META.map((m) => {
             const pts = draftWeights[m.key] || 0;
             if (pts <= 0) return null;
@@ -356,7 +373,7 @@ function ScoringWeightStudioDrawerInner({
                   flexGrow: pts,
                   backgroundColor: m.color,
                 }}
-                title={`${m.label}: ${pts}đ`}
+                title={`${isEn ? m.labelEn : m.label}: ${pts}${ptUnit}`}
               />
             );
           })}
@@ -364,7 +381,7 @@ function ScoringWeightStudioDrawerInner({
             <div
               className="w-equilibrium__seg is-empty"
               style={{ flexGrow: Math.abs(diffFrom105) }}
-              title={`Còn dư ${Math.abs(diffFrom105)}đ chưa phân bổ`}
+              title={tr(`Còn dư ${Math.abs(diffFrom105)}đ chưa phân bổ`, `${Math.abs(diffFrom105)}pt unallocated`)}
             />
           )}
         </div>
@@ -372,20 +389,24 @@ function ScoringWeightStudioDrawerInner({
         <div className="w-equilibrium__caption">
           {isValid105 ? (
             <span>
-              Tổng 9 đầu điểm đã khớp đúng <strong>105 điểm</strong>. Bạn có thể bấm{' '}
-              <strong>Áp dụng &amp; Chấm lại</strong> để lưu cấu hình.
+              {tr('Tổng 9 đầu điểm đã khớp đúng', 'All 9 weights sum to exactly')}{' '}
+              <strong>105 {tr('điểm', 'points')}</strong>. {tr('Bạn có thể bấm', 'Click')}{' '}
+              <strong>{tr('Áp dụng & Chấm lại', 'Apply & Re-score')}</strong> {tr('để lưu cấu hình.', 'to save.')}
             </span>
           ) : diffFrom105 < 0 ? (
             <span>
-              Đang còn dư <strong>{Math.abs(diffFrom105)} điểm</strong> chưa phân bổ. Hãy cộng thêm{' '}
-              <strong>{Math.abs(diffFrom105)}đ</strong> vào các tiêu chí mong muốn để đủ{' '}
-              <strong>105đ</strong> trước khi lưu.
+              {tr('Đang còn dư', 'Remaining')} <strong>{Math.abs(diffFrom105)} {tr('điểm', 'points')}</strong>{' '}
+              {tr('chưa phân bổ. Hãy cộng thêm', 'unallocated. Add')}{' '}
+              <strong>{Math.abs(diffFrom105)}{ptUnit}</strong>{' '}
+              {tr('vào các tiêu chí mong muốn để đủ', 'to reach')} <strong>105{ptUnit}</strong>{' '}
+              {tr('trước khi lưu.', 'before saving.')}
             </span>
           ) : (
             <span>
-              Tổng điểm đang vượt mức chuẩn <strong>{diffFrom105} điểm</strong>. Hãy giảm bớt{' '}
-              <strong>{diffFrom105}đ</strong> ở các tiêu chí khác để đưa tổng về đúng{' '}
-              <strong>105đ</strong> trước khi lưu.
+              {tr('Tổng điểm đang vượt mức chuẩn', 'Total exceeds cap by')}{' '}
+              <strong>{diffFrom105} {tr('điểm', 'points')}</strong>. {tr('Hãy giảm bớt', 'Reduce')}{' '}
+              <strong>{diffFrom105}{ptUnit}</strong> {tr('ở các tiêu chí khác để đưa tổng về đúng', 'to bring total back to')}{' '}
+              <strong>105{ptUnit}</strong> {tr('trước khi lưu.', 'before saving.')}
             </span>
           )}
         </div>
@@ -393,18 +414,20 @@ function ScoringWeightStudioDrawerInner({
 
       {/* Presets */}
       <div style={{ marginBottom: 16 }}>
-        <div className="weight-preset-label">Mẫu phân bổ gợi ý nhanh (chuẩn 105đ):</div>
+        <div className="weight-preset-label">
+          {tr('Mẫu phân bổ gợi ý nhanh (chuẩn 105đ):', 'Quick weight presets (105pt total):')}
+        </div>
         <Segmented<PresetKey>
           block
           disabled={!canCustomize}
           value={currentPreset}
           onChange={handlePresetChange}
           options={[
-            { value: 'default', label: PRESETS.default.label },
-            { value: 'senior', label: PRESETS.senior.label },
-            { value: 'fresher', label: PRESETS.fresher.label },
-            { value: 'skills_first', label: PRESETS.skills_first.label },
-            ...(currentPreset === 'custom' ? [{ value: 'custom' as const, label: 'Tùy chỉnh' }] : []),
+            { value: 'default', label: isEn ? PRESETS.default.labelEn : PRESETS.default.label },
+            { value: 'senior', label: isEn ? PRESETS.senior.labelEn : PRESETS.senior.label },
+            { value: 'fresher', label: isEn ? PRESETS.fresher.labelEn : PRESETS.fresher.label },
+            { value: 'skills_first', label: isEn ? PRESETS.skills_first.labelEn : PRESETS.skills_first.label },
+            ...(currentPreset === 'custom' ? [{ value: 'custom' as const, label: tr('Tùy chỉnh', 'Custom') }] : []),
           ]}
         />
       </div>
@@ -420,11 +443,11 @@ function ScoringWeightStudioDrawerInner({
             <section key={clusterId} className="w-cluster">
               <header className="w-cluster__head">
                 <div>
-                  <h3 className="w-cluster__title">{cMeta.title}</h3>
-                  <p className="w-cluster__desc">{cMeta.subtitle}</p>
+                  <h3 className="w-cluster__title">{isEn ? cMeta.titleEn : cMeta.title}</h3>
+                  <p className="w-cluster__desc">{isEn ? cMeta.subtitleEn : cMeta.subtitle}</p>
                 </div>
                 <span className="w-cluster__sum" style={{ color: cMeta.accent }}>
-                  {clusterSum}đ
+                  {clusterSum}{ptUnit}
                 </span>
               </header>
               <div className="w-cluster__rows">

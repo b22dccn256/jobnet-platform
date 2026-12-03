@@ -16,10 +16,12 @@ import AuthShell from '@/components/common/AuthShell';
 import { startRouteProgress } from '@/components/common/RouteProgressBar';
 import { getErrorMessage } from '@/lib/error';
 import { HOME_BY_ROLE } from '@/lib/format';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { authService, type RegisterPayload } from '@/services/auth.service';
 import { setSession } from '@/store/authSlice';
 
 function RegisterFormContent() {
+  const { tr } = useLanguage();
   const searchParams = useSearchParams();
   const initialRole = searchParams.get('role') === 'employer' ? 'employer' : 'candidate';
   const [role, setRole] = useState<'candidate' | 'employer'>(initialRole);
@@ -46,12 +48,14 @@ function RegisterFormContent() {
           }),
         );
       }
-      message.success('Đăng ký tài khoản thành công!');
+      message.success(tr('Đăng ký tài khoản thành công!', 'Account created successfully!'));
       const target = HOME_BY_ROLE[role];
       startRouteProgress(target);
       router.push(target);
     } catch (err) {
-      message.error(getErrorMessage(err, 'Đăng ký thất bại, email có thể đã tồn tại'));
+      message.error(
+        getErrorMessage(err, tr('Đăng ký thất bại, email có thể đã tồn tại', 'Registration failed, email may already exist')),
+      );
     } finally {
       setLoading(false);
     }
@@ -60,8 +64,10 @@ function RegisterFormContent() {
   return (
     <>
       <div className="auth-card__head">
-        <h2 className="auth-card__title">Tạo tài khoản mới</h2>
-        <p className="auth-card__subtitle">Chọn vai trò phù hợp để bắt đầu cùng JobNet</p>
+        <h2 className="auth-card__title">{tr('Tạo tài khoản mới', 'Create new account')}</h2>
+        <p className="auth-card__subtitle">
+          {tr('Chọn vai trò phù hợp để bắt đầu cùng JobNet', 'Choose your role to get started with JobNet')}
+        </p>
       </div>
 
       <div className="role-selector" style={{ marginBottom: 20 }}>
@@ -71,8 +77,8 @@ function RegisterFormContent() {
           onClick={() => setRole('candidate')}
         >
           <UserOutlined className="role-option__icon" />
-          <span className="role-option__title">Ứng viên</span>
-          <span className="role-option__desc">Tạo CV, tìm việc & chat AI</span>
+          <span className="role-option__title">{tr('Ứng viên', 'Candidate')}</span>
+          <span className="role-option__desc">{tr('Tạo CV, tìm việc & chat AI', 'Build CV, search jobs & AI chat')}</span>
         </button>
         <button
           type="button"
@@ -80,8 +86,8 @@ function RegisterFormContent() {
           onClick={() => setRole('employer')}
         >
           <BankOutlined className="role-option__icon" />
-          <span className="role-option__title">Nhà tuyển dụng</span>
-          <span className="role-option__desc">Đăng tin & gợi ý ứng viên</span>
+          <span className="role-option__title">{tr('Nhà tuyển dụng', 'Employer')}</span>
+          <span className="role-option__desc">{tr('Đăng tin & gợi ý ứng viên', 'Post jobs & match candidates')}</span>
         </button>
       </div>
 
@@ -89,12 +95,12 @@ function RegisterFormContent() {
         <div className="form-grid-2">
           <Form.Item
             name="fullName"
-            label="Họ và tên"
-            rules={[{ required: true, message: 'Nhập họ tên' }]}
+            label={tr('Họ và tên', 'Full name')}
+            rules={[{ required: true, message: tr('Nhập họ tên', 'Enter full name') }]}
           >
-            <Input prefix={<UserOutlined style={{ color: '#94a3b8' }} />} placeholder="Nguyễn Văn A" />
+            <Input prefix={<UserOutlined style={{ color: '#94a3b8' }} />} placeholder={tr('Nguyễn Văn A', 'Jane Doe')} />
           </Form.Item>
-          <Form.Item name="phone" label="Số điện thoại">
+          <Form.Item name="phone" label={tr('Số điện thoại', 'Phone number')}>
             <Input prefix={<PhoneOutlined style={{ color: '#94a3b8' }} />} placeholder="0912345678" />
           </Form.Item>
         </div>
@@ -103,8 +109,8 @@ function RegisterFormContent() {
           name="email"
           label="Email"
           rules={[
-            { required: true, message: 'Nhập email' },
-            { type: 'email', message: 'Email không hợp lệ' },
+            { required: true, message: tr('Nhập email', 'Enter email') },
+            { type: 'email', message: tr('Email không hợp lệ', 'Invalid email address') },
           ]}
         >
           <Input prefix={<MailOutlined style={{ color: '#94a3b8' }} />} placeholder="name@example.com" />
@@ -112,24 +118,28 @@ function RegisterFormContent() {
 
         <Form.Item
           name="password"
-          label="Mật khẩu"
+          label={tr('Mật khẩu', 'Password')}
           rules={[
-            { required: true, message: 'Nhập mật khẩu' },
-            { min: 6, message: 'Tối thiểu 6 ký tự' },
+            { required: true, message: tr('Nhập mật khẩu', 'Enter password') },
+            { min: 6, message: tr('Tối thiểu 6 ký tự', 'At least 6 characters') },
           ]}
         >
-          <Input.Password prefix={<LockOutlined style={{ color: '#94a3b8' }} />} placeholder="Tối thiểu 6 ký tự" />
+          <Input.Password
+            prefix={<LockOutlined style={{ color: '#94a3b8' }} />}
+            placeholder={tr('Tối thiểu 6 ký tự', 'At least 6 characters')}
+          />
         </Form.Item>
 
         <Button type="primary" htmlType="submit" loading={loading} block size="large">
-          Đăng ký tài khoản
+          {tr('Đăng ký tài khoản', 'Create Account')}
         </Button>
       </Form>
 
-      <Divider plain>hoặc</Divider>
+      <Divider plain>{tr('hoặc', 'or')}</Divider>
 
       <p className="auth-card__footer">
-        Đã có tài khoản? <Link href="/login">Đăng nhập</Link>
+        {tr('Đã có tài khoản?', 'Already have an account?')}{' '}
+        <Link href="/login">{tr('Đăng nhập', 'Sign in')}</Link>
       </p>
     </>
   );

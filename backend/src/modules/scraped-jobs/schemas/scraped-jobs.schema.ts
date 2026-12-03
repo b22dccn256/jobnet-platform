@@ -33,6 +33,9 @@ export class ScrapedJob {
   category: string;
 
   @Prop()
+  rawCategory?: string;
+
+  @Prop()
   postedAt: Date;
 
   @Prop({ default: Date.now })

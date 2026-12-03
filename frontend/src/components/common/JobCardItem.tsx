@@ -1,13 +1,17 @@
+'use client';
+
 import Link from 'next/link';
 import { Tag } from 'antd';
 import { DollarCircleOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import SmartAvatar from '@/components/common/SmartAvatar';
-import { formatSalary, LEVEL_LABEL, WORK_MODE_LABEL } from '@/lib/format';
+import { formatSalary, getLevelLabel, getWorkModeLabel } from '@/lib/format';
+import { useLanguage } from '@/providers/LanguageProvider';
 import type { Job } from '@/types';
 
 export default function JobCardItem({ job, badge }: { job: Job; badge?: React.ReactNode }) {
+  const { lang, tr } = useLanguage();
   const companyObj = typeof job.company === 'object' && job.company !== null ? job.company : null;
-  const companyName = companyObj?.name || job.companyName || 'Doanh nghiệp tuyển dụng';
+  const companyName = companyObj?.name || job.companyName || tr('Doanh nghiệp tuyển dụng', 'Hiring Company');
   const companyLogo = companyObj?.logo || job.companyLogo;
 
   return (
@@ -23,11 +27,11 @@ export default function JobCardItem({ job, badge }: { job: Job; badge?: React.Re
 
         <div className="job-card__meta">
           <Tag color="green" icon={<DollarCircleOutlined />}>
-            {formatSalary(job.salaryMin, job.salaryMax)}
+            {formatSalary(job.salaryMin, job.salaryMax, lang)}
           </Tag>
           {job.location && <Tag icon={<EnvironmentOutlined />}>{job.location}</Tag>}
-          {job.workMode && <Tag color="blue">{WORK_MODE_LABEL[job.workMode] || job.workMode}</Tag>}
-          {job.level && <Tag>{LEVEL_LABEL[job.level] || job.level}</Tag>}
+          {job.workMode && <Tag color="blue">{getWorkModeLabel(job.workMode, lang)}</Tag>}
+          {job.level && <Tag>{getLevelLabel(job.level, lang)}</Tag>}
         </div>
 
         {job.skills && job.skills.length > 0 && (

@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 import { employerService } from '@/services/employer.service';
 import type { RootState } from '@/store';
@@ -21,9 +22,11 @@ import type { Company } from '@/types';
 function CompanyCard({
   comp,
   action,
+  emptyDesc,
 }: {
   comp: Company;
   action?: React.ReactNode;
+  emptyDesc: string;
 }) {
   return (
     <Link href={`/companies/${comp._id}`} className="category-card">
@@ -58,7 +61,7 @@ function CompanyCard({
           )}
         </div>
       </div>
-      <p className="category-card__desc">{comp.description || 'Chưa cập nhật mô tả'}</p>
+      <p className="category-card__desc">{comp.description || emptyDesc}</p>
       {comp.address && (
         <p style={{ margin: '8px 0 0', fontSize: 12, color: '#64748b' }}>
           <EnvironmentOutlined /> {comp.address}
@@ -69,6 +72,7 @@ function CompanyCard({
 }
 
 export default function CompaniesPage() {
+  const { tr } = useLanguage();
   const queryClient = useQueryClient();
   const { user, accessToken, hydrated } = useSelector((state: RootState) => state.auth);
   const [mounted, setMounted] = useState(false);
@@ -108,9 +112,9 @@ export default function CompaniesPage() {
       queryClient.invalidateQueries({ queryKey: ['followedCompanies'] });
       queryClient.invalidateQueries({ queryKey: ['followingCompany', companyId] });
       queryClient.invalidateQueries({ queryKey: ['followersCount', companyId] });
-      message.success('Đã bỏ theo dõi công ty');
+      message.success(tr('Đã bỏ theo dõi công ty', 'Unfollowed company'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể bỏ theo dõi')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể bỏ theo dõi', 'Could not unfollow'))),
   });
 
   const followedCompanies = (followedData?.items || []).filter((row) => row.company);
@@ -119,16 +123,21 @@ export default function CompaniesPage() {
     <div className="container section">
       <div className="section__head">
         <div>
-          <h1 className="section__title">Danh sách doanh nghiệp tuyển dụng</h1>
-          <p className="section__subtitle">Khám phá hồ sơ công ty và theo dõi cơ hội việc làm mới</p>
+          <h1 className="section__title">{tr('Danh sách doanh nghiệp tuyển dụng', 'Hiring Companies')}</h1>
+          <p className="section__subtitle">
+            {tr('Khám phá hồ sơ công ty và theo dõi cơ hội việc làm mới', 'Explore company profiles and follow open roles')}
+          </p>
         </div>
         {isCandidate && (
           <Segmented<'all' | 'following'>
             value={tab}
             onChange={(v) => setTab(v)}
             options={[
-              { value: 'all', label: 'Tất cả doanh nghiệp' },
-              { value: 'following', label: `Đang theo dõi (${followedCompanies.length})` },
+              { value: 'all', label: tr('Tất cả doanh nghiệp', 'All Companies') },
+              {
+                value: 'following',
+                label: tr(`Đang theo dõi (${followedCompanies.length})`, `Following (${followedCompanies.length})`),
+              },
             ]}
           />
         )}
@@ -155,8 +164,9 @@ export default function CompaniesPage() {
               <CompanyCard
                 key={row._id}
                 comp={row.company}
+                emptyDesc={tr('Chưa cập nhật mô tả', 'No description yet')}
                 action={
-                  <Tooltip title="Bỏ theo dõi" mouseEnterDelay={0.3}>
+                  <Tooltip title={tr('Bỏ theo dõi', 'Unfollow')} mouseEnterDelay={0.3}>
                     <Button
                       size="small"
                       data-no-nav="true"
@@ -167,7 +177,7 @@ export default function CompaniesPage() {
                         unfollowMutation.mutate(row.company._id);
                       }}
                     >
-                      Đang theo dõi
+                      {tr('Đang theo dõi', 'Following')}
                     </Button>
                   </Tooltip>
                 }
@@ -176,9 +186,9 @@ export default function CompaniesPage() {
           </div>
         ) : (
           <Card style={{ borderRadius: 14, textAlign: 'center', padding: '24px 16px' }}>
-            <Empty description="Bạn chưa theo dõi doanh nghiệp nào">
+            <Empty description={tr('Bạn chưa theo dõi doanh nghiệp nào', "You haven't followed any companies yet")}>
               <Button type="primary" onClick={() => setTab('all')}>
-                Khám phá danh sách công ty
+                {tr('Khám phá danh sách công ty', 'Browse Companies')}
               </Button>
             </Empty>
           </Card>
@@ -187,7 +197,7 @@ export default function CompaniesPage() {
         <>
           <Input
             size="large"
-            placeholder="Tìm theo tên công ty, lĩnh vực hoặc địa chỉ..."
+            placeholder={tr('Tìm theo tên công ty, lĩnh vực hoặc địa chỉ...', 'Search by name, industry, or location...')}
             prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
             value={q}
             onChange={(e) => {
@@ -215,7 +225,11 @@ export default function CompaniesPage() {
                 }}
               >
                 {data.items.map((comp) => (
-                  <CompanyCard key={comp._id} comp={comp} />
+                  <CompanyCard
+                    key={comp._id}
+                    comp={comp}
+                    emptyDesc={tr('Chưa cập nhật mô tả', 'No description yet')}
+                  />
                 ))}
               </div>
               <div style={{ marginTop: 28, display: 'flex', justifyContent: 'center' }}>
@@ -229,7 +243,7 @@ export default function CompaniesPage() {
               </div>
             </>
           ) : (
-            <Empty description="Không tìm thấy công ty phù hợp" />
+            <Empty description={tr('Không tìm thấy công ty phù hợp', 'No matching companies found')} />
           )}
         </>
       )}

@@ -10,15 +10,17 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import { usePendingPath } from '@/components/common/RouteProgressBar';
+import { useLanguage } from '@/providers/LanguageProvider';
 
 const ITEMS = [
-  { href: '/admin/reports', label: 'Báo cáo & Doanh thu', icon: <BarChartOutlined /> },
-  { href: '/admin/jobs-moderation', label: 'Kiểm duyệt tin đăng', icon: <AuditOutlined /> },
-  { href: '/admin/users', label: 'Người dùng & Phân quyền', icon: <TeamOutlined /> },
-  { href: '/admin/packages', label: 'Gói dịch vụ Premium', icon: <CrownOutlined /> },
+  { href: '/admin/reports', vi: 'Báo cáo & Doanh thu', en: 'Reports & Revenue', icon: <BarChartOutlined /> },
+  { href: '/admin/jobs-moderation', vi: 'Kiểm duyệt tin đăng', en: 'Job Moderation', icon: <AuditOutlined /> },
+  { href: '/admin/users', vi: 'Người dùng & Phân quyền', en: 'Users & Roles', icon: <TeamOutlined /> },
+  { href: '/admin/packages', vi: 'Gói dịch vụ Premium', en: 'Premium Packages', icon: <CrownOutlined /> },
 ];
 
 export default function AdminNav() {
+  const { tr } = useLanguage();
   const pathname = usePathname();
   const pendingPath = usePendingPath();
   const activePath = pendingPath || pathname;
@@ -36,12 +38,12 @@ export default function AdminNav() {
             className={`site-nav__link${activePath === item.href ? ' is-active' : ''}`}
           >
             {item.icon}
-            <span>{item.label}</span>
+            <span>{tr(item.vi, item.en)}</span>
           </Link>
         ))}
       </div>
       <Tag color="volcano" style={{ margin: 0 }}>
-        Quản trị hệ thống
+        {tr('Quản trị hệ thống', 'System Admin')}
       </Tag>
     </div>
   );

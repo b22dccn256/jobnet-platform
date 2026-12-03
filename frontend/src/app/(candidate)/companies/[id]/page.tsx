@@ -8,12 +8,14 @@ import { useSelector } from 'react-redux';
 import JobCardItem from '@/components/common/JobCardItem';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 import { employerService } from '@/services/employer.service';
 import { jobsService } from '@/services/jobs.service';
 import type { RootState } from '@/store';
 
 export default function CompanyDetailPage({ params }: { params: { id: string } }) {
+  const { tr } = useLanguage();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, accessToken } = useSelector((state: RootState) => state.auth);
@@ -49,15 +51,19 @@ export default function CompanyDetailPage({ params }: { params: { id: string } }
       queryClient.invalidateQueries({ queryKey: ['followingCompany', params.id] });
       queryClient.invalidateQueries({ queryKey: ['followersCount', params.id] });
       queryClient.invalidateQueries({ queryKey: ['followedCompanies'] });
-      message.success(followState?.following ? 'Đã bỏ theo dõi công ty' : 'Đã theo dõi công ty');
+      message.success(
+        followState?.following
+          ? tr('Đã bỏ theo dõi công ty', 'Unfollowed company')
+          : tr('Đã theo dõi công ty', 'Following company'),
+      );
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể thực hiện')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể thực hiện', 'Action failed'))),
   });
 
   if (!company) {
     return (
       <div className="container section">
-        <Card>Đang tải thông tin doanh nghiệp...</Card>
+        <Card>{tr('Đang tải thông tin doanh nghiệp...', 'Loading company details...')}</Card>
       </div>
     );
   }
@@ -86,7 +92,9 @@ export default function CompanyDetailPage({ params }: { params: { id: string } }
               <Space wrap>
                 {company.industry && <Tag color="blue">{company.industry}</Tag>}
                 {company.size && <Tag>{company.size}</Tag>}
-                <Tag color="purple">{countData?.followersCount || 0} người theo dõi</Tag>
+                <Tag color="purple">
+                  {countData?.followersCount || 0} {tr('người theo dõi', 'followers')}
+                </Tag>
               </Space>
               <div style={{ marginTop: 8, fontSize: 13, color: '#64748b' }}>
                 {company.address && (
@@ -111,21 +119,21 @@ export default function CompanyDetailPage({ params }: { params: { id: string } }
               followMutation.mutate();
             }}
           >
-            {followState?.following ? 'Đang theo dõi' : 'Theo dõi công ty'}
+            {followState?.following ? tr('Đang theo dõi', 'Following') : tr('Theo dõi công ty', 'Follow Company')}
           </Button>
         </div>
 
         {company.description && (
           <>
             <Divider />
-            <h3>Giới thiệu doanh nghiệp</h3>
+            <h3>{tr('Giới thiệu doanh nghiệp', 'About Company')}</h3>
             <p style={{ whiteSpace: 'pre-line', color: '#334155' }}>{company.description}</p>
           </>
         )}
       </Card>
 
       <h2 className="section__title" style={{ marginBottom: 16 }}>
-        Vị trí đang tuyển dụng ({jobsData?.total || 0})
+        {tr('Vị trí đang tuyển dụng', 'Open Positions')} ({jobsData?.total || 0})
       </h2>
       {jobsData?.items && jobsData.items.length > 0 ? (
         <div className="job-grid">
@@ -134,7 +142,7 @@ export default function CompanyDetailPage({ params }: { params: { id: string } }
           ))}
         </div>
       ) : (
-        <Empty description="Công ty hiện chưa có vị trí tuyển dụng đang mở" />
+        <Empty description={tr('Công ty hiện chưa có vị trí tuyển dụng đang mở', 'No open positions at this company')} />
       )}
     </div>
   );

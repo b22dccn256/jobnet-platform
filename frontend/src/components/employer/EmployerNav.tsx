@@ -17,19 +17,21 @@ import {
 } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
 import { usePendingPath } from '@/components/common/RouteProgressBar';
+import { useLanguage } from '@/providers/LanguageProvider';
 import type { RootState } from '@/store';
 
 const ITEMS = [
-  { href: '/employer/dashboard', label: 'Tổng quan & Công ty', icon: <DashboardOutlined /> },
-  { href: '/employer/jobs', label: 'Tin tuyển dụng', icon: <ProfileOutlined /> },
-  { href: '/employer/jobs/new', label: 'Đăng tin mới', icon: <FileAddOutlined /> },
-  { href: '/employer/candidates', label: 'Hồ sơ ứng tuyển', icon: <TeamOutlined /> },
-  { href: '/employer/suggestions', label: 'Gợi ý ứng viên (105đ)', icon: <BulbOutlined /> },
-  { href: '/employer/upgrade', label: 'Nâng cấp gói VNPay', icon: <CrownOutlined /> },
-  { href: '/market-insights', label: 'Xu hướng thị trường', icon: <BarChartOutlined /> },
+  { href: '/employer/dashboard', vi: 'Tổng quan & Công ty', en: 'Overview & Company', icon: <DashboardOutlined /> },
+  { href: '/employer/jobs', vi: 'Tin tuyển dụng', en: 'Job postings', icon: <ProfileOutlined /> },
+  { href: '/employer/jobs/new', vi: 'Đăng tin mới', en: 'Post a job', icon: <FileAddOutlined /> },
+  { href: '/employer/candidates', vi: 'Hồ sơ ứng tuyển', en: 'Applications', icon: <TeamOutlined /> },
+  { href: '/employer/suggestions', vi: 'Gợi ý ứng viên (105đ)', en: 'Candidate match (105pt)', icon: <BulbOutlined /> },
+  { href: '/employer/upgrade', vi: 'Nâng cấp gói VNPay', en: 'Upgrade via VNPay', icon: <CrownOutlined /> },
+  { href: '/market-insights', vi: 'Xu hướng thị trường', en: 'Market insights', icon: <BarChartOutlined /> },
 ];
 
 export default function EmployerNav() {
+  const { tr } = useLanguage();
   const pathname = usePathname();
   const pendingPath = usePendingPath();
   const activePath = pendingPath || pathname;
@@ -43,15 +45,15 @@ export default function EmployerNav() {
   }, []);
 
   return (
-    <aside className={`emp-subnav${collapsed ? ' is-collapsed' : ''}`} aria-label="Điều hướng Nhà tuyển dụng">
+    <aside className={`emp-subnav${collapsed ? ' is-collapsed' : ''}`} aria-label={tr('Điều hướng Nhà tuyển dụng', 'Employer navigation')}>
       <div className="emp-subnav__header">
-        {!collapsed && <span className="emp-subnav__heading">Quản lý tuyển dụng</span>}
+        {!collapsed && <span className="emp-subnav__heading">{tr('Quản lý tuyển dụng', 'Recruitment hub')}</span>}
         <Button
           type="text"
           size="small"
           icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
           onClick={() => setCollapsed((prev) => !prev)}
-          aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+          aria-label={collapsed ? tr('Mở rộng thanh điều hướng', 'Expand sidebar') : tr('Thu gọn thanh điều hướng', 'Collapse sidebar')}
           className="emp-subnav__collapse-btn"
         />
       </div>
@@ -63,6 +65,7 @@ export default function EmployerNav() {
               ? activePath === '/employer/jobs' ||
                 (activePath.startsWith('/employer/jobs/') && activePath !== '/employer/jobs/new')
               : activePath === item.href || activePath.startsWith(`${item.href}/`);
+          const label = tr(item.vi, item.en);
           return (
             <Link
               key={item.href}
@@ -70,10 +73,10 @@ export default function EmployerNav() {
               prefetch={true}
               onMouseEnter={() => router.prefetch(item.href)}
               className={`site-nav__link${active ? ' is-active' : ''}`}
-              title={collapsed ? item.label : undefined}
+              title={collapsed ? label : undefined}
             >
               {item.icon}
-              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && <span>{label}</span>}
             </Link>
           );
         })}

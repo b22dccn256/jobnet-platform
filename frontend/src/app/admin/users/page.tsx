@@ -7,10 +7,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AdminNav from '@/components/admin/AdminNav';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { adminService } from '@/services/admin.service';
 import type { User, UserRole } from '@/types';
 
 export default function AdminUsersPage() {
+  const { tr } = useLanguage();
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
@@ -31,9 +33,9 @@ export default function AdminUsersPage() {
       adminService.updateUserStatus(id, isActive),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['adminUsers'] });
-      message.success('Đã cập nhật trạng thái tài khoản');
+      message.success(tr('Đã cập nhật trạng thái tài khoản', 'Account status updated'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể cập nhật trạng thái')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể cập nhật trạng thái', 'Could not update status'))),
   });
 
   const roleMutation = useMutation({
@@ -41,9 +43,9 @@ export default function AdminUsersPage() {
       adminService.updateUserRole(id, role),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['adminUsers'] });
-      message.success('Đã cập nhật phân quyền người dùng');
+      message.success(tr('Đã cập nhật phân quyền người dùng', 'User role updated'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể đổi quyền')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể đổi quyền', 'Could not update role'))),
   });
 
   return (
@@ -52,9 +54,12 @@ export default function AdminUsersPage() {
 
       <div className="section__head">
         <div>
-          <h1 className="section__title">Quản lý người dùng & Phân quyền</h1>
+          <h1 className="section__title">{tr('Quản lý người dùng & Phân quyền', 'Users & Role Management')}</h1>
           <p className="section__subtitle">
-            Tra cứu tài khoản, phân quyền vai trò và kiểm soát trạng thái hoạt động
+            {tr(
+              'Tra cứu tài khoản, phân quyền vai trò và kiểm soát trạng thái hoạt động',
+              'Search accounts, assign roles, and manage active status',
+            )}
           </p>
         </div>
       </div>
@@ -64,21 +69,21 @@ export default function AdminUsersPage() {
           <Input
             allowClear
             prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-            placeholder="Tìm theo email hoặc họ tên..."
+            placeholder={tr('Tìm theo email hoặc họ tên...', 'Search by email or name...')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             style={{ maxWidth: 320 }}
           />
           <Select<UserRole>
             allowClear
-            placeholder="Lọc vai trò"
+            placeholder={tr('Lọc vai trò', 'Filter role')}
             style={{ width: 180 }}
             value={roleFilter}
             onChange={(v) => setRoleFilter(v)}
             options={[
-              { value: 'candidate', label: 'Ứng viên' },
-              { value: 'employer', label: 'Nhà tuyển dụng' },
-              { value: 'admin', label: 'Quản trị viên' },
+              { value: 'candidate', label: tr('Ứng viên', 'Candidate') },
+              { value: 'employer', label: tr('Nhà tuyển dụng', 'Employer') },
+              { value: 'admin', label: tr('Quản trị viên', 'Admin') },
             ]}
           />
         </div>
@@ -90,7 +95,7 @@ export default function AdminUsersPage() {
           scroll={{ x: 680 }}
           columns={[
             {
-              title: 'Người dùng',
+              title: tr('Người dùng', 'User'),
               render: (_, r) => (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <SmartAvatar
@@ -101,7 +106,7 @@ export default function AdminUsersPage() {
                   />
                   <div>
                     <strong style={{ display: 'block', lineHeight: 1.3 }}>
-                      {r.fullName || 'Chưa đặt tên'}
+                      {r.fullName || tr('Chưa đặt tên', 'Unnamed')}
                     </strong>
                     <span style={{ fontSize: 12.5, color: '#64748b' }}>{r.email}</span>
                   </div>
@@ -109,7 +114,7 @@ export default function AdminUsersPage() {
               ),
             },
             {
-              title: 'Vai trò',
+              title: tr('Vai trò', 'Role'),
               render: (_, r) => (
                 <Select<UserRole>
                   size="small"
@@ -117,15 +122,15 @@ export default function AdminUsersPage() {
                   style={{ width: 155 }}
                   onChange={(role) => roleMutation.mutate({ id: r._id, role })}
                   options={[
-                    { value: 'candidate', label: 'Ứng viên' },
-                    { value: 'employer', label: 'Nhà tuyển dụng' },
-                    { value: 'admin', label: 'Quản trị viên' },
+                    { value: 'candidate', label: tr('Ứng viên', 'Candidate') },
+                    { value: 'employer', label: tr('Nhà tuyển dụng', 'Employer') },
+                    { value: 'admin', label: tr('Quản trị viên', 'Admin') },
                   ]}
                 />
               ),
             },
             {
-              title: 'Trạng thái hoạt động',
+              title: tr('Trạng thái hoạt động', 'Active status'),
               render: (_, r) => (
                 <Switch
                   checked={r.isActive}

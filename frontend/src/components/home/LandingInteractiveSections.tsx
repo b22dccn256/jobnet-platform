@@ -17,6 +17,7 @@ import {
   SendOutlined,
   StarFilled,
 } from '@ant-design/icons';
+import { useLanguage } from '@/providers/LanguageProvider';
 
 export interface SampleJobItem {
   id: string;
@@ -192,6 +193,7 @@ export function LandingFeaturedJobsPreview({
   searchTerm,
   selectedLocation,
 }: LandingInteractiveSectionsProps) {
+  const { tr } = useLanguage();
   const [savedIds, setSavedIds] = useState<string[]>([]);
 
   const filteredJobs = useMemo(() => {
@@ -212,10 +214,10 @@ export function LandingFeaturedJobsPreview({
     setSavedIds((prev) => {
       const exists = prev.includes(id);
       if (exists) {
-        message.info(`Đã bỏ lưu "${title}"`);
+        message.info(tr(`Đã bỏ lưu "${title}"`, `Removed "${title}" from saved`));
         return prev.filter((item) => item !== id);
       }
-      message.success(`Đã lưu tin "${title}" vào danh sách xem nhanh`);
+      message.success(tr(`Đã lưu tin "${title}" vào danh sách xem nhanh`, `Saved "${title}" to quick list`));
       return [...prev, id];
     });
   };
@@ -226,31 +228,37 @@ export function LandingFeaturedJobsPreview({
         <div className="section__head">
           <div>
             <span className="landing-pill">
-              <FireOutlined /> Gợi ý nhanh & Độ phù hợp 105đ
+              <FireOutlined /> {tr('Gợi ý nhanh & Độ phù hợp 105đ', 'Quick Picks & 105-pt Match')}
             </span>
             <h2 className="section__title" style={{ marginTop: 8 }}>
-              Việc làm nổi bật / Gợi ý nhanh
+              {tr('Việc làm nổi bật / Gợi ý nhanh', 'Featured Jobs & Quick Recommendations')}
             </h2>
             <p className="section__subtitle">
               {searchTerm.trim() || selectedLocation
-                ? `Đang lọc xem trước ${filteredJobs.length}/${SAMPLE_JOBS.length} vị trí phù hợp với tiêu chí tìm kiếm`
-                : 'Xem trước các vị trí IT tiêu biểu kèm điểm đánh giá phù hợp trên thang 105 điểm'}
+                ? tr(
+                    `Đang lọc xem trước ${filteredJobs.length}/${SAMPLE_JOBS.length} vị trí phù hợp với tiêu chí tìm kiếm`,
+                    `Previewing ${filteredJobs.length}/${SAMPLE_JOBS.length} matching roles`,
+                  )
+                : tr(
+                    'Xem trước các vị trí IT tiêu biểu kèm điểm đánh giá phù hợp trên thang 105 điểm',
+                    'Preview top tech positions with suitability scores out of 105 points',
+                  )}
             </p>
           </div>
           <Link href="/jobs" className="section__link">
-            Khám phá kho việc làm <ArrowRightOutlined />
+            {tr('Khám phá kho việc làm', 'Explore all jobs')} <ArrowRightOutlined />
           </Link>
         </div>
 
         {filteredJobs.length === 0 ? (
           <div className="landing-empty-filter">
             <p style={{ margin: 0 }}>
-              Không có tin mẫu khớp từ khóa <strong>"{searchTerm}"</strong>
-              {selectedLocation ? ` tại ${selectedLocation}` : ''}.
+              {tr('Không có tin mẫu khớp từ khóa', 'No sample jobs match')} <strong>"{searchTerm}"</strong>
+              {selectedLocation ? ` ${tr('tại', 'in')} ${selectedLocation}` : ''}.
             </p>
             <Link href="/jobs">
               <Button type="primary" size="small">
-                Tìm trong kho dữ liệu thật
+                {tr('Tìm trong kho dữ liệu thật', 'Search live database')}
               </Button>
             </Link>
           </div>
@@ -301,7 +309,7 @@ export function LandingFeaturedJobsPreview({
                   <div className="landing-job-card__foot">
                     <Link href={`/jobs?q=${encodeURIComponent(job.skills[0] || job.title)}`}>
                       <Button type="primary" ghost size="small">
-                        Xem chi tiết nhanh <ArrowRightOutlined />
+                        {tr('Xem chi tiết nhanh', 'Quick view')} <ArrowRightOutlined />
                       </Button>
                     </Link>
                   </div>
@@ -316,6 +324,7 @@ export function LandingFeaturedJobsPreview({
 }
 
 export function LandingAiAndMarketSections() {
+  const { tr } = useLanguage();
   const [selectedProfileId, setSelectedProfileId] = useState(SAMPLE_PROFILES[0].id);
   const [selectedPromptIdx, setSelectedPromptIdx] = useState(0);
   const [customQuestion, setCustomQuestion] = useState('');
@@ -329,7 +338,10 @@ export function LandingAiAndMarketSections() {
     const q = customQuestion.trim();
     if (!q) return;
     setCustomReply(
-      `Hệ thống đã phân tích yêu cầu "${q}". Để tìm chính xác trên dữ liệu thực tế từ MongoDB & Elasticsearch, hãy mở Trợ lý AI đầy đủ tại /chatbot.`,
+      tr(
+        `Hệ thống đã phân tích yêu cầu "${q}". Để tìm chính xác trên dữ liệu thực tế từ MongoDB & Elasticsearch, hãy mở Trợ lý AI đầy đủ tại /chatbot.`,
+        `Analyzed "${q}". To search live jobs in MongoDB & Elasticsearch, open the full AI Assistant at /chatbot.`,
+      ),
     );
     setCustomQuestion('');
   };
@@ -342,13 +354,19 @@ export function LandingAiAndMarketSections() {
           <div className="section__head">
             <div>
               <span className="landing-pill">
-                <SafetyCertificateOutlined /> Công nghệ lõi JobNet
+                <SafetyCertificateOutlined /> {tr('Công nghệ lõi JobNet', 'JobNet Core Technology')}
               </span>
               <h2 className="section__title" style={{ marginTop: 8 }}>
-                Trải nghiệm Chấm điểm 105đ & Trợ lý AI LLaMA 3.3
+                {tr(
+                  'Trải nghiệm Chấm điểm 105đ & Trợ lý AI LLaMA 3.3',
+                  '105-pt CV Scoring & LLaMA 3.3 AI Assistant',
+                )}
               </h2>
               <p className="section__subtitle">
-                Minh bạch hóa mức độ phù hợp hồ sơ và hỗ trợ tìm việc bằng hội thoại tiếng Việt tự nhiên
+                {tr(
+                  'Minh bạch hóa mức độ phù hợp hồ sơ và hỗ trợ tìm việc bằng hội thoại tiếng Việt tự nhiên',
+                  'Transparent profile matching and conversational AI job search',
+                )}
               </p>
             </div>
           </div>
@@ -359,10 +377,14 @@ export function LandingAiAndMarketSections() {
               <div className="landing-studio-card__head">
                 <div>
                   <h3 className="landing-studio-card__title">
-                    <SafetyCertificateOutlined style={{ color: '#059669' }} /> Chấm điểm CV thang 105đ
+                    <SafetyCertificateOutlined style={{ color: '#059669' }} />{' '}
+                    {tr('Chấm điểm CV thang 105đ', '105-pt CV Scoring')}
                   </h3>
                   <p className="landing-studio-card__sub">
-                    Chọn hồ sơ mẫu để xem phân rã 9 tiêu chí đánh giá
+                    {tr(
+                      'Chọn hồ sơ mẫu để xem phân rã 9 tiêu chí đánh giá',
+                      'Pick a sample profile to inspect the 9-criteria breakdown',
+                    )}
                   </p>
                 </div>
                 <span className="landing-score-total">{activeProfile.totalScore}/105đ</span>
@@ -412,15 +434,19 @@ export function LandingAiAndMarketSections() {
               <div className="landing-studio-card__head">
                 <div>
                   <h3 className="landing-studio-card__title">
-                    <RobotOutlined style={{ color: '#2563eb' }} /> Trợ lý AI LLaMA 3.3 tìm việc
+                    <RobotOutlined style={{ color: '#2563eb' }} />{' '}
+                    {tr('Trợ lý AI LLaMA 3.3 tìm việc', 'LLaMA 3.3 AI Job Assistant')}
                   </h3>
                   <p className="landing-studio-card__sub">
-                    Chọn câu hỏi mẫu hoặc nhập thử yêu cầu tìm việc
+                    {tr(
+                      'Chọn câu hỏi mẫu hoặc nhập thử yêu cầu tìm việc',
+                      'Choose a sample prompt or type your own job query',
+                    )}
                   </p>
                 </div>
                 <Link href="/chatbot">
                   <Button type="primary" size="small">
-                    Mở Trợ lý AI <ArrowRightOutlined />
+                    {tr('Mở Trợ lý AI', 'Open AI Assistant')} <ArrowRightOutlined />
                   </Button>
                 </Link>
               </div>
@@ -453,13 +479,16 @@ export function LandingAiAndMarketSections() {
 
               <div className="landing-ai-input">
                 <Input
-                  placeholder="Nhập thử câu hỏi (vd: Tìm việc NestJS tại Hà Nội)..."
+                  placeholder={tr(
+                    'Nhập thử câu hỏi (vd: Tìm việc NestJS tại Hà Nội)...',
+                    'Try asking (e.g. NestJS jobs in Hanoi)...',
+                  )}
                   value={customQuestion}
                   onChange={(e) => setCustomQuestion(e.target.value)}
                   onPressEnter={handleAskDemo}
                 />
                 <Button type="primary" icon={<SendOutlined />} onClick={handleAskDemo}>
-                  Thử
+                  {tr('Thử', 'Try')}
                 </Button>
               </div>
             </div>
@@ -475,11 +504,13 @@ export function LandingAiAndMarketSections() {
             <div>
               <div className="section__head" style={{ marginBottom: 16 }}>
                 <div>
-                  <h2 className="section__title">Doanh nghiệp tiêu biểu</h2>
-                  <p className="section__subtitle">Các đối tác công nghệ đang mở tuyển trên JobNet</p>
+                  <h2 className="section__title">{tr('Doanh nghiệp tiêu biểu', 'Featured Companies')}</h2>
+                  <p className="section__subtitle">
+                    {tr('Các đối tác công nghệ đang mở tuyển trên JobNet', 'Tech employers hiring on JobNet')}
+                  </p>
                 </div>
                 <Link href="/companies" className="section__link">
-                  Xem tất cả <ArrowRightOutlined />
+                  {tr('Xem tất cả', 'View all')} <ArrowRightOutlined />
                 </Link>
               </div>
 
@@ -497,7 +528,9 @@ export function LandingAiAndMarketSections() {
                       <h3 className="landing-company-card__name">{comp.name}</h3>
                       <p className="landing-company-card__field">{comp.field}</p>
                       <div className="landing-company-card__meta">
-                        <Tag color="blue">{comp.openJobs} vị trí đang tuyển</Tag>
+                        <Tag color="blue">
+                          {comp.openJobs} {tr('vị trí đang tuyển', 'open positions')}
+                        </Tag>
                         <span>{comp.location}</span>
                       </div>
                     </div>
@@ -510,13 +543,16 @@ export function LandingAiAndMarketSections() {
             <div>
               <div className="section__head" style={{ marginBottom: 16 }}>
                 <div>
-                  <h2 className="section__title">Bức tranh lương thị trường</h2>
+                  <h2 className="section__title">{tr('Bức tranh lương thị trường', 'Market Salary Snapshot')}</h2>
                   <p className="section__subtitle">
-                    Khoảng lương Min – Trung vị – Max (triệu VNĐ/tháng)
+                    {tr(
+                      'Khoảng lương Min – Trung vị – Max (triệu VNĐ/tháng)',
+                      'Min – Median – Max monthly salary range (Million VND)',
+                    )}
                   </p>
                 </div>
                 <Link href="/market-insights" className="section__link">
-                  Chi tiết <BarChartOutlined />
+                  {tr('Chi tiết', 'Details')} <BarChartOutlined />
                 </Link>
               </div>
 
@@ -531,7 +567,12 @@ export function LandingAiAndMarketSections() {
                       <div className="landing-salary-row__head">
                         <strong>{row.role}</strong>
                         <span>
-                          {row.min}tr · <b>TV {row.median}tr</b> · {row.max}tr
+                          {tr(
+                            `${row.min}tr · `,
+                            `${row.min}M · `,
+                          )}
+                          <b>{tr(`TV ${row.median}tr`, `Med ${row.median}M`)}</b>
+                          {tr(` · ${row.max}tr`, ` · ${row.max}M`)}
                         </span>
                       </div>
                       <div className="landing-salary-track">
@@ -542,7 +583,7 @@ export function LandingAiAndMarketSections() {
                         <div
                           className="landing-salary-median"
                           style={{ left: `${medianPct}%` }}
-                          title={`Trung vị: ${row.median} triệu`}
+                          title={tr(`Trung vị: ${row.median} triệu`, `Median: ${row.median}M`)}
                         />
                       </div>
                     </div>

@@ -8,10 +8,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import EmployerNav from '@/components/employer/EmployerNav';
 import JobEditorForm from '@/components/employer/JobEditorForm';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { employerService } from '@/services/employer.service';
 import { jobsService } from '@/services/jobs.service';
 
 export default function EmployerNewJobPage() {
+  const { tr } = useLanguage();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -27,10 +29,15 @@ export default function EmployerNewJobPage() {
       queryClient.invalidateQueries({ queryKey: ['employerJobsSummary'] });
       queryClient.invalidateQueries({ queryKey: ['activePremium'] });
       queryClient.invalidateQueries({ queryKey: ['myPremiumOrders'] });
-      message.success('Đã đăng tin tuyển dụng! Tin đang chờ Quản trị viên xét duyệt.');
+      message.success(
+        tr(
+          'Đã đăng tin tuyển dụng! Tin đang chờ Quản trị viên xét duyệt.',
+          'Job posted! Waiting for admin approval.',
+        ),
+      );
       router.push('/employer/jobs');
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể đăng tin tuyển dụng')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể đăng tin tuyển dụng', 'Could not post job'))),
   });
 
   const remainingPosts =
@@ -47,7 +54,7 @@ export default function EmployerNewJobPage() {
     <div className="container section">
       <EmployerNav />
       <h1 className="section__title" style={{ marginBottom: 16 }}>
-        Đăng tin tuyển dụng mới
+        {tr('Đăng tin tuyển dụng mới', 'Post a New Job')}
       </h1>
 
       {activeSub && quotaExhausted && (
@@ -58,15 +65,21 @@ export default function EmployerNewJobPage() {
           style={{ marginBottom: 18, borderRadius: 12 }}
           message={
             activeSub.active
-              ? 'Đã sử dụng hết số lượt đăng tin của gói hiện tại'
+              ? tr('Đã sử dụng hết số lượt đăng tin của gói hiện tại', 'You have used all job posting credits in your current plan')
               : activeSub.hasEverPurchased
-                ? 'Gói dịch vụ đăng tin đã hết hạn'
-                : `Đã sử dụng hết ${activeSub.freeQuotaTotal ?? 2} lượt đăng tin miễn phí khởi tạo`
+                ? tr('Gói dịch vụ đăng tin đã hết hạn', 'Your subscription plan has expired')
+                : tr(
+                    `Đã sử dụng hết ${activeSub.freeQuotaTotal ?? 2} lượt đăng tin miễn phí khởi tạo`,
+                    `You have used all ${activeSub.freeQuotaTotal ?? 2} free starter job posts`,
+                  )
           }
-          description="Vui lòng mua thêm lượt đăng hoặc nâng cấp gói dịch vụ để tiếp tục đăng tin tuyển dụng mới."
+          description={tr(
+            'Vui lòng mua thêm lượt đăng hoặc nâng cấp gói dịch vụ để tiếp tục đăng tin tuyển dụng mới.',
+            'Please purchase additional credits or upgrade your plan to continue posting jobs.',
+          )}
           action={
             <Link href="/employer/upgrade">
-              <Button type="primary">Mua thêm / Nâng cấp gói</Button>
+              <Button type="primary">{tr('Mua thêm / Nâng cấp gói', 'Buy / Upgrade plan')}</Button>
             </Link>
           }
         />
@@ -79,8 +92,14 @@ export default function EmployerNewJobPage() {
           style={{ marginBottom: 18, borderRadius: 12 }}
           message={
             activeSub.active
-              ? `Hạn mức khả dụng: Còn ${remainingPosts} lượt đăng tin (${activePackageName || 'Gói Premium'} — mỗi tin đăng mới trừ 1 lượt).`
-              : `Đang sử dụng hạn mức dùng thử khởi tạo: Còn ${remainingPosts}/${activeSub.freeQuotaTotal ?? 2} lượt đăng tin miễn phí.`
+              ? tr(
+                  `Hạn mức khả dụng: Còn ${remainingPosts} lượt đăng tin (${activePackageName || 'Gói Premium'} — mỗi tin đăng mới trừ 1 lượt).`,
+                  `Available quota: ${remainingPosts} job posts remaining (${activePackageName || 'Premium Plan'} — each new post uses 1 credit).`,
+                )
+              : tr(
+                  `Đang sử dụng hạn mức dùng thử khởi tạo: Còn ${remainingPosts}/${activeSub.freeQuotaTotal ?? 2} lượt đăng tin miễn phí.`,
+                  `Using starter free quota: ${remainingPosts}/${activeSub.freeQuotaTotal ?? 2} free posts remaining.`,
+                )
           }
         />
       )}

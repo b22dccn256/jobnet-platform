@@ -55,6 +55,9 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'erp',
       'sap',
       'wordpress',
+      'informatik',
+      'entwickler',
+      'systemadministrator',
     ],
   },
   {
@@ -73,6 +76,11 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'data analyst',
       'data scientist',
       'data engineer',
+      'data science',
+      'ml engineer',
+      'ai engineer',
+      'datenanalyst',
+      'ki',
       'business intelligence',
       'power bi',
       'tableau',
@@ -110,6 +118,10 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'art director',
       'kien truc',
       'noi that',
+      'mediengestalter',
+      'grafik',
+      'grafikdesign',
+      'ux researcher',
     ],
   },
   {
@@ -117,6 +129,8 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
     keywords: [
       'marketing',
       'digital marketing',
+      'onlinemarketing',
+      'online marketing',
       'seo',
       'sem',
       'content',
@@ -138,6 +152,9 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'content creator',
       'livestream',
       'event',
+      'kommunikation',
+      'werbung',
+      'media buyer',
     ],
   },
   {
@@ -150,6 +167,7 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'bd',
       'account executive',
       'account manager',
+      'account',
       'tu van',
       'consultant',
       'cham soc khach hang',
@@ -164,6 +182,18 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'filialleiter',
       'bat dong san',
       'xuat nhap khau',
+      'vertrieb',
+      'verkauf',
+      'kaufmann',
+      'kaufmaennisch',
+      'kaufman',
+      'kaufmannisch',
+      'kundenbetreuung',
+      'kundenservice',
+      'sachbearbeiter',
+      'berater',
+      'business analyst',
+      'team leader',
     ],
   },
   {
@@ -171,6 +201,7 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
     keywords: [
       'finance',
       'tai chinh',
+      'finanz',
       'accounting',
       'ke toan',
       'kiem toan',
@@ -190,6 +221,14 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'cong no',
       'chief accountant',
       'ke toan truong',
+      'buchhaltung',
+      'buchhalter',
+      'steuer',
+      'steuerfachangestellte',
+      'controlling',
+      'controller',
+      'wirtschaftspruefer',
+      'bilanzbuchhalter',
     ],
   },
   {
@@ -202,6 +241,10 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'recruiter',
       'recruitment',
       'personalmanager',
+      'personalreferent',
+      'personalwesen',
+      'personalberatung',
+      'rekrutierung',
       'talent acquisition',
       'payroll',
       'hanh chinh',
@@ -209,9 +252,14 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'tro ly',
       'assistant',
       'van phong',
+      'office manager',
+      'empfang',
+      'sekretariat',
       'legal',
       'phap ly',
       'luat',
+      'rechtsanwalt',
+      'jurist',
       'interpreter',
       'translator',
       'phien dich',
@@ -237,6 +285,15 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'elektrotechnik',
       'projektleiter',
       'projektsteuerer',
+      'projektmanagement',
+      'werkstudent projektmanagement',
+      'ingenieur',
+      'maschinenbau',
+      'versorgungstechnik',
+      'haustechnik',
+      'anlage',
+      'fertigung',
+      'techniker',
       'co khi',
       'dien',
       'dien tu',
@@ -248,15 +305,18 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
       'giam sat',
       'vat tu',
       'mua hang',
+      'einkauf',
       'procurement',
       'purchasing',
       'logistics',
+      'logistik',
       'supply chain',
       'chuoi cung ung',
       'kho van',
       'warehouse',
       'operations',
       'san xuat',
+      'produktion',
       'manufacturing',
       'qc',
       'phong thi nghiem',
@@ -266,11 +326,91 @@ export const INDUSTRY_TAXONOMY: IndustryTaxonomyEntry[] = [
 
 const FALLBACK_CATEGORY = 'Ngành nghề khác';
 
+export const STANDARD_CATEGORY_SET = new Set<string>([
+  ...INDUSTRY_TAXONOMY.map((e) => e.label),
+  FALLBACK_CATEGORY,
+]);
+
 interface IndustryCentroid {
   label: string;
   weights: Map<string, number>;
   norm: number;
 }
+
+// Các âm tiết / từ quá chung chung khi tách rời khỏi cụm từ gốc dễ gây nhận nhầm ngành.
+const STOP_CENTROID_UNIGRAMS = new Set([
+  'tieng',
+  'truong',
+  'cong',
+  'cham',
+  'soc',
+  'noi',
+  'that',
+  'san',
+  'xuat',
+  'mua',
+  'hang',
+  'ban',
+  'vat',
+  'tu',
+  'thu',
+  'quy',
+  'giam',
+  'sat',
+  'thi',
+  'tin',
+  'phan',
+  'mem',
+  'an',
+  'toan',
+  'mat',
+  'bao',
+  'kien',
+  'truc',
+  'su',
+  'cau',
+  'duong',
+  'kho',
+  'cung',
+  'ung',
+  'du',
+  'lieu',
+  'tri',
+  'tue',
+  'nhan',
+  'tao',
+  'tro',
+  'ly',
+  'hanh',
+  'chinh',
+  'phap',
+  'phi',
+  'phong',
+  'thiet',
+  'ke',
+  'do',
+  'hoa',
+  'truyen',
+  'thong',
+  'hieu',
+  'mai',
+  'dien',
+  'kinh',
+  'doanh',
+  'khach',
+  'bat',
+  'dong',
+  'xay',
+  'dung',
+  'ky',
+  'ngan',
+  'kiem',
+  'tai',
+  'dau',
+  'dau',
+  'sang',
+  'nghiem',
+]);
 
 const { idfMap: IDF_MAP, centroids: CENTROIDS } = (() => {
   const numDocs = INDUSTRY_TAXONOMY.length;
@@ -281,12 +421,20 @@ const { idfMap: IDF_MAP, centroids: CENTROIDS } = (() => {
     const counts = new Map<string, number>();
     for (const kw of entry.keywords) {
       const normKw = normalizeVietnamese(kw);
-      if (normKw) {
-        counts.set(normKw, (counts.get(normKw) || 0) + (normKw.includes(' ') ? 3 : 2));
-      }
-      for (const tok of normKw.split(' ')) {
-        if (tok.length >= 2) {
-          counts.set(tok, (counts.get(tok) || 0) + 1);
+      if (!normKw) continue;
+      const tokens = normKw.split(' ').filter((tok) => tok.length >= 2);
+      if (tokens.length === 1) {
+        counts.set(tokens[0], (counts.get(tokens[0]) || 0) + 2);
+      } else if (tokens.length >= 2) {
+        counts.set(normKw, (counts.get(normKw) || 0) + 3);
+        for (let i = 0; i < tokens.length - 1; i += 1) {
+          const bg = `${tokens[i]} ${tokens[i + 1]}`;
+          counts.set(bg, (counts.get(bg) || 0) + 2);
+        }
+        for (const tok of tokens) {
+          if (!STOP_CENTROID_UNIGRAMS.has(tok)) {
+            counts.set(tok, (counts.get(tok) || 0) + 1);
+          }
         }
       }
     }
@@ -375,19 +523,38 @@ export function classifyIndustryTfIdf(
     }
   }
 
-  if (bestScore < 0.02) {
+  if (bestScore < 0.04) {
     return { category: FALLBACK_CATEGORY, confidence: 0 };
   }
   return { category: bestLabel, confidence: Math.round(bestScore * 10000) / 10000 };
+}
+
+export type TrendDirection = 'rising' | 'stable' | 'cooling' | 'insufficient';
+
+export interface TrendComparisonWindow {
+  windowDays: number;
+  previousStart: string;
+  previousEnd: string;
+  currentStart: string;
+  currentEnd: string;
+  previousTotal: number;
+  currentTotal: number;
+  hasEnoughData: boolean;
+  method: 'share_delta_14d';
 }
 
 export interface CategoryTrendRow {
   category: string;
   count: number;
   sharePercent: number;
-  growthPercent: number;
+  growthPercent: number | null;
+  shareDelta: number | null;
+  previousCount: number;
+  currentCount: number;
+  previousSharePercent: number | null;
+  currentSharePercent: number | null;
   trendSlope: number;
-  trend: 'rising' | 'stable' | 'cooling';
+  trend: TrendDirection;
   avgSalaryMin: number;
   avgSalaryMax: number;
   topSkills: string[];
@@ -398,6 +565,20 @@ export interface SourceBreakdownRow {
   count: number;
   sharePercent: number;
   topCategory: string;
+}
+
+const WINDOW_DAYS = 14;
+const MIN_WINDOW_TOTAL = 10;
+const MIN_CATEGORY_WINDOW_SAMPLES = 3;
+
+function addDaysIso(dayStr: string, deltaDays: number): string {
+  const [y, m, d] = dayStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+function round1(val: number): number {
+  return Math.round(val * 10) / 10;
 }
 
 export function linearRegressionSlope(values: number[]): number {
@@ -418,6 +599,7 @@ export function computeIndustryTrendsFromJobs(
   jobs: Array<{
     title?: string;
     category?: string;
+    rawCategory?: string;
     skills?: string[];
     salaryMin?: number;
     salaryMax?: number;
@@ -426,15 +608,22 @@ export function computeIndustryTrendsFromJobs(
     scrapedAt?: Date | string;
     createdAt?: Date | string;
   }>,
-): { categoryTrends: CategoryTrendRow[]; sourceBreakdown: SourceBreakdownRow[] } {
+): {
+  categoryTrends: CategoryTrendRow[];
+  sourceBreakdown: SourceBreakdownRow[];
+  comparisonWindow: TrendComparisonWindow | null;
+} {
   const totalJobs = jobs.length;
   if (totalJobs === 0) {
-    return { categoryTrends: [], sourceBreakdown: [] };
+    return { categoryTrends: [], sourceBreakdown: [], comparisonWindow: null };
   }
 
   const daySet = new Set<string>();
   const resolvedJobs = jobs.map((j) => {
-    const rawCat = (j.category || '').trim();
+    const storedRaw = (j.rawCategory || '').trim();
+    const existingCat = (j.category || '').trim();
+    // Không đưa lại nhãn ngành chuẩn hóa cũ vào phần rawCategory để tránh tự khuếch đại lỗi phân loại.
+    const rawCat = storedRaw || (existingCat && !STANDARD_CATEGORY_SET.has(existingCat) ? existingCat : '');
     const category = classifyIndustryTfIdf(j.title || '', rawCat, j.skills || []).category;
     const rawDate = j.postedAt || j.scrapedAt || j.createdAt;
     const parsed = rawDate ? new Date(rawDate) : null;
@@ -445,9 +634,48 @@ export function computeIndustryTrendsFromJobs(
   });
 
   const sortedDays = Array.from(daySet).sort();
-  const midpoint = Math.max(1, Math.floor(sortedDays.length / 2));
-  const earlyDays = new Set(sortedDays.slice(0, midpoint));
-  const recentDays = new Set(sortedDays.length > 1 ? sortedDays.slice(midpoint) : []);
+  let comparisonWindow: TrendComparisonWindow | null = null;
+  const dayTotals = new Map<string, number>();
+
+  if (sortedDays.length > 0) {
+    const anchorDate = sortedDays[sortedDays.length - 1];
+    const currentEnd = anchorDate;
+    const currentStart = addDaysIso(anchorDate, -(WINDOW_DAYS - 1));
+    const previousEnd = addDaysIso(anchorDate, -WINDOW_DAYS);
+    const previousStart = addDaysIso(anchorDate, -(WINDOW_DAYS * 2 - 1));
+
+    let previousTotal = 0;
+    let currentTotal = 0;
+    for (const job of resolvedJobs) {
+      if (!job.dayStr) continue;
+      if (job.dayStr >= previousStart && job.dayStr <= previousEnd) {
+        previousTotal += 1;
+      } else if (job.dayStr >= currentStart && job.dayStr <= currentEnd) {
+        currentTotal += 1;
+      }
+      if (job.dayStr >= previousStart && job.dayStr <= currentEnd) {
+        dayTotals.set(job.dayStr, (dayTotals.get(job.dayStr) || 0) + 1);
+      }
+    }
+
+    comparisonWindow = {
+      windowDays: WINDOW_DAYS,
+      previousStart,
+      previousEnd,
+      currentStart,
+      currentEnd,
+      previousTotal,
+      currentTotal,
+      hasEnoughData: previousTotal >= MIN_WINDOW_TOTAL && currentTotal >= MIN_WINDOW_TOTAL,
+      method: 'share_delta_14d',
+    };
+  }
+
+  const windowActiveDays = comparisonWindow
+    ? sortedDays.filter(
+        (d) => d >= comparisonWindow!.previousStart && d <= comparisonWindow!.currentEnd,
+      )
+    : [];
 
   const catBuckets = new Map<
     string,
@@ -457,8 +685,8 @@ export function computeIndustryTrendsFromJobs(
       maxSals: number[];
       skillCounts: Map<string, number>;
       dayCounts: Map<string, number>;
-      earlyCount: number;
-      recentCount: number;
+      previousCount: number;
+      currentCount: number;
     }
   >();
   const sourceBuckets = new Map<string, { count: number; catCounts: Map<string, number> }>();
@@ -472,8 +700,8 @@ export function computeIndustryTrendsFromJobs(
         maxSals: [],
         skillCounts: new Map(),
         dayCounts: new Map(),
-        earlyCount: 0,
-        recentCount: 0,
+        previousCount: 0,
+        currentCount: 0,
       };
       catBuckets.set(job.category, bucket);
     }
@@ -487,8 +715,19 @@ export function computeIndustryTrendsFromJobs(
     }
     if (job.dayStr) {
       bucket.dayCounts.set(job.dayStr, (bucket.dayCounts.get(job.dayStr) || 0) + 1);
-      if (earlyDays.has(job.dayStr)) bucket.earlyCount += 1;
-      else if (recentDays.has(job.dayStr)) bucket.recentCount += 1;
+      if (comparisonWindow) {
+        if (
+          job.dayStr >= comparisonWindow.previousStart &&
+          job.dayStr <= comparisonWindow.previousEnd
+        ) {
+          bucket.previousCount += 1;
+        } else if (
+          job.dayStr >= comparisonWindow.currentStart &&
+          job.dayStr <= comparisonWindow.currentEnd
+        ) {
+          bucket.currentCount += 1;
+        }
+      }
     }
 
     let sBucket = sourceBuckets.get(job.source);
@@ -500,31 +739,55 @@ export function computeIndustryTrendsFromJobs(
     sBucket.catCounts.set(job.category, (sBucket.catCounts.get(job.category) || 0) + 1);
   }
 
+  const hasEnoughData = Boolean(comparisonWindow?.hasEnoughData);
   const categoryTrends: CategoryTrendRow[] = [];
-  for (const [category, info] of catBuckets.entries()) {
-    const sharePercent = Math.round((info.count / totalJobs) * 1000) / 10;
-    const series = sortedDays.map((d) => info.dayCounts.get(d) || 0);
-    const trendSlope = linearRegressionSlope(series);
-    const growthPercent =
-      recentDays.size > 0 && info.earlyCount > 0
-        ? Math.min(
-            180,
-            Math.max(
-              -90,
-              Math.round(((info.recentCount - info.earlyCount) / info.earlyCount) * 1000) / 10,
-            ),
-          )
-        : recentDays.size > 0 && info.recentCount >= 5
-          ? Math.min(45, Math.round(sharePercent * 1.5))
-          : 0;
 
-    let trend: 'rising' | 'stable' | 'cooling' = 'stable';
-    if (
-      (info.count >= 5 && (trendSlope >= 0.08 || growthPercent >= 15)) ||
-      (sharePercent >= 18 && growthPercent >= 0)
+  for (const [category, info] of catBuckets.entries()) {
+    const sharePercent = round1((info.count / totalJobs) * 100);
+    const series = windowActiveDays.map((d) => {
+      const dayTotal = dayTotals.get(d) || 0;
+      return dayTotal > 0 ? ((info.dayCounts.get(d) || 0) / dayTotal) * 100 : 0;
+    });
+    const trendSlope = windowActiveDays.length >= 3 ? linearRegressionSlope(series) : 0;
+
+    const previousSharePercent =
+      hasEnoughData && comparisonWindow && comparisonWindow.previousTotal > 0
+        ? round1((info.previousCount / comparisonWindow.previousTotal) * 100)
+        : null;
+    const currentSharePercent =
+      hasEnoughData && comparisonWindow && comparisonWindow.currentTotal > 0
+        ? round1((info.currentCount / comparisonWindow.currentTotal) * 100)
+        : null;
+
+    const enoughCategorySamples =
+      hasEnoughData && info.previousCount + info.currentCount >= MIN_CATEGORY_WINDOW_SAMPLES;
+
+    const shareDelta =
+      enoughCategorySamples && previousSharePercent !== null && currentSharePercent !== null
+        ? round1(currentSharePercent - previousSharePercent)
+        : null;
+
+    const growthPercent =
+      enoughCategorySamples &&
+      info.previousCount >= 2 &&
+      previousSharePercent !== null &&
+      currentSharePercent !== null &&
+      previousSharePercent > 0
+        ? round1(((currentSharePercent - previousSharePercent) / previousSharePercent) * 100)
+        : null;
+
+    let trend: TrendDirection = 'stable';
+    if (!enoughCategorySamples) {
+      trend = 'insufficient';
+    } else if (
+      shareDelta !== null &&
+      (shareDelta >= 2.0 || (shareDelta >= 1.0 && trendSlope >= 0.15))
     ) {
       trend = 'rising';
-    } else if (info.earlyCount >= 2 && (trendSlope <= -0.08 || growthPercent <= -15)) {
+    } else if (
+      shareDelta !== null &&
+      (shareDelta <= -2.0 || (shareDelta <= -1.0 && trendSlope <= -0.15))
+    ) {
       trend = 'cooling';
     }
 
@@ -547,6 +810,11 @@ export function computeIndustryTrendsFromJobs(
       count: info.count,
       sharePercent,
       growthPercent,
+      shareDelta,
+      previousCount: info.previousCount,
+      currentCount: info.currentCount,
+      previousSharePercent,
+      currentSharePercent,
       trendSlope,
       trend,
       avgSalaryMin,
@@ -563,11 +831,11 @@ export function computeIndustryTrendsFromJobs(
       return {
         source,
         count: info.count,
-        sharePercent: Math.round((info.count / totalJobs) * 1000) / 10,
+        sharePercent: round1((info.count / totalJobs) * 100),
         topCategory: topEntry ? topEntry[0] : FALLBACK_CATEGORY,
       };
     })
     .sort((a, b) => b.count - a.count);
 
-  return { categoryTrends, sourceBreakdown };
+  return { categoryTrends, sourceBreakdown, comparisonWindow };
 }

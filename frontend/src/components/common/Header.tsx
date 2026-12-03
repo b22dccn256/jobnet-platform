@@ -11,6 +11,7 @@ import {
   CheckCircleOutlined,
   DashboardOutlined,
   FileTextOutlined,
+  GlobalOutlined,
   HeartOutlined,
   LogoutOutlined,
   MenuOutlined,
@@ -21,34 +22,42 @@ import {
 import type { RootState } from '@/store';
 import { logout } from '@/store/authSlice';
 import { ROLE_LABEL } from '@/lib/format';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { startRouteProgress, usePendingPath } from '@/components/common/RouteProgressBar';
 import type { UserRole } from '@/types';
 
 interface NavItem {
   href: string;
-  label: string;
+  vi: string;
+  en: string;
   icon: ReactNode;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/jobs', label: 'Việc làm', icon: <SearchOutlined /> },
-  { href: '/companies', label: 'Công ty', icon: <BankOutlined /> },
-  { href: '/chatbot', label: 'Trợ lý AI', icon: <RobotOutlined /> },
-  { href: '/market-insights', label: 'Thị trường', icon: <BarChartOutlined /> },
+  { href: '/jobs', vi: 'Việc làm', en: 'Jobs', icon: <SearchOutlined /> },
+  { href: '/companies', vi: 'Công ty', en: 'Companies', icon: <BankOutlined /> },
+  { href: '/chatbot', vi: 'Trợ lý AI', en: 'AI Assistant', icon: <RobotOutlined /> },
+  { href: '/market-insights', vi: 'Thị trường', en: 'Market Insights', icon: <BarChartOutlined /> },
 ];
 
 const ROLE_LINKS: Record<UserRole, NavItem[]> = {
   candidate: [
-    { href: '/cv', label: 'Hồ sơ CV của tôi', icon: <FileTextOutlined /> },
-    { href: '/recommended', label: 'Việc làm gợi ý', icon: <SearchOutlined /> },
-    { href: '/applied', label: 'Việc đã ứng tuyển', icon: <CheckCircleOutlined /> },
-    { href: '/saved', label: 'Việc & Công ty đã lưu', icon: <HeartOutlined /> },
+    { href: '/cv', vi: 'Hồ sơ CV của tôi', en: 'My CV Profile', icon: <FileTextOutlined /> },
+    { href: '/recommended', vi: 'Việc làm gợi ý', en: 'Recommended Jobs', icon: <SearchOutlined /> },
+    { href: '/applied', vi: 'Việc đã ứng tuyển', en: 'Applied Jobs', icon: <CheckCircleOutlined /> },
+    { href: '/saved', vi: 'Việc & Công ty đã lưu', en: 'Saved Jobs & Companies', icon: <HeartOutlined /> },
   ],
   employer: [
-    { href: '/employer/dashboard', label: 'Bảng điều khiển', icon: <DashboardOutlined /> },
-    { href: '/employer/jobs', label: 'Tin tuyển dụng', icon: <ProfileOutlined /> },
+    { href: '/employer/dashboard', vi: 'Bảng điều khiển', en: 'Dashboard', icon: <DashboardOutlined /> },
+    { href: '/employer/jobs', vi: 'Tin tuyển dụng', en: 'Job Postings', icon: <ProfileOutlined /> },
   ],
-  admin: [{ href: '/admin/reports', label: 'Trang quản trị', icon: <DashboardOutlined /> }],
+  admin: [{ href: '/admin/reports', vi: 'Trang quản trị', en: 'Admin Portal', icon: <DashboardOutlined /> }],
+};
+
+const ROLE_LABEL_EN: Record<UserRole, string> = {
+  candidate: 'Candidate',
+  employer: 'Employer',
+  admin: 'Admin',
 };
 
 function isActivePath(pathname: string, href: string) {
@@ -61,6 +70,7 @@ export default function AppHeader() {
   const activePathname = pendingPath || pathname;
   const router = useRouter();
   const dispatch = useDispatch();
+  const { lang, setLang, tr } = useLanguage();
   const { user, accessToken, hydrated } = useSelector((state: RootState) => state.auth);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -108,21 +118,27 @@ export default function AppHeader() {
         ...ROLE_LINKS[user.role].map((item) => ({
           key: item.href,
           icon: item.icon,
-          label: <Link href={item.href}>{item.label}</Link>,
+          label: <Link href={item.href}>{tr(item.vi, item.en)}</Link>,
         })),
         { type: 'divider' as const },
-        { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true, onClick: handleLogout },
+        {
+          key: 'logout',
+          icon: <LogoutOutlined />,
+          label: tr('Đăng xuất', 'Sign out'),
+          danger: true,
+          onClick: handleLogout,
+        },
       ]
     : [];
 
   return (
     <header className="site-header">
       <div className="container site-header__inner">
-        <Link href="/" className="site-logo" aria-label="JobNet – Trang chủ">
+        <Link href="/" className="site-logo" aria-label={tr('JobNet – Trang chủ', 'JobNet – Home')}>
           JobNet<span>.</span>
         </Link>
 
-        <nav className="site-nav" aria-label="Điều hướng chính">
+        <nav className="site-nav" aria-label={tr('Điều hướng chính', 'Main navigation')}>
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
@@ -131,38 +147,67 @@ export default function AppHeader() {
               className={`site-nav__link${isActivePath(activePathname, item.href) ? ' is-active' : ''}`}
             >
               {item.icon}
-              <span>{item.label}</span>
+              <span>{tr(item.vi, item.en)}</span>
             </Link>
           ))}
         </nav>
 
         <div className="site-header__actions">
+          <div className="header-lang" role="group" aria-label={tr('Chọn ngôn ngữ', 'Select language')}>
+            <GlobalOutlined className="header-lang__icon" />
+            <button
+              type="button"
+              className={lang === 'VI' ? 'is-active' : ''}
+              aria-pressed={lang === 'VI'}
+              onClick={() => setLang('VI')}
+            >
+              VI
+            </button>
+            <span className="header-lang__sep">/</span>
+            <button
+              type="button"
+              className={lang === 'EN' ? 'is-active' : ''}
+              aria-pressed={lang === 'EN'}
+              onClick={() => setLang('EN')}
+            >
+              EN
+            </button>
+          </div>
+
           {!mounted || !hydrated ? (
             <span className="site-header__placeholder" aria-hidden />
           ) : isLoggedIn && user ? (
             <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
-              <button type="button" className="header-user" aria-label="Mở menu tài khoản">
+              <button
+                type="button"
+                className="header-user"
+                aria-label={tr('Mở menu tài khoản', 'Open account menu')}
+              >
                 <Avatar size={34} style={{ backgroundColor: '#2563eb', flexShrink: 0 }}>
                   {initial}
                 </Avatar>
                 <span className="header-user__meta">
                   <span className="header-user__name">{displayName}</span>
-                  <span className="header-user__role">{ROLE_LABEL[user.role]}</span>
+                  <span className="header-user__role">
+                    {lang === 'EN' ? ROLE_LABEL_EN[user.role] : ROLE_LABEL[user.role]}
+                  </span>
                 </span>
               </button>
             </Dropdown>
           ) : (
             <div className="site-header__auth">
               <Button type="text" onClick={() => go('/login')}>
-                Đăng nhập
+                {tr('Đăng nhập', 'Sign in')}
               </Button>
               <span className="site-header__register">
                 <Button type="primary" onClick={() => go('/register')}>
-                  Đăng ký
+                  {tr('Đăng ký', 'Sign up')}
                 </Button>
               </span>
               <span className="site-header__employer">
-                <Button onClick={() => go('/register?role=employer')}>Nhà tuyển dụng</Button>
+                <Button onClick={() => go('/register?role=employer')}>
+                  {tr('Nhà tuyển dụng', 'For Employers')}
+                </Button>
               </span>
             </div>
           )}
@@ -197,13 +242,15 @@ export default function AppHeader() {
             </Avatar>
             <div className="drawer-user__meta">
               <span className="drawer-user__name">{displayName}</span>
-              <span className="drawer-user__role">{ROLE_LABEL[user.role]}</span>
+              <span className="drawer-user__role">
+                {lang === 'EN' ? ROLE_LABEL_EN[user.role] : ROLE_LABEL[user.role]}
+              </span>
             </div>
           </div>
         )}
 
-        <p className="drawer-section-title">Khám phá</p>
-        <nav className="drawer-nav" aria-label="Điều hướng di động">
+        <p className="drawer-section-title">{tr('Khám phá', 'Explore')}</p>
+        <nav className="drawer-nav" aria-label={tr('Điều hướng di động', 'Mobile navigation')}>
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
@@ -212,15 +259,15 @@ export default function AppHeader() {
               className={`drawer-nav__link${isActivePath(activePathname, item.href) ? ' is-active' : ''}`}
             >
               {item.icon}
-              <span>{item.label}</span>
+              <span>{tr(item.vi, item.en)}</span>
             </Link>
           ))}
         </nav>
 
         {isLoggedIn && user ? (
           <>
-            <p className="drawer-section-title">Tài khoản</p>
-            <nav className="drawer-nav" aria-label="Tài khoản">
+            <p className="drawer-section-title">{tr('Tài khoản', 'Account')}</p>
+            <nav className="drawer-nav" aria-label={tr('Tài khoản', 'Account')}>
               {ROLE_LINKS[user.role].map((item) => (
                 <Link
                   key={item.href}
@@ -229,26 +276,26 @@ export default function AppHeader() {
                   className={`drawer-nav__link${isActivePath(pathname, item.href) ? ' is-active' : ''}`}
                 >
                   {item.icon}
-                  <span>{item.label}</span>
+                  <span>{tr(item.vi, item.en)}</span>
                 </Link>
               ))}
             </nav>
             <div className="drawer-actions">
               <Button danger block size="large" icon={<LogoutOutlined />} onClick={handleLogout}>
-                Đăng xuất
+                {tr('Đăng xuất', 'Sign out')}
               </Button>
             </div>
           </>
         ) : (
           <div className="drawer-actions">
             <Button type="primary" block size="large" onClick={() => go('/register')}>
-              Đăng ký tài khoản
+              {tr('Đăng ký tài khoản', 'Create account')}
             </Button>
             <Button block size="large" onClick={() => go('/login')}>
-              Đăng nhập
+              {tr('Đăng nhập', 'Sign in')}
             </Button>
             <Button block size="large" type="dashed" onClick={() => go('/register?role=employer')}>
-              Dành cho nhà tuyển dụng
+              {tr('Dành cho nhà tuyển dụng', 'For Employers')}
             </Button>
           </div>
         )}

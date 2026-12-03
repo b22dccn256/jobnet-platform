@@ -15,6 +15,7 @@ import { useDispatch } from 'react-redux';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import EmployerNav from '@/components/employer/EmployerNav';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 import { cvService } from '@/services/cv.service';
 import { employerService } from '@/services/employer.service';
@@ -22,6 +23,7 @@ import { jobsService } from '@/services/jobs.service';
 import { setCompany } from '@/store/authSlice';
 
 export default function EmployerDashboardPage() {
+  const { tr } = useLanguage();
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
 
@@ -67,9 +69,9 @@ export default function EmployerDashboardPage() {
     onSuccess: (saved) => {
       dispatch(setCompany(saved));
       queryClient.invalidateQueries({ queryKey: ['myCompany'] });
-      message.success('Đã lưu hồ sơ doanh nghiệp');
+      message.success(tr('Đã lưu hồ sơ doanh nghiệp', 'Company profile saved'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể lưu hồ sơ công ty')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể lưu hồ sơ công ty', 'Could not save company profile'))),
   });
 
   return (
@@ -78,14 +80,17 @@ export default function EmployerDashboardPage() {
 
       <div className="section__head">
         <div>
-          <h1 className="section__title">Bảng điều khiển Nhà tuyển dụng</h1>
+          <h1 className="section__title">{tr('Bảng điều khiển Nhà tuyển dụng', 'Employer Dashboard')}</h1>
           <p className="section__subtitle">
-            Quản lý thương hiệu tuyển dụng, hạn mức đăng tin và hiệu quả thu hút hồ sơ
+            {tr(
+              'Quản lý thương hiệu tuyển dụng, hạn mức đăng tin và hiệu quả thu hút hồ sơ',
+              'Manage your employer brand, posting quota, and applicant pipeline',
+            )}
           </p>
         </div>
         <Link href="/employer/jobs/new">
           <Button type="primary" icon={<FileAddOutlined />}>
-            Đăng tin mới
+            {tr('Đăng tin mới', 'Post a job')}
           </Button>
         </Link>
       </div>
@@ -96,7 +101,7 @@ export default function EmployerDashboardPage() {
             <ProfileOutlined />
           </span>
           <div>
-            <div className="sugg-kpi-card__label">Tin tuyển dụng đã đăng</div>
+            <div className="sugg-kpi-card__label">{tr('Tin tuyển dụng đã đăng', 'Posted jobs')}</div>
             <strong className="sugg-kpi-card__value">{jobs?.total ?? 0}</strong>
           </div>
         </div>
@@ -106,7 +111,7 @@ export default function EmployerDashboardPage() {
             <TeamOutlined />
           </span>
           <div>
-            <div className="sugg-kpi-card__label">Hồ sơ ứng viên nhận được</div>
+            <div className="sugg-kpi-card__label">{tr('Hồ sơ ứng viên nhận được', 'Applications received')}</div>
             <strong className="sugg-kpi-card__value">{apps?.total ?? 0}</strong>
           </div>
         </div>
@@ -116,7 +121,7 @@ export default function EmployerDashboardPage() {
             <CrownOutlined />
           </span>
           <div>
-            <div className="sugg-kpi-card__label">Gói dịch vụ đăng tin</div>
+            <div className="sugg-kpi-card__label">{tr('Gói dịch vụ đăng tin', 'Subscription plan')}</div>
             <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 4 }}>
               {activeSub?.active ? (
                 <>
@@ -124,31 +129,31 @@ export default function EmployerDashboardPage() {
                     {activeSub.subscription?.package &&
                     typeof activeSub.subscription.package === 'object'
                       ? activeSub.subscription.package.name
-                      : 'Gói Premium'}
+                      : tr('Gói Premium', 'Premium Plan')}
                   </strong>
                   <Space size={6} wrap>
                     {(activeSub.effectiveRemainingPosts ??
                       activeSub.subscription?.remainingPosts ??
                       0) > 0 ? (
                       <Tag color="success" style={{ margin: 0 }}>
-                        Còn{' '}
+                        {tr('Còn', '')}{' '}
                         {activeSub.effectiveRemainingPosts ??
                           activeSub.subscription?.remainingPosts}{' '}
-                        lượt đăng
+                        {tr('lượt đăng', 'posts left')}
                         {(activeSub.activePackagesCount ?? 0) > 1
-                          ? ` (${activeSub.activePackagesCount} gói)`
+                          ? ` (${activeSub.activePackagesCount} ${tr('gói', 'plans')})`
                           : ''}
                       </Tag>
                     ) : (
                       <Link href="/employer/upgrade">
                         <Tag color="warning" style={{ margin: 0, cursor: 'pointer' }}>
-                          Hết lượt đăng · Mua thêm &rarr;
+                          {tr('Hết lượt đăng · Mua thêm →', 'Out of posts · Buy more →')}
                         </Tag>
                       </Link>
                     )}
                     {activeSub.canCustomizeWeights && (
                       <Tag color="purple" style={{ margin: 0 }}>
-                        Custom 9 tiêu chí
+                        {tr('Custom 9 tiêu chí', 'Custom 9 criteria')}
                       </Tag>
                     )}
                   </Space>
@@ -156,18 +161,18 @@ export default function EmployerDashboardPage() {
               ) : activeSub?.hasEverPurchased ? (
                 <Link href="/employer/upgrade">
                   <Tag color="error" style={{ margin: 0, cursor: 'pointer' }}>
-                    Gói đã hết hạn · Gia hạn &rarr;
+                    {tr('Gói đã hết hạn · Gia hạn →', 'Plan expired · Renew →')}
                   </Tag>
                 </Link>
               ) : (
                 <Space size={6} wrap>
                   <Tag color="blue" style={{ margin: 0 }}>
-                    Miễn phí: Còn {activeSub?.freeRemainingPosts ?? 2}/
-                    {activeSub?.freeQuotaTotal ?? 2} lượt
+                    {tr('Miễn phí: Còn', 'Free:')} {activeSub?.freeRemainingPosts ?? 2}/
+                    {activeSub?.freeQuotaTotal ?? 2} {tr('lượt', 'posts')}
                   </Tag>
                   <Link href="/employer/upgrade">
                     <Tag color="warning" style={{ margin: 0, cursor: 'pointer' }}>
-                      Nâng cấp gói &rarr;
+                      {tr('Nâng cấp gói →', 'Upgrade plan →')}
                     </Tag>
                   </Link>
                 </Space>
@@ -180,13 +185,13 @@ export default function EmployerDashboardPage() {
       <Card
         title={
           company
-            ? 'Hồ sơ thương hiệu doanh nghiệp'
-            : 'Khởi tạo hồ sơ doanh nghiệp (Bắt buộc trước khi đăng tin)'
+            ? tr('Hồ sơ thương hiệu doanh nghiệp', 'Company brand profile')
+            : tr('Khởi tạo hồ sơ doanh nghiệp (Bắt buộc trước khi đăng tin)', 'Create company profile (Required before posting jobs)')
         }
         style={{ borderRadius: 14 }}
       >
         {isLoading ? (
-          <p>Đang tải thông tin doanh nghiệp...</p>
+          <p>{tr('Đang tải thông tin doanh nghiệp...', 'Loading company profile...')}</p>
         ) : (
           <Form
             layout="vertical"
@@ -211,13 +216,13 @@ export default function EmployerDashboardPage() {
                         const up = await cvService.uploadFile(file, 'company');
                         saveMutation.mutate({ name: company.name, logo: up.key });
                       } catch (err) {
-                        message.error(getErrorMessage(err, 'Tải logo thất bại'));
+                        message.error(getErrorMessage(err, tr('Tải logo thất bại', 'Logo upload failed')));
                       }
                       return false;
                     }}
                   >
                     <Button size="small" icon={<UploadOutlined />}>
-                      Đổi logo công ty
+                      {tr('Đổi logo công ty', 'Change company logo')}
                     </Button>
                   </Upload>
                 </div>
@@ -225,32 +230,32 @@ export default function EmployerDashboardPage() {
             )}
 
             <div className="form-grid-2">
-              <Form.Item name="name" label="Tên doanh nghiệp" rules={[{ required: true }]}>
-                <Input placeholder="Công ty TNHH Giải pháp Số SME" />
+              <Form.Item name="name" label={tr('Tên doanh nghiệp', 'Company name')} rules={[{ required: true }]}>
+                <Input placeholder={tr('Công ty TNHH Giải pháp Số SME', 'SME Digital Solutions Co., Ltd')} />
               </Form.Item>
-              <Form.Item name="industry" label="Lĩnh vực hoạt động">
-                <Input placeholder="Công nghệ thông tin" />
+              <Form.Item name="industry" label={tr('Lĩnh vực hoạt động', 'Industry')}>
+                <Input placeholder={tr('Công nghệ thông tin', 'Information Technology')} />
               </Form.Item>
-              <Form.Item name="size" label="Quy mô nhân sự">
-                <Input placeholder="20 - 50 nhân viên" />
+              <Form.Item name="size" label={tr('Quy mô nhân sự', 'Company size')}>
+                <Input placeholder={tr('20 - 50 nhân viên', '20 - 50 employees')} />
               </Form.Item>
-              <Form.Item name="address" label="Địa chỉ trụ sở">
-                <Input placeholder="Quận Cầu Giấy, Hà Nội" />
+              <Form.Item name="address" label={tr('Địa chỉ trụ sở', 'Headquarters address')}>
+                <Input placeholder={tr('Quận Cầu Giấy, Hà Nội', 'Cau Giay District, Hanoi')} />
               </Form.Item>
-              <Form.Item name="website" label="Website chính thức">
+              <Form.Item name="website" label={tr('Website chính thức', 'Official website')}>
                 <Input placeholder="https://example.com" />
               </Form.Item>
             </div>
-            <Form.Item name="description" label="Giới thiệu doanh nghiệp & văn hóa">
+            <Form.Item name="description" label={tr('Giới thiệu doanh nghiệp & văn hóa', 'Company overview & culture')}>
               <Input.TextArea rows={4} />
             </Form.Item>
             <Space>
               <Button type="primary" htmlType="submit" loading={saveMutation.isPending}>
-                {company ? 'Lưu hồ sơ công ty' : 'Tạo hồ sơ công ty'}
+                {company ? tr('Lưu hồ sơ công ty', 'Save company profile') : tr('Tạo hồ sơ công ty', 'Create company profile')}
               </Button>
               {company && (
                 <Link href={`/companies/${company._id}`}>
-                  <Button>Xem trang công khai</Button>
+                  <Button>{tr('Xem trang công khai', 'View public page')}</Button>
                 </Link>
               )}
             </Space>

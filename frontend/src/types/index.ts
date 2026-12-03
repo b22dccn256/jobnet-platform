@@ -242,13 +242,40 @@ export interface SalaryByCategoryRow {
   count: number;
 }
 
+export type TrendDirection = 'rising' | 'stable' | 'cooling' | 'insufficient';
+
+export interface TrendComparisonWindow {
+  windowDays: number;
+  previousStart: string;
+  previousEnd: string;
+  currentStart: string;
+  currentEnd: string;
+  previousTotal: number;
+  currentTotal: number;
+  hasEnoughData: boolean;
+  method: 'share_delta_14d';
+}
+
+export interface WeeklySnapshotRow {
+  period: string;
+  capturedAt?: string;
+  totalAnalyzedJobs?: number;
+  comparisonWindow?: TrendComparisonWindow | null;
+  categoryShares?: Array<{ category: string; count: number; sharePercent: number }>;
+}
+
 export interface CategoryTrendRow {
   category: string;
   count: number;
   sharePercent: number;
-  growthPercent: number;
+  growthPercent: number | null;
+  shareDelta?: number | null;
+  previousCount?: number;
+  currentCount?: number;
+  previousSharePercent?: number | null;
+  currentSharePercent?: number | null;
   trendSlope: number;
-  trend: 'rising' | 'stable' | 'cooling';
+  trend: TrendDirection;
   avgSalaryMin: number;
   avgSalaryMax: number;
   topSkills: string[];
@@ -270,6 +297,8 @@ export interface MarketOverview {
   demandTrend: Array<{ _id: string; count: number }>;
   categoryTrends?: CategoryTrendRow[];
   sourceBreakdown?: SourceBreakdownRow[];
+  comparisonWindow?: TrendComparisonWindow | null;
+  weeklyHistory?: WeeklySnapshotRow[];
 }
 
 export interface AdminReport {

@@ -8,9 +8,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import JobCardItem from '@/components/common/JobCardItem';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 
 export default function SavedJobsPage() {
+  const { tr } = useLanguage();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'jobs' | 'companies'>('jobs');
 
@@ -28,7 +30,7 @@ export default function SavedJobsPage() {
     mutationFn: applicationsService.unlikeJob,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['savedJobs'] });
-      message.success('Đã bỏ lưu việc làm');
+      message.success(tr('Đã bỏ lưu việc làm', 'Removed saved job'));
     },
   });
 
@@ -38,9 +40,9 @@ export default function SavedJobsPage() {
       queryClient.invalidateQueries({ queryKey: ['followedCompanies'] });
       queryClient.invalidateQueries({ queryKey: ['followingCompany', companyId] });
       queryClient.invalidateQueries({ queryKey: ['followersCount', companyId] });
-      message.success('Đã bỏ theo dõi công ty');
+      message.success(tr('Đã bỏ theo dõi công ty', 'Unfollowed company'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể bỏ theo dõi')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể bỏ theo dõi', 'Could not unfollow'))),
   });
 
   const savedJobs = (data?.items || []).filter((row) => row.job);
@@ -50,17 +52,23 @@ export default function SavedJobsPage() {
     <div className="container section">
       <div className="section__head">
         <div>
-          <h1 className="section__title">Đã lưu &amp; Theo dõi</h1>
+          <h1 className="section__title">{tr('Đã lưu & Theo dõi', 'Saved & Following')}</h1>
           <p className="section__subtitle">
-            Quản lý các vị trí việc làm đã lưu và doanh nghiệp bạn đang theo dõi để nhận tin mới
+            {tr(
+              'Quản lý các vị trí việc làm đã lưu và doanh nghiệp bạn đang theo dõi để nhận tin mới',
+              'Manage saved job postings and companies you follow for new openings',
+            )}
           </p>
         </div>
         <Segmented<'jobs' | 'companies'>
           value={tab}
           onChange={(v) => setTab(v)}
           options={[
-            { value: 'jobs', label: `Việc làm đã lưu (${savedJobs.length})` },
-            { value: 'companies', label: `Công ty theo dõi (${followedCompanies.length})` },
+            { value: 'jobs', label: tr(`Việc làm đã lưu (${savedJobs.length})`, `Saved Jobs (${savedJobs.length})`) },
+            {
+              value: 'companies',
+              label: tr(`Công ty theo dõi (${followedCompanies.length})`, `Following (${followedCompanies.length})`),
+            },
           ]}
         />
       </div>
@@ -81,12 +89,12 @@ export default function SavedJobsPage() {
                 <JobCardItem
                   job={row.job}
                   badge={
-                    <Tooltip title="Bỏ lưu" mouseEnterDelay={0.3}>
+                    <Tooltip title={tr('Bỏ lưu', 'Remove')} mouseEnterDelay={0.3}>
                       <Button
                         size="small"
                         danger
                         data-no-nav="true"
-                        aria-label="Bỏ lưu việc làm"
+                        aria-label={tr('Bỏ lưu việc làm', 'Remove saved job')}
                         icon={<DeleteOutlined />}
                         onClick={(e) => {
                           e.preventDefault();
@@ -102,9 +110,9 @@ export default function SavedJobsPage() {
           </div>
         ) : (
           <Card style={{ borderRadius: 14, textAlign: 'center', padding: '24px 16px' }}>
-            <Empty description="Chưa có công việc nào trong danh sách yêu thích">
+            <Empty description={tr('Chưa có công việc nào trong danh sách yêu thích', 'No saved jobs yet')}>
               <Link href="/jobs">
-                <Button type="primary">Khám phá việc làm</Button>
+                <Button type="primary">{tr('Khám phá việc làm', 'Browse Jobs')}</Button>
               </Link>
             </Empty>
           </Card>
@@ -149,7 +157,7 @@ export default function SavedJobsPage() {
                       <h3 className="category-card__name" style={{ margin: '0 0 4px' }}>
                         {comp.name}
                       </h3>
-                      <Tooltip title="Bỏ theo dõi" mouseEnterDelay={0.3}>
+                      <Tooltip title={tr('Bỏ theo dõi', 'Unfollow')} mouseEnterDelay={0.3}>
                         <Button
                           size="small"
                           data-no-nav="true"
@@ -160,7 +168,7 @@ export default function SavedJobsPage() {
                             unfollowMutation.mutate(comp._id);
                           }}
                         >
-                          Bỏ theo dõi
+                          {tr('Bỏ theo dõi', 'Unfollow')}
                         </Button>
                       </Tooltip>
                     </div>
@@ -191,9 +199,9 @@ export default function SavedJobsPage() {
         </div>
       ) : (
         <Card style={{ borderRadius: 14, textAlign: 'center', padding: '24px 16px' }}>
-          <Empty description="Bạn chưa theo dõi công ty nào">
+          <Empty description={tr('Bạn chưa theo dõi công ty nào', "You aren't following any companies yet")}>
             <Link href="/companies">
-              <Button type="primary">Xem danh sách công ty</Button>
+              <Button type="primary">{tr('Xem danh sách công ty', 'Browse Companies')}</Button>
             </Link>
           </Empty>
         </Card>

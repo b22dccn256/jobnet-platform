@@ -162,6 +162,51 @@ button {
   flex-shrink: 0;
 }
 
+.header-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+.header-lang__icon {
+  font-size: 13px;
+  color: #2563eb;
+  margin-right: 3px;
+}
+
+.header-lang__sep {
+  color: #cbd5e1;
+  user-select: none;
+}
+
+.header-lang button {
+  border: 0;
+  background: transparent;
+  padding: 3px 5px;
+  border-radius: 999px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.header-lang button:hover {
+  color: #0f172a;
+}
+
+.header-lang button.is-active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
 .site-header__auth {
   display: flex;
   align-items: center;

@@ -1,11 +1,11 @@
-"""Phân loại ngành nghề bằng TF-IDF + Cosine Similarity và phân tích xu hướng (Linear Regression)."""
+"""Phân loại ngành nghề bằng TF-IDF + Cosine Similarity và phân tích xu hướng (14-day share delta + OLS)."""
 from __future__ import annotations
 
 import math
 import re
 import unicodedata
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 INDUSTRY_TAXONOMY: list[tuple[str, list[str]]] = [
     (
@@ -17,6 +17,7 @@ INDUSTRY_TAXONOMY: list[tuple[str, list[str]]] = [
             "csharp", "mobile", "android", "ios", "flutter", "react native", "devops", "cloud",
             "kubernetes", "docker", "aws", "qa", "tester", "kiem thu", "it support", "sysadmin",
             "network", "security", "bao mat", "an toan thong tin", "erp", "sap", "wordpress",
+            "informatik", "entwickler", "systemadministrator",
         ],
     ),
     (
@@ -24,7 +25,8 @@ INDUSTRY_TAXONOMY: list[tuple[str, list[str]]] = [
         [
             "data", "du lieu", "ai", "artificial intelligence", "machine learning", "deep learning",
             "tri tue nhan tao", "llm", "nlp", "computer vision", "data analyst", "data scientist",
-            "data engineer", "business intelligence", "power bi", "tableau", "python", "big data",
+            "data engineer", "data science", "ml engineer", "ai engineer", "datenanalyst", "ki",
+            "business intelligence", "power bi", "tableau", "python", "big data",
             "spark", "etl", "analytics", "thong ke", "research scientist",
         ],
     ),
@@ -34,60 +36,92 @@ INDUSTRY_TAXONOMY: list[tuple[str, list[str]]] = [
             "design", "designer", "ui", "ux", "ui ux", "figma", "graphic", "thiet ke", "do hoa",
             "creative", "sang tao", "product design", "illustration", "motion", "video editor",
             "3d", "photoshop", "illustrator", "branding", "art director", "kien truc", "noi that",
+            "mediengestalter", "grafik", "grafikdesign", "ux researcher",
         ],
     ),
     (
         "Marketing & Truyền thông",
         [
-            "marketing", "digital marketing", "seo", "sem", "content", "copywriter", "social media",
-            "facebook ads", "google ads", "tiktok", "pr", "truyen thong", "thuong hieu", "brand",
-            "growth", "performance", "ecommerce", "thuong mai dien tu", "livestream", "event",
-            "writer", "freelance writer", "content creator",
+            "marketing", "digital marketing", "onlinemarketing", "online marketing", "seo", "sem",
+            "content", "copywriter", "social media", "facebook ads", "google ads", "tiktok", "pr",
+            "truyen thong", "thuong hieu", "brand", "growth", "performance", "ecommerce",
+            "thuong mai dien tu", "livestream", "event", "writer", "freelance writer",
+            "content creator", "kommunikation", "werbung", "media buyer",
         ],
     ),
     (
         "Kinh doanh & Bán hàng",
         [
             "sales", "kinh doanh", "ban hang", "business development", "bd", "account executive",
-            "account manager", "tu van", "consultant", "cham soc khach hang", "customer service", "customer success",
-            "support", "telesales", "b2b", "b2c", "crm", "retail", "filialleiter", "bat dong san", "xuat nhap khau",
+            "account manager", "account", "tu van", "consultant", "cham soc khach hang",
+            "customer service", "customer success", "support", "telesales", "b2b", "b2c", "crm",
+            "retail", "filialleiter", "bat dong san", "xuat nhap khau", "vertrieb", "verkauf",
+            "kaufmann", "kaufmaennisch", "kaufman", "kaufmannisch", "kundenbetreuung",
+            "kundenservice", "sachbearbeiter", "berater", "business analyst", "team leader",
         ],
     ),
     (
         "Tài chính, Kế toán & Kiểm toán",
         [
-            "finance", "tai chinh", "accounting", "ke toan", "kiem toan", "auditor", "tax", "thue",
-            "banking", "ngan hang", "fintech", "credit", "credit analysis", "kreditsachbearbeiter",
-            "investment", "dau tu", "financial analyst",
+            "finance", "tai chinh", "finanz", "accounting", "ke toan", "kiem toan", "auditor",
+            "tax", "thue", "banking", "ngan hang", "fintech", "credit", "credit analysis",
+            "kreditsachbearbeiter", "investment", "dau tu", "financial analyst",
             "thu quy", "cong no", "chief accountant", "ke toan truong",
+            "buchhaltung", "buchhalter", "steuer", "steuerfachangestellte", "controlling",
+            "controller", "wirtschaftspruefer", "bilanzbuchhalter",
         ],
     ),
     (
         "Nhân sự, Hành chính & Biên phiên dịch",
         [
-            "hr", "human resources", "nhan su", "tuyen dung", "recruiter", "recruitment", "personalmanager", "talent acquisition",
-            "c&b", "payroll", "hanh chinh", "admin", "tro ly", "assistant", "van phong",
-            "legal", "phap ly", "luat", "interpreter", "translator", "phien dich", "thong dich",
+            "hr", "human resources", "nhan su", "tuyen dung", "recruiter", "recruitment",
+            "personalmanager", "personalreferent", "personalwesen", "personalberatung",
+            "rekrutierung", "talent acquisition", "c&b", "payroll", "hanh chinh", "admin", "tro ly",
+            "assistant", "van phong", "office manager", "empfang", "sekretariat",
+            "legal", "phap ly", "luat", "rechtsanwalt", "jurist",
+            "interpreter", "translator", "phien dich", "thong dich",
             "korean", "japanese", "chinese", "tieng han", "tieng nhat", "tieng trung",
         ],
     ),
     (
         "Kỹ thuật, Xây dựng & Chuỗi cung ứng",
         [
-            "xay dung", "cau duong", "thiet ke cau", "thiet ke xay dung", "bauingenieur", "bauleiter", "hochbau", "elektrotechnik", "projektleiter", "projektsteuerer",
+            "xay dung", "cau duong", "thiet ke cau", "thiet ke xay dung", "bauingenieur",
+            "bauleiter", "hochbau", "elektrotechnik", "projektleiter", "projektsteuerer",
+            "projektmanagement", "werkstudent projektmanagement", "ingenieur", "maschinenbau",
+            "versorgungstechnik", "haustechnik", "anlage", "fertigung", "techniker",
             "co khi", "dien", "dien tu", "tu dong hoa", "ky su",
             "thi cong", "cong trinh", "kien truc su", "giam sat", "vat tu", "mua hang",
-            "procurement", "purchasing", "logistics", "supply chain", "chuoi cung ung", "kho van",
-            "warehouse", "operations", "san xuat", "manufacturing", "qc", "phong thi nghiem", "qa qc",
+            "einkauf", "procurement", "purchasing", "logistics", "logistik", "supply chain",
+            "chuoi cung ung", "kho van", "warehouse", "operations", "san xuat", "produktion",
+            "manufacturing", "qc", "phong thi nghiem", "qa qc",
         ],
     ),
 ]
+
+FALLBACK_CATEGORY = "Ngành nghề khác"
+STANDARD_CATEGORY_SET = {label for label, _ in INDUSTRY_TAXONOMY} | {FALLBACK_CATEGORY}
+
+_STOP_CENTROID_UNIGRAMS = {
+    "tieng", "truong", "cong", "cham", "soc", "noi", "that", "san", "xuat", "mua",
+    "hang", "ban", "vat", "tu", "thu", "quy", "giam", "sat", "thi", "tin", "phan",
+    "mem", "an", "toan", "mat", "bao", "kien", "truc", "su", "cau", "duong", "kho",
+    "cung", "ung", "du", "lieu", "tri", "tue", "nhan", "tao", "tro", "ly", "hanh",
+    "chinh", "phap", "phi", "phong", "thiet", "ke", "do", "hoa", "truyen", "thong",
+    "hieu", "mai", "dien", "kinh", "doanh", "khach", "bat", "dong", "xay", "dung",
+    "ky", "ngan", "kiem", "tai", "dau", "sang", "nghiem",
+}
+
+WINDOW_DAYS = 14
+MIN_WINDOW_TOTAL = 10
+MIN_CATEGORY_WINDOW_SAMPLES = 3
 
 
 def normalize_vn(text: str | None) -> str:
     if not text:
         return ""
-    decomposed = unicodedata.normalize("NFD", str(text).lower())
+    lowered = str(text).lower().replace("ß", "ss")
+    decomposed = unicodedata.normalize("NFD", lowered)
     no_marks = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
     no_marks = no_marks.replace("đ", "d")
     cleaned = re.sub(r"[^a-z0-9\s]", " ", no_marks)
@@ -109,12 +143,18 @@ def _build_tfidf_model():
         counts: Counter[str] = Counter()
         for kw in keywords:
             norm_kw = normalize_vn(kw)
-            if norm_kw:
-                # Multi-word technical phrases carry stronger domain specificity than single generic words
-                counts[norm_kw] += 3 if " " in norm_kw else 2
-            for tok in norm_kw.split(" "):
-                if len(tok) >= 2:
-                    counts[tok] += 1
+            if not norm_kw:
+                continue
+            tokens = [tok for tok in norm_kw.split(" ") if len(tok) >= 2]
+            if len(tokens) == 1:
+                counts[tokens[0]] += 2
+            elif len(tokens) >= 2:
+                counts[norm_kw] += 3
+                for i in range(len(tokens) - 1):
+                    counts[f"{tokens[i]} {tokens[i + 1]}"] += 2
+                for tok in tokens:
+                    if tok not in _STOP_CENTROID_UNIGRAMS:
+                        counts[tok] += 1
         for term in counts.keys():
             doc_freq[term] += 1
         doc_tf.append((label, counts))
@@ -141,7 +181,7 @@ def classify_industry(title: str = "", raw_category: str = "", skills: list[str]
     combined = f"{raw_category} {raw_category} {title} {skill_text}".strip()
     terms = _extract_terms(combined)
     if not terms:
-        return "Ngành nghề khác", 0.0
+        return FALLBACK_CATEGORY, 0.0
 
     q_counts = Counter(terms)
     q_vec: dict[str, float] = {}
@@ -150,10 +190,10 @@ def classify_industry(title: str = "", raw_category: str = "", skills: list[str]
             q_vec[term] = (1.0 + math.log(tf)) * _IDF_WEIGHTS[term]
 
     if not q_vec:
-        return "Ngành nghề khác", 0.0
+        return FALLBACK_CATEGORY, 0.0
 
     q_norm = math.sqrt(sum(v * v for v in q_vec.values())) or 1.0
-    best_label = "Ngành nghề khác"
+    best_label = FALLBACK_CATEGORY
     best_score = 0.0
 
     for label, c_vec, c_norm in _INDUSTRY_CENTROIDS:
@@ -163,8 +203,8 @@ def classify_industry(title: str = "", raw_category: str = "", skills: list[str]
             best_score = sim
             best_label = label
 
-    if best_score < 0.02:
-        return "Ngành nghề khác", 0.0
+    if best_score < 0.04:
+        return FALLBACK_CATEGORY, 0.0
     return best_label, round(best_score, 4)
 
 
@@ -180,39 +220,91 @@ def linear_regression_slope(values: list[float]) -> float:
     return round(num / den, 4) if den > 0 else 0.0
 
 
-def compute_industry_trends(jobs: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Tổng hợp số lượng, tỷ trọng, tốc độ tăng trưởng và độ dốc xu hướng theo ngành và nguồn."""
+def _add_days_iso(day_str: str, delta_days: int) -> str:
+    dt = datetime.strptime(day_str, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=delta_days)
+    return dt.strftime("%Y-%m-%d")
+
+
+def _parse_day_str(raw_dt) -> str | None:
+    dt = raw_dt
+    if isinstance(dt, str):
+        try:
+            dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
+        except ValueError:
+            dt = None
+    if isinstance(dt, datetime):
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    return None
+
+
+def compute_industry_trends_with_window(jobs: list[dict]) -> tuple[list[dict], list[dict], dict | None]:
+    """Tổng hợp số lượng, tỷ trọng và xu hướng 14 ngày theo chênh lệch điểm phần trăm (shareDelta)."""
     total_jobs = len(jobs)
     if total_jobs == 0:
-        return [], []
+        return [], [], None
 
-    dated_pairs: list[tuple[datetime, str]] = []
+    resolved_jobs: list[dict] = []
+    unique_day_set: set[str] = set()
     for j in jobs:
-        dt = j.get("postedAt") or j.get("scrapedAt") or j.get("createdAt")
-        if isinstance(dt, str):
-            try:
-                dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
-            except ValueError:
-                dt = None
-        if isinstance(dt, datetime):
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            dated_pairs.append((dt, j.get("category") or "Ngành nghề khác"))
+        stored_raw = (j.get("rawCategory") or "").strip()
+        existing_cat = (j.get("category") or "").strip()
+        raw_cat = stored_raw or (existing_cat if existing_cat and existing_cat not in STANDARD_CATEGORY_SET else "")
+        cat = classify_industry(j.get("title") or "", raw_cat, j.get("skills") or [])[0]
+        day_str = _parse_day_str(j.get("postedAt") or j.get("scrapedAt") or j.get("createdAt"))
+        if day_str:
+            unique_day_set.add(day_str)
+        resolved_jobs.append({**j, "_cat": cat, "_day": day_str, "_src": (j.get("source") or "jobnet.local").strip()})
 
-    unique_days = sorted({dt.strftime("%Y-%m-%d") for dt, _ in dated_pairs})
-    midpoint_idx = max(1, len(unique_days) // 2)
-    early_days = set(unique_days[:midpoint_idx])
-    recent_days = set(unique_days[midpoint_idx:]) if len(unique_days) > 1 else set()
+    sorted_days = sorted(unique_day_set)
+    comparison_window: dict | None = None
+    day_totals: Counter[str] = Counter()
+
+    if sorted_days:
+        anchor_date = sorted_days[-1]
+        current_end = anchor_date
+        current_start = _add_days_iso(anchor_date, -(WINDOW_DAYS - 1))
+        previous_end = _add_days_iso(anchor_date, -WINDOW_DAYS)
+        previous_start = _add_days_iso(anchor_date, -(WINDOW_DAYS * 2 - 1))
+
+        prev_total = 0
+        curr_total = 0
+        for rj in resolved_jobs:
+            d = rj["_day"]
+            if not d:
+                continue
+            if previous_start <= d <= previous_end:
+                prev_total += 1
+            elif current_start <= d <= current_end:
+                curr_total += 1
+            if previous_start <= d <= current_end:
+                day_totals[d] += 1
+
+        comparison_window = {
+            "windowDays": WINDOW_DAYS,
+            "previousStart": previous_start,
+            "previousEnd": previous_end,
+            "currentStart": current_start,
+            "currentEnd": current_end,
+            "previousTotal": prev_total,
+            "currentTotal": curr_total,
+            "hasEnoughData": prev_total >= MIN_WINDOW_TOTAL and curr_total >= MIN_WINDOW_TOTAL,
+            "method": "share_delta_14d",
+        }
+
+    window_active_days = (
+        [d for d in sorted_days if comparison_window["previousStart"] <= d <= comparison_window["currentEnd"]]
+        if comparison_window
+        else []
+    )
 
     by_category: dict[str, dict] = {}
     by_source: dict[str, dict] = {}
 
-    for j in jobs:
-        cat = (j.get("category") or "").strip() or classify_industry(
-            j.get("title") or "", "", j.get("skills") or []
-        )[0]
-        src = (j.get("source") or "jobnet.local").strip()
-
+    for rj in resolved_jobs:
+        cat = rj["_cat"]
+        src = rj["_src"]
         entry = by_category.setdefault(
             cat,
             {
@@ -222,59 +314,77 @@ def compute_industry_trends(jobs: list[dict]) -> tuple[list[dict], list[dict]]:
                 "maxSals": [],
                 "skills": Counter(),
                 "dayCounts": Counter(),
-                "earlyCount": 0,
-                "recentCount": 0,
+                "previousCount": 0,
+                "currentCount": 0,
             },
         )
         entry["count"] += 1
-        s_min = j.get("salaryMin")
-        s_max = j.get("salaryMax")
+        s_min = rj.get("salaryMin")
+        s_max = rj.get("salaryMax")
         if isinstance(s_min, (int, float)) and s_min > 0:
             entry["minSals"].append(s_min)
         if isinstance(s_max, (int, float)) and s_max > 0:
             entry["maxSals"].append(s_max)
-        for sk in j.get("skills") or []:
-            if sk:
-                entry["skills"][str(sk)] += 1
+        for sk in rj.get("skills") or []:
+            clean = str(sk).strip()
+            if clean:
+                entry["skills"][clean] += 1
 
-        dt = j.get("postedAt") or j.get("scrapedAt") or j.get("createdAt")
-        if isinstance(dt, str):
-            try:
-                dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
-            except ValueError:
-                dt = None
-        if isinstance(dt, datetime):
-            day_str = dt.strftime("%Y-%m-%d")
-            entry["dayCounts"][day_str] += 1
-            if day_str in early_days:
-                entry["earlyCount"] += 1
-            elif day_str in recent_days:
-                entry["recentCount"] += 1
+        d = rj["_day"]
+        if d:
+            entry["dayCounts"][d] += 1
+            if comparison_window:
+                if comparison_window["previousStart"] <= d <= comparison_window["previousEnd"]:
+                    entry["previousCount"] += 1
+                elif comparison_window["currentStart"] <= d <= comparison_window["currentEnd"]:
+                    entry["currentCount"] += 1
 
         src_entry = by_source.setdefault(src, {"source": src, "count": 0, "cats": Counter()})
         src_entry["count"] += 1
         src_entry["cats"][cat] += 1
 
+    has_enough_data = bool(comparison_window and comparison_window["hasEnoughData"])
     trends: list[dict] = []
+
     for cat, info in by_category.items():
         cnt = info["count"]
         share = round((cnt / total_jobs) * 100, 1)
-        series = [float(info["dayCounts"].get(d, 0)) for d in unique_days]
-        slope = linear_regression_slope(series)
+        series = [
+            (info["dayCounts"].get(d, 0) / day_totals[d]) * 100 if day_totals[d] > 0 else 0.0
+            for d in window_active_days
+        ]
+        slope = linear_regression_slope(series) if len(window_active_days) >= 3 else 0.0
 
-        if recent_days and info["earlyCount"] > 0:
-            early = info["earlyCount"]
-            recent = info["recentCount"]
-            raw_g = round(((recent - early) / early) * 100, 1)
-            growth = max(-90.0, min(180.0, raw_g))
-        elif recent_days and info["recentCount"] >= 5:
-            growth = min(45.0, round(share * 1.5, 1))
-        else:
-            growth = 0.0
+        prev_cnt = info["previousCount"]
+        curr_cnt = info["currentCount"]
+        prev_share = (
+            round((prev_cnt / comparison_window["previousTotal"]) * 100, 1)
+            if has_enough_data and comparison_window and comparison_window["previousTotal"] > 0
+            else None
+        )
+        curr_share = (
+            round((curr_cnt / comparison_window["currentTotal"]) * 100, 1)
+            if has_enough_data and comparison_window and comparison_window["currentTotal"] > 0
+            else None
+        )
 
-        if (cnt >= 5 and (slope >= 0.08 or growth >= 15)) or (share >= 18 and growth >= 0):
+        enough_cat = has_enough_data and (prev_cnt + curr_cnt) >= MIN_CATEGORY_WINDOW_SAMPLES
+        share_delta = (
+            round(curr_share - prev_share, 1)
+            if enough_cat and prev_share is not None and curr_share is not None
+            else None
+        )
+        growth = (
+            round(((curr_share - prev_share) / prev_share) * 100, 1)
+            if enough_cat and prev_cnt >= 2 and prev_share is not None and curr_share is not None and prev_share > 0
+            else None
+        )
+
+        if not enough_cat:
+            trend_label = "insufficient"
+        elif share_delta is not None and (share_delta >= 2.0 or (share_delta >= 1.0 and slope >= 0.15)):
             trend_label = "rising"
-        elif info["earlyCount"] >= 2 and (slope <= -0.08 or growth <= -15):
+        elif share_delta is not None and (share_delta <= -2.0 or (share_delta <= -1.0 and slope <= -0.15)):
             trend_label = "cooling"
         else:
             trend_label = "stable"
@@ -285,6 +395,11 @@ def compute_industry_trends(jobs: list[dict]) -> tuple[list[dict], list[dict]]:
                 "count": cnt,
                 "sharePercent": share,
                 "growthPercent": growth,
+                "shareDelta": share_delta,
+                "previousCount": prev_cnt,
+                "currentCount": curr_cnt,
+                "previousSharePercent": prev_share,
+                "currentSharePercent": curr_share,
                 "trendSlope": slope,
                 "trend": trend_label,
                 "avgSalaryMin": round(sum(info["minSals"]) / len(info["minSals"])) if info["minSals"] else 0,
@@ -297,7 +412,7 @@ def compute_industry_trends(jobs: list[dict]) -> tuple[list[dict], list[dict]]:
 
     sources: list[dict] = []
     for src, s_info in by_source.items():
-        top_cat = s_info["cats"].most_common(1)[0][0] if s_info["cats"] else "Ngành nghề khác"
+        top_cat = s_info["cats"].most_common(1)[0][0] if s_info["cats"] else FALLBACK_CATEGORY
         sources.append(
             {
                 "source": src,
@@ -307,4 +422,10 @@ def compute_industry_trends(jobs: list[dict]) -> tuple[list[dict], list[dict]]:
             }
         )
     sources.sort(key=lambda r: -r["count"])
+    return trends, sources, comparison_window
+
+
+def compute_industry_trends(jobs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Wrapper giữ tương thích trả về (category_trends, source_breakdown)."""
+    trends, sources, _ = compute_industry_trends_with_window(jobs)
     return trends, sources

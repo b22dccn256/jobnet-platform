@@ -45,20 +45,21 @@ import {
   formatMonthYear,
   formatPeriod,
   formatSalary,
-  LEVEL_LABEL,
+  getLevelLabel,
   resolveAssetUrl,
 } from '@/lib/format';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { cvService, type ProfileSectionName } from '@/services/cv.service';
 import type { CandidateCvData, CvTemplateType } from '@/types';
 
 const SUB_TABS = [
-  { id: 'sec-personal', label: 'Thông tin cá nhân' },
-  { id: 'sec-education', label: 'Đào tạo' },
-  { id: 'sec-experience', label: 'Kinh nghiệm làm việc' },
-  { id: 'sec-projects', label: 'Dự án' },
-  { id: 'sec-skills', label: 'Kỹ năng' },
-  { id: 'sec-health', label: 'Thông tin y tế' },
-  { id: 'sec-other', label: 'Thông tin khác' },
+  { id: 'sec-personal', vi: 'Thông tin cá nhân', en: 'Personal info' },
+  { id: 'sec-education', vi: 'Đào tạo', en: 'Education' },
+  { id: 'sec-experience', vi: 'Kinh nghiệm làm việc', en: 'Work experience' },
+  { id: 'sec-projects', vi: 'Dự án', en: 'Projects' },
+  { id: 'sec-skills', vi: 'Kỹ năng', en: 'Skills' },
+  { id: 'sec-health', vi: 'Thông tin y tế', en: 'Health info' },
+  { id: 'sec-other', vi: 'Thông tin khác', en: 'Other info' },
 ];
 
 type ActiveModal =
@@ -83,6 +84,7 @@ const toDateInput = (val?: string) => {
 };
 
 export default function CandidateCvPage() {
+  const { lang, tr } = useLanguage();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('sec-personal');
   const [modal, setModal] = useState<ActiveModal>(null);
@@ -102,19 +104,19 @@ export default function CandidateCvPage() {
     mutationFn: cvService.updateSettings,
     onSuccess: () => {
       invalidateCv();
-      message.success('Đã cập nhật cài đặt hồ sơ CV');
+      message.success(tr('Đã cập nhật cài đặt hồ sơ CV', 'CV settings updated'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Cập nhật thất bại')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Cập nhật thất bại', 'Update failed'))),
   });
 
   const profileMutation = useMutation({
     mutationFn: cvService.updateProfile,
     onSuccess: () => {
       invalidateCv();
-      message.success('Đã lưu thông tin hồ sơ');
+      message.success(tr('Đã lưu thông tin hồ sơ', 'Profile saved'));
       setModal(null);
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Cập nhật thất bại')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Cập nhật thất bại', 'Update failed'))),
   });
 
   const saveSectionMutation = useMutation({
@@ -134,10 +136,10 @@ export default function CandidateCvPage() {
     },
     onSuccess: () => {
       invalidateCv();
-      message.success('Đã lưu mục hồ sơ');
+      message.success(tr('Đã lưu mục hồ sơ', 'Section saved'));
       setModal(null);
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể lưu thông tin')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể lưu thông tin', 'Could not save item'))),
   });
 
   const deleteItemMutation = useMutation({
@@ -145,9 +147,9 @@ export default function CandidateCvPage() {
       cvService.deleteSectionItem(section, id),
     onSuccess: () => {
       invalidateCv();
-      message.success('Đã xóa mục khỏi CV');
+      message.success(tr('Đã xóa mục khỏi CV', 'Removed from CV'));
     },
-    onError: (err) => message.error(getErrorMessage(err, 'Không thể xóa mục này')),
+    onError: (err) => message.error(getErrorMessage(err, tr('Không thể xóa mục này', 'Could not delete item'))),
   });
 
   if (isLoading || !cv) {
@@ -188,9 +190,9 @@ export default function CandidateCvPage() {
       setDownloading(true);
       const chosen = tpl || profile.cvTemplate || 'modern';
       await cvService.downloadPdfBlob(`/cv/me/pdf?template=${chosen}`);
-      message.success('Đã tải xuống file CV PDF');
+      message.success(tr('Đã tải xuống file CV PDF', 'CV PDF downloaded'));
     } catch (err) {
-      message.error(getErrorMessage(err, 'Không thể xuất file PDF'));
+      message.error(getErrorMessage(err, tr('Không thể xuất file PDF', 'Could not export PDF')));
     } finally {
       setDownloading(false);
     }
@@ -201,12 +203,12 @@ export default function CandidateCvPage() {
       const updated = await settingsMutation.mutateAsync({ isCvPublic: true });
       if (updated.shareUrl) {
         await navigator.clipboard.writeText(updated.shareUrl);
-        message.success('Đã bật công khai & sao chép liên kết CV');
+        message.success(tr('Đã bật công khai & sao chép liên kết CV', 'Public CV enabled & link copied'));
       }
       return;
     }
     await navigator.clipboard.writeText(cv.shareUrl);
-    message.success('Đã sao chép liên kết chia sẻ CV');
+    message.success(tr('Đã sao chép liên kết chia sẻ CV', 'CV share link copied'));
   };
 
   return (
@@ -221,7 +223,7 @@ export default function CandidateCvPage() {
               className={`cv-subnav__pill${activeTab === tab.id ? ' is-active' : ''}`}
               onClick={() => scrollToSection(tab.id)}
             >
-              {tab.label}
+              {tr(tab.vi, tab.en)}
             </button>
           ))}
         </div>
@@ -248,18 +250,18 @@ export default function CandidateCvPage() {
                 const res = await cvService.uploadFile(file, 'avatar');
                 await profileMutation.mutateAsync({ coverImage: res.key });
               } catch (err) {
-                message.error(getErrorMessage(err, 'Tải ảnh bìa thất bại'));
+                message.error(getErrorMessage(err, tr('Tải ảnh bìa thất bại', 'Cover upload failed')));
               } finally {
                 setUploadingCover(false);
               }
               return false;
             }}
           >
-            <Tooltip title="Đổi ảnh bìa hồ sơ">
+            <Tooltip title={tr('Đổi ảnh bìa hồ sơ', 'Change cover image')}>
               <button
                 type="button"
                 className="cv-hero__cover-btn"
-                aria-label="Đổi ảnh bìa"
+                aria-label={tr('Đổi ảnh bìa', 'Change cover')}
                 disabled={uploadingCover}
               >
                 <CameraOutlined />
@@ -284,18 +286,18 @@ export default function CandidateCvPage() {
                       const res = await cvService.uploadFile(file, 'avatar');
                       await profileMutation.mutateAsync({ avatar: res.key });
                     } catch (err) {
-                      message.error(getErrorMessage(err, 'Tải ảnh đại diện thất bại'));
+                      message.error(getErrorMessage(err, tr('Tải ảnh đại diện thất bại', 'Avatar upload failed')));
                     } finally {
                       setUploadingAvatar(false);
                     }
                     return false;
                   }}
                 >
-                  <Tooltip title="Đổi ảnh đại diện">
+                  <Tooltip title={tr('Đổi ảnh đại diện', 'Change avatar')}>
                     <button
                       type="button"
                       className="cv-hero__avatar-cam"
-                      aria-label="Đổi ảnh đại diện"
+                      aria-label={tr('Đổi ảnh đại diện', 'Change avatar')}
                       disabled={uploadingAvatar}
                     >
                       <CameraOutlined />
@@ -312,7 +314,7 @@ export default function CandidateCvPage() {
                   onClick={() => setModal({ type: 'personal' })}
                 >
                   <EditOutlined />
-                  <span>{profile.desiredTitle || 'Cập nhật vị trí ứng tuyển mong muốn'}</span>
+                  <span>{profile.desiredTitle || tr('Cập nhật vị trí ứng tuyển mong muốn', 'Add desired job title')}</span>
                 </button>
 
                 <div className="cv-hero__status-row">
@@ -322,12 +324,12 @@ export default function CandidateCvPage() {
                       items: [
                         {
                           key: 'public',
-                          label: 'Đang tìm việc · Công khai CV',
+                          label: tr('Đang tìm việc · Công khai CV', 'Open to work · Public CV'),
                           onClick: () => settingsMutation.mutate({ isCvPublic: true }),
                         },
                         {
                           key: 'private',
-                          label: 'Chế độ riêng tư · Ẩn link CV',
+                          label: tr('Chế độ riêng tư · Ẩn link CV', 'Private mode · Hide CV link'),
                           onClick: () => settingsMutation.mutate({ isCvPublic: false }),
                         },
                       ],
@@ -335,14 +337,16 @@ export default function CandidateCvPage() {
                   >
                     <button type="button" className="cv-hero__status-pill">
                       <span>
-                        {profile.isCvPublic ? 'Đang bật tìm việc (Công khai)' : 'Trạng thái: Riêng tư'}
+                        {profile.isCvPublic
+                          ? tr('Đang bật tìm việc (Công khai)', 'Open to work (Public)')
+                          : tr('Trạng thái: Riêng tư', 'Status: Private')}
                       </span>
                       <DownOutlined style={{ fontSize: 11 }} />
                     </button>
                   </Dropdown>
 
                   <span className="cv-hero__completeness-chip">
-                    Hoàn thiện {cv.completeness}%
+                    {tr('Hoàn thiện', 'Completeness')} {cv.completeness}%
                   </span>
                 </div>
               </div>
@@ -350,7 +354,7 @@ export default function CandidateCvPage() {
 
             <div className="cv-hero__actions">
               <button type="button" className="cv-hero__ghost-btn" onClick={handleCopyShareLink}>
-                <CopyOutlined /> Sao chép liên kết
+                <CopyOutlined /> {tr('Sao chép liên kết', 'Copy link')}
               </button>
               <button
                 type="button"
@@ -360,7 +364,7 @@ export default function CandidateCvPage() {
                   setModal({ type: 'template' });
                 }}
               >
-                <SwapOutlined /> Đổi mẫu CV
+                <SwapOutlined /> {tr('Đổi mẫu CV', 'Switch template')}
               </button>
               <Button
                 type="primary"
@@ -370,7 +374,7 @@ export default function CandidateCvPage() {
                 onClick={() => handleDownloadPdf()}
                 className="cv-hero__download-btn"
               >
-                Tải xuống CV
+                {tr('Tải xuống CV', 'Download CV')}
               </Button>
             </div>
           </div>
@@ -383,12 +387,12 @@ export default function CandidateCvPage() {
             {/* Personal info card */}
             <section id="sec-personal" className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Thông tin cá nhân</h2>
+                <h2 className="cv-card__title">{tr('Thông tin cá nhân', 'Personal information')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'personal' })}
-                  aria-label="Chỉnh sửa thông tin cá nhân"
+                  aria-label={tr('Chỉnh sửa thông tin cá nhân', 'Edit personal info')}
                 >
                   <EditOutlined />
                 </button>
@@ -396,7 +400,7 @@ export default function CandidateCvPage() {
 
               <div className="cv-progress-box">
                 <div className="cv-progress-box__top">
-                  <span>Độ hoàn thiện hồ sơ</span>
+                  <span>{tr('Độ hoàn thiện hồ sơ', 'Profile completeness')}</span>
                   <strong>{cv.completeness}%</strong>
                 </div>
                 <Progress percent={cv.completeness} showInfo={false} strokeColor="#2563eb" size="small" />
@@ -404,23 +408,23 @@ export default function CandidateCvPage() {
 
               <dl className="cv-kv-list">
                 <div className="cv-kv-row">
-                  <dt>Giới tính:</dt>
+                  <dt>{tr('Giới tính:', 'Gender:')}</dt>
                   <dd>
-                    {profile.gender || 'Chưa cập nhật'}{' '}
+                    {profile.gender || tr('Chưa cập nhật', 'Not updated')}{' '}
                     {profile.gender && <SafetyCertificateOutlined className="cv-verified-icon" />}
                   </dd>
                 </div>
                 <div className="cv-kv-row">
-                  <dt>Ngày sinh:</dt>
+                  <dt>{tr('Ngày sinh:', 'Date of birth:')}</dt>
                   <dd>
-                    {profile.dateOfBirth || 'Chưa cập nhật'}{' '}
+                    {profile.dateOfBirth || tr('Chưa cập nhật', 'Not updated')}{' '}
                     {profile.dateOfBirth && <SafetyCertificateOutlined className="cv-verified-icon" />}
                   </dd>
                 </div>
                 <div className="cv-kv-row">
-                  <dt>Số điện thoại:</dt>
+                  <dt>{tr('Số điện thoại:', 'Phone:')}</dt>
                   <dd>
-                    {profile.phone || 'Chưa cập nhật'}{' '}
+                    {profile.phone || tr('Chưa cập nhật', 'Not updated')}{' '}
                     {profile.phone && <SafetyCertificateOutlined className="cv-verified-icon" />}
                   </dd>
                 </div>
@@ -431,40 +435,40 @@ export default function CandidateCvPage() {
                   </dd>
                 </div>
                 <div className="cv-kv-row">
-                  <dt>Quốc gia:</dt>
+                  <dt>{tr('Quốc gia:', 'Nationality:')}</dt>
                   <dd>
-                    {profile.nationality || 'Việt Nam'}{' '}
+                    {profile.nationality || tr('Việt Nam', 'Vietnam')}{' '}
                     <SafetyCertificateOutlined className="cv-verified-icon" />
                   </dd>
                 </div>
                 <div className="cv-kv-row">
-                  <dt>Tỉnh/thành phố:</dt>
+                  <dt>{tr('Tỉnh/thành phố:', 'City / Province:')}</dt>
                   <dd>
-                    {profile.desiredLocation || profile.address || 'Chưa cập nhật'}{' '}
+                    {profile.desiredLocation || profile.address || tr('Chưa cập nhật', 'Not updated')}{' '}
                     {(profile.desiredLocation || profile.address) && (
                       <SafetyCertificateOutlined className="cv-verified-icon" />
                     )}
                   </dd>
                 </div>
                 <div className="cv-kv-row">
-                  <dt>Cấp bậc:</dt>
+                  <dt>{tr('Cấp bậc:', 'Level:')}</dt>
                   <dd>
                     {profile.desiredLevel
-                      ? LEVEL_LABEL[profile.desiredLevel] || profile.desiredLevel
-                      : 'Chưa cập nhật'}
+                      ? getLevelLabel(profile.desiredLevel, lang)
+                      : tr('Chưa cập nhật', 'Not updated')}
                   </dd>
                 </div>
                 <div className="cv-kv-row">
-                  <dt>Lương kỳ vọng:</dt>
+                  <dt>{tr('Lương kỳ vọng:', 'Expected salary:')}</dt>
                   <dd>
                     {profile.desiredSalaryMin
-                      ? formatSalary(profile.desiredSalaryMin)
-                      : 'Thỏa thuận'}
+                      ? formatSalary(profile.desiredSalaryMin, undefined, lang)
+                      : tr('Thỏa thuận', 'Negotiable')}
                   </dd>
                 </div>
                 {profile.website && (
                   <div className="cv-kv-row">
-                    <dt>Liên kết:</dt>
+                    <dt>{tr('Liên kết:', 'Website:')}</dt>
                     <dd>
                       <a href={profile.website} target="_blank" rel="noreferrer">
                         <GlobalOutlined /> Portfolio / GitHub
@@ -478,9 +482,9 @@ export default function CandidateCvPage() {
             {/* Skills & Languages */}
             <section id="sec-skills" className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Kỹ năng & Ngoại ngữ</h2>
+                <h2 className="cv-card__title">{tr('Kỹ năng & Ngoại ngữ', 'Skills & Languages')}</h2>
                 <Space size={4}>
-                  <Tooltip title="Thêm ngoại ngữ">
+                  <Tooltip title={tr('Thêm ngoại ngữ', 'Add language')}>
                     <button
                       type="button"
                       className="cv-card__icon-btn"
@@ -489,7 +493,7 @@ export default function CandidateCvPage() {
                       <PlusOutlined />
                     </button>
                   </Tooltip>
-                  <Tooltip title="Cập nhật kỹ năng chuyên môn">
+                  <Tooltip title={tr('Cập nhật kỹ năng chuyên môn', 'Edit skills')}>
                     <button
                       type="button"
                       className="cv-card__icon-btn"
@@ -511,31 +515,36 @@ export default function CandidateCvPage() {
                 </div>
               ) : (
                 <p className="cv-card__empty-hint">
-                  Thêm kỹ năng chuyên môn để hệ thống chấm điểm gợi ý việc làm chính xác hơn.
+                  {tr(
+                    'Thêm kỹ năng chuyên môn để hệ thống chấm điểm gợi ý việc làm chính xác hơn.',
+                    'Add technical skills so the matching engine scores jobs more accurately.',
+                  )}
                 </p>
               )}
 
               {cv.languages.length > 0 && (
                 <div className="cv-sublist">
-                  <div className="cv-sublist__label">Trình độ ngoại ngữ</div>
-                  {cv.languages.map((lang) => (
-                    <div key={lang._id} className="cv-mini-item">
+                  <div className="cv-sublist__label">{tr('Trình độ ngoại ngữ', 'Languages')}</div>
+                  {cv.languages.map((languageItem) => (
+                    <div key={languageItem._id} className="cv-mini-item">
                       <div>
-                        <strong>{lang.name}</strong>
-                        {lang.level && <span className="cv-mini-item__muted"> · {lang.level}</span>}
+                        <strong>{languageItem.name}</strong>
+                        {languageItem.level && (
+                          <span className="cv-mini-item__muted"> · {languageItem.level}</span>
+                        )}
                       </div>
                       <Space size={4}>
                         <button
                           type="button"
                           className="cv-card__icon-btn"
-                          onClick={() => setModal({ type: 'language', item: lang })}
+                          onClick={() => setModal({ type: 'language', item: languageItem })}
                         >
                           <EditOutlined />
                         </button>
                         <Popconfirm
-                          title="Xóa ngoại ngữ này?"
+                          title={tr('Xóa ngoại ngữ này?', 'Remove this language?')}
                           onConfirm={() =>
-                            deleteItemMutation.mutate({ section: 'languages', id: lang._id! })
+                            deleteItemMutation.mutate({ section: 'languages', id: languageItem._id! })
                           }
                         >
                           <button type="button" className="cv-card__icon-btn is-danger">
@@ -552,12 +561,12 @@ export default function CandidateCvPage() {
             {/* Health card */}
             <section id="sec-health" className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Thông tin y tế</h2>
+                <h2 className="cv-card__title">{tr('Thông tin y tế', 'Health information')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'health', item: healthItem })}
-                  aria-label="Cập nhật thông tin sức khỏe"
+                  aria-label={tr('Cập nhật thông tin sức khỏe', 'Update health info')}
                 >
                   {healthItem ? <EditOutlined /> : <PlusOutlined />}
                 </button>
@@ -565,21 +574,25 @@ export default function CandidateCvPage() {
               {healthItem ? (
                 <dl className="cv-kv-list">
                   <div className="cv-kv-row">
-                    <dt>Chiều cao:</dt>
+                    <dt>{tr('Chiều cao:', 'Height:')}</dt>
                     <dd>{healthItem.height ? `${healthItem.height} cm` : '–'}</dd>
                   </div>
                   <div className="cv-kv-row">
-                    <dt>Cân nặng:</dt>
+                    <dt>{tr('Cân nặng:', 'Weight:')}</dt>
                     <dd>{healthItem.weight ? `${healthItem.weight} kg` : '–'}</dd>
                   </div>
                   <div className="cv-kv-row">
-                    <dt>Tình trạng:</dt>
-                    <dd>{healthItem.note || 'Sức khỏe tốt'}</dd>
+                    <dt>{tr('Tình trạng:', 'Status:')}</dt>
+                    <dd>{healthItem.note || tr('Sức khỏe tốt', 'Good health')}</dd>
                   </div>
                 </dl>
               ) : (
                 <p className="cv-card__empty-hint">
-                  <HeartOutlined /> Chưa cập nhật thông tin chiều cao, cân nặng và sức khỏe.
+                  <HeartOutlined />{' '}
+                  {tr(
+                    'Chưa cập nhật thông tin chiều cao, cân nặng và sức khỏe.',
+                    'Height, weight, and health status not updated yet.',
+                  )}
                 </p>
               )}
             </section>
@@ -587,12 +600,12 @@ export default function CandidateCvPage() {
             {/* Other info card matching Hình 3.2 */}
             <section id="sec-other" className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Thông tin khác</h2>
+                <h2 className="cv-card__title">{tr('Thông tin khác', 'Other information')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'other', item: otherItem })}
-                  aria-label="Cập nhật thông tin khác"
+                  aria-label={tr('Cập nhật thông tin khác', 'Update other info')}
                 >
                   {otherItem ? <EditOutlined /> : <PlusOutlined />}
                 </button>
@@ -602,24 +615,28 @@ export default function CandidateCvPage() {
                 <div className="cv-other-content">
                   {otherItem.religion && (
                     <p className="cv-other-line">
-                      <strong>Tôn giáo:</strong> {otherItem.religion}
+                      <strong>{tr('Tôn giáo:', 'Religion:')}</strong> {otherItem.religion}
                     </p>
                   )}
                   {otherItem.hometown && (
                     <p className="cv-other-line">
-                      <strong>Quê quán:</strong> {otherItem.hometown}
+                      <strong>{tr('Quê quán:', 'Hometown:')}</strong> {otherItem.hometown}
                     </p>
                   )}
                   {otherItem.emergencyContact && (
                     <p className="cv-other-line">
-                      <strong>Thông tin người liên hệ:</strong> {otherItem.emergencyContact}
+                      <strong>{tr('Thông tin người liên hệ:', 'Emergency contact:')}</strong>{' '}
+                      {otherItem.emergencyContact}
                     </p>
                   )}
                   {otherItem.content && <p className="cv-prose">{otherItem.content}</p>}
                 </div>
               ) : (
                 <p className="cv-card__empty-hint">
-                  Bổ sung quê quán, người liên hệ, hoạt động tình nguyện hoặc mục tiêu nghề nghiệp.
+                  {tr(
+                    'Bổ sung quê quán, người liên hệ, hoạt động tình nguyện hoặc mục tiêu nghề nghiệp.',
+                    'Add hometown, emergency contact, volunteer activities, or career goals.',
+                  )}
                 </p>
               )}
             </section>
@@ -630,12 +647,12 @@ export default function CandidateCvPage() {
             {/* Bio / Summary */}
             <section className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Giới thiệu bản thân</h2>
+                <h2 className="cv-card__title">{tr('Giới thiệu bản thân', 'About me')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'bio' })}
-                  aria-label="Chỉnh sửa giới thiệu bản thân"
+                  aria-label={tr('Chỉnh sửa giới thiệu bản thân', 'Edit summary')}
                 >
                   <EditOutlined />
                 </button>
@@ -644,7 +661,10 @@ export default function CandidateCvPage() {
                 <p className="cv-prose">{profile.bio}</p>
               ) : (
                 <p className="cv-card__empty-hint">
-                  Tóm tắt thế mạnh, số năm kinh nghiệm và mục tiêu nghề nghiệp của bạn.
+                  {tr(
+                    'Tóm tắt thế mạnh, số năm kinh nghiệm và mục tiêu nghề nghiệp của bạn.',
+                    'Summarize your strengths, years of experience, and career goals.',
+                  )}
                 </p>
               )}
             </section>
@@ -652,12 +672,12 @@ export default function CandidateCvPage() {
             {/* Courses / Certificates */}
             <section className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Khóa học / Chứng chỉ</h2>
+                <h2 className="cv-card__title">{tr('Khóa học / Chứng chỉ', 'Courses / Certificates')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'course' })}
-                  aria-label="Thêm khóa học hoặc chứng chỉ"
+                  aria-label={tr('Thêm khóa học hoặc chứng chỉ', 'Add course or certificate')}
                 >
                   <PlusOutlined />
                 </button>
@@ -676,19 +696,19 @@ export default function CandidateCvPage() {
                           <p className="cv-entry__meta">
                             {c.organization && (
                               <span>
-                                <strong>Tổ chức:</strong> {c.organization}
+                                <strong>{tr('Tổ chức:', 'Issuer:')}</strong> {c.organization}
                               </span>
                             )}
                             {c.date && (
                               <span>
-                                <strong>Thời gian:</strong> {formatMonthYear(c.date)}
+                                <strong>{tr('Thời gian:', 'Date:')}</strong> {formatMonthYear(c.date)}
                               </span>
                             )}
                           </p>
                         )}
                         {c.description && (
                           <p className="cv-entry__desc">
-                            <strong>Mô tả:</strong> {c.description}
+                            <strong>{tr('Mô tả:', 'Description:')}</strong> {c.description}
                           </p>
                         )}
                       </div>
@@ -701,7 +721,7 @@ export default function CandidateCvPage() {
                           <EditOutlined />
                         </button>
                         <Popconfirm
-                          title="Xóa chứng chỉ này?"
+                          title={tr('Xóa chứng chỉ này?', 'Delete this certificate?')}
                           onConfirm={() =>
                             deleteItemMutation.mutate({ section: 'courses', id: c._id! })
                           }
@@ -717,7 +737,7 @@ export default function CandidateCvPage() {
               ) : (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Chưa có khóa học hoặc chứng chỉ"
+                  description={tr('Chưa có khóa học hoặc chứng chỉ', 'No courses or certificates yet')}
                 />
               )}
             </section>
@@ -725,12 +745,12 @@ export default function CandidateCvPage() {
             {/* Education */}
             <section id="sec-education" className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Đào tạo</h2>
+                <h2 className="cv-card__title">{tr('Đào tạo', 'Education')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'education' })}
-                  aria-label="Thêm quá trình đào tạo"
+                  aria-label={tr('Thêm quá trình đào tạo', 'Add education')}
                 >
                   <PlusOutlined />
                 </button>
@@ -747,20 +767,22 @@ export default function CandidateCvPage() {
                         </div>
                         {e.degree && (
                           <p className="cv-entry__line">
-                            <strong>Bằng cấp:</strong> {e.degree}
+                            <strong>{tr('Bằng cấp:', 'Degree:')}</strong> {e.degree}
                           </p>
                         )}
                         {e.major && (
                           <p className="cv-entry__line">
-                            <strong>Ngành học:</strong> {e.major}
+                            <strong>{tr('Ngành học:', 'Major:')}</strong> {e.major}
                           </p>
                         )}
                         {(e.startDate || e.endDate) && (
-                          <p className="cv-entry__period">{formatPeriod(e.startDate, e.endDate)}</p>
+                          <p className="cv-entry__period">
+                            {formatPeriod(e.startDate, e.endDate, lang)}
+                          </p>
                         )}
                         {e.description && (
                           <p className="cv-entry__desc">
-                            <strong>Mô tả:</strong> {e.description}
+                            <strong>{tr('Mô tả:', 'Description:')}</strong> {e.description}
                           </p>
                         )}
                       </div>
@@ -773,7 +795,7 @@ export default function CandidateCvPage() {
                           <EditOutlined />
                         </button>
                         <Popconfirm
-                          title="Xóa thông tin học vấn này?"
+                          title={tr('Xóa thông tin học vấn này?', 'Delete this education entry?')}
                           onConfirm={() =>
                             deleteItemMutation.mutate({ section: 'educations', id: e._id! })
                           }
@@ -789,7 +811,7 @@ export default function CandidateCvPage() {
               ) : (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Chưa cập nhật thông tin đào tạo"
+                  description={tr('Chưa cập nhật thông tin đào tạo', 'No education added yet')}
                 />
               )}
             </section>
@@ -797,12 +819,12 @@ export default function CandidateCvPage() {
             {/* Work Experience */}
             <section id="sec-experience" className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Kinh nghiệm làm việc</h2>
+                <h2 className="cv-card__title">{tr('Kinh nghiệm làm việc', 'Work experience')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'experience' })}
-                  aria-label="Thêm kinh nghiệm làm việc"
+                  aria-label={tr('Thêm kinh nghiệm làm việc', 'Add work experience')}
                 >
                   <PlusOutlined />
                 </button>
@@ -820,7 +842,9 @@ export default function CandidateCvPage() {
                           </Tag>
                         </div>
                         {(w.startDate || w.endDate) && (
-                          <p className="cv-entry__period">{formatPeriod(w.startDate, w.endDate)}</p>
+                          <p className="cv-entry__period">
+                            {formatPeriod(w.startDate, w.endDate, lang)}
+                          </p>
                         )}
                         {w.description && <p className="cv-prose">{w.description}</p>}
                       </div>
@@ -833,7 +857,7 @@ export default function CandidateCvPage() {
                           <EditOutlined />
                         </button>
                         <Popconfirm
-                          title="Xóa kinh nghiệm làm việc này?"
+                          title={tr('Xóa kinh nghiệm làm việc này?', 'Delete this experience?')}
                           onConfirm={() =>
                             deleteItemMutation.mutate({
                               section: 'work-experiences',
@@ -852,7 +876,7 @@ export default function CandidateCvPage() {
               ) : (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Chưa có kinh nghiệm làm việc"
+                  description={tr('Chưa có kinh nghiệm làm việc', 'No work experience yet')}
                 />
               )}
             </section>
@@ -860,12 +884,12 @@ export default function CandidateCvPage() {
             {/* Projects */}
             <section id="sec-projects" className="cv-card">
               <div className="cv-card__head">
-                <h2 className="cv-card__title">Dự án</h2>
+                <h2 className="cv-card__title">{tr('Dự án', 'Projects')}</h2>
                 <button
                   type="button"
                   className="cv-card__icon-btn"
                   onClick={() => setModal({ type: 'project' })}
-                  aria-label="Thêm dự án"
+                  aria-label={tr('Thêm dự án', 'Add project')}
                 >
                   <PlusOutlined />
                 </button>
@@ -886,7 +910,7 @@ export default function CandidateCvPage() {
                               rel="noreferrer"
                               style={{ fontSize: 12, marginLeft: 8 }}
                             >
-                              <EyeOutlined /> Xem dự án
+                              <EyeOutlined /> {tr('Xem dự án', 'View project')}
                             </a>
                           )}
                         </div>
@@ -910,7 +934,7 @@ export default function CandidateCvPage() {
                           <EditOutlined />
                         </button>
                         <Popconfirm
-                          title="Xóa dự án này?"
+                          title={tr('Xóa dự án này?', 'Delete this project?')}
                           onConfirm={() =>
                             deleteItemMutation.mutate({ section: 'projects', id: p._id! })
                           }
@@ -924,7 +948,10 @@ export default function CandidateCvPage() {
                   ))}
                 </div>
               ) : (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa cập nhật dự án" />
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={tr('Chưa cập nhật dự án', 'No projects added yet')}
+                />
               )}
             </section>
           </div>
@@ -935,7 +962,7 @@ export default function CandidateCvPage() {
 
       {/* 1. Personal Info Modal */}
       <Modal
-        title="Cập nhật thông tin cá nhân & định hướng nghề nghiệp"
+        title={tr('Cập nhật thông tin cá nhân & định hướng nghề nghiệp', 'Update personal info & career goals')}
         open={modal?.type === 'personal'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -960,58 +987,62 @@ export default function CandidateCvPage() {
           onFinish={(values) => profileMutation.mutate(values)}
         >
           <div className="form-grid-2">
-            <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, message: 'Nhập họ tên' }]}>
-              <Input placeholder="Nguyễn Văn A" />
+            <Form.Item
+              name="fullName"
+              label={tr('Họ và tên', 'Full name')}
+              rules={[{ required: true, message: tr('Nhập họ tên', 'Enter full name') }]}
+            >
+              <Input placeholder={tr('Nguyễn Văn A', 'Nguyen Van A')} />
             </Form.Item>
-            <Form.Item name="desiredTitle" label="Vị trí ứng tuyển mong muốn">
-              <Input placeholder="VD: Fullstack Developer" />
+            <Form.Item name="desiredTitle" label={tr('Vị trí ứng tuyển mong muốn', 'Desired job title')}>
+              <Input placeholder={tr('VD: Fullstack Developer', 'e.g. Fullstack Developer')} />
             </Form.Item>
-            <Form.Item name="gender" label="Giới tính">
+            <Form.Item name="gender" label={tr('Giới tính', 'Gender')}>
               <Select
                 options={[
-                  { value: 'Nam', label: 'Nam' },
-                  { value: 'Nữ', label: 'Nữ' },
-                  { value: 'Khác', label: 'Khác' },
+                  { value: 'Nam', label: tr('Nam', 'Male') },
+                  { value: 'Nữ', label: tr('Nữ', 'Female') },
+                  { value: 'Khác', label: tr('Khác', 'Other') },
                 ]}
               />
             </Form.Item>
-            <Form.Item name="dateOfBirth" label="Ngày sinh">
-              <Input placeholder="VD: 07/02/1999" />
+            <Form.Item name="dateOfBirth" label={tr('Ngày sinh', 'Date of birth')}>
+              <Input placeholder={tr('VD: 07/02/1999', 'e.g. 07/02/1999')} />
             </Form.Item>
-            <Form.Item name="phone" label="Số điện thoại">
+            <Form.Item name="phone" label={tr('Số điện thoại', 'Phone number')}>
               <Input placeholder="0936857622" />
             </Form.Item>
-            <Form.Item name="nationality" label="Quốc gia">
-              <Input placeholder="Việt Nam" />
+            <Form.Item name="nationality" label={tr('Quốc gia', 'Nationality')}>
+              <Input placeholder={tr('Việt Nam', 'Vietnam')} />
             </Form.Item>
-            <Form.Item name="desiredLocation" label="Tỉnh / Thành phố làm việc">
-              <Input placeholder="Hà Nội, Hồ Chí Minh, Đà Nẵng..." />
+            <Form.Item name="desiredLocation" label={tr('Tỉnh / Thành phố làm việc', 'Preferred city')}>
+              <Input placeholder={tr('Hà Nội, Hồ Chí Minh, Đà Nẵng...', 'Hanoi, Ho Chi Minh City, Da Nang...')} />
             </Form.Item>
-            <Form.Item name="desiredLevel" label="Cấp bậc hiện tại">
+            <Form.Item name="desiredLevel" label={tr('Cấp bậc hiện tại', 'Current level')}>
               <Select
                 allowClear
                 options={[
-                  { value: 'intern', label: 'Thực tập sinh (Intern)' },
+                  { value: 'intern', label: tr('Thực tập sinh (Intern)', 'Intern') },
                   { value: 'junior', label: 'Junior' },
                   { value: 'middle', label: 'Middle' },
                   { value: 'senior', label: 'Senior' },
                 ]}
               />
             </Form.Item>
-            <Form.Item name="desiredSalaryMin" label="Mức lương mong muốn tối thiểu (VND)">
+            <Form.Item name="desiredSalaryMin" label={tr('Mức lương mong muốn tối thiểu (VND)', 'Minimum expected salary (VND)')}>
               <InputNumber style={{ width: '100%' }} min={0} step={1000000} />
             </Form.Item>
             <Form.Item name="website" label="Website / GitHub / Portfolio">
               <Input placeholder="https://github.com/..." />
             </Form.Item>
           </div>
-          <Form.Item name="address" label="Địa chỉ chi tiết">
-            <Input placeholder="Số nhà, quận/huyện, tỉnh/thành phố" />
+          <Form.Item name="address" label={tr('Địa chỉ chi tiết', 'Detailed address')}>
+            <Input placeholder={tr('Số nhà, quận/huyện, tỉnh/thành phố', 'Street, district, city')} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={profileMutation.isPending}>
-              Lưu thông tin
+              {tr('Lưu thông tin', 'Save info')}
             </Button>
           </div>
         </Form>
@@ -1019,7 +1050,7 @@ export default function CandidateCvPage() {
 
       {/* 2. Bio Modal */}
       <Modal
-        title="Giới thiệu bản thân"
+        title={tr('Giới thiệu bản thân', 'About me')}
         open={modal?.type === 'bio'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1030,16 +1061,19 @@ export default function CandidateCvPage() {
           initialValues={{ bio: profile.bio }}
           onFinish={(v) => profileMutation.mutate({ bio: v.bio })}
         >
-          <Form.Item name="bio" label="Tóm tắt kinh nghiệm & định hướng">
+          <Form.Item name="bio" label={tr('Tóm tắt kinh nghiệm & định hướng', 'Summary & career direction')}>
             <Input.TextArea
               rows={5}
-              placeholder="Giới thiệu thế mạnh chuyên môn, công nghệ sử dụng và mục tiêu nghề nghiệp của bạn..."
+              placeholder={tr(
+                'Giới thiệu thế mạnh chuyên môn, công nghệ sử dụng và mục tiêu nghề nghiệp của bạn...',
+                'Describe your strengths, tech stack, and career objectives...',
+              )}
             />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={profileMutation.isPending}>
-              Lưu giới thiệu
+              {tr('Lưu giới thiệu', 'Save summary')}
             </Button>
           </div>
         </Form>
@@ -1047,7 +1081,7 @@ export default function CandidateCvPage() {
 
       {/* 3. Skills Modal */}
       <Modal
-        title="Cập nhật kỹ năng chuyên môn"
+        title={tr('Cập nhật kỹ năng chuyên môn', 'Update technical skills')}
         open={modal?.type === 'skills'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1060,12 +1094,12 @@ export default function CandidateCvPage() {
         >
           <Form.Item
             name="skills"
-            label="Nhập kỹ năng và nhấn Enter (VD: React, TypeScript, NestJS, Docker)"
+            label={tr('Nhập kỹ năng và nhấn Enter (VD: React, TypeScript, NestJS, Docker)', 'Enter skills and press Enter (e.g. React, TypeScript, NestJS, Docker)')}
           >
             <Select
               mode="tags"
               tokenSeparators={[',']}
-              placeholder="Thêm các kỹ năng..."
+              placeholder={tr('Thêm các kỹ năng...', 'Add skills...')}
               options={[
                 'TypeScript',
                 'JavaScript',
@@ -1083,9 +1117,9 @@ export default function CandidateCvPage() {
             />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={profileMutation.isPending}>
-              Lưu kỹ năng
+              {tr('Lưu kỹ năng', 'Save skills')}
             </Button>
           </div>
         </Form>
@@ -1093,7 +1127,11 @@ export default function CandidateCvPage() {
 
       {/* 4. Education Modal */}
       <Modal
-        title={modal?.type === 'education' && modal.item ? 'Chỉnh sửa đào tạo' : 'Thêm quá trình đào tạo'}
+        title={
+          modal?.type === 'education' && modal.item
+            ? tr('Chỉnh sửa đào tạo', 'Edit education')
+            : tr('Thêm quá trình đào tạo', 'Add education')
+        }
         open={modal?.type === 'education'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1125,30 +1163,34 @@ export default function CandidateCvPage() {
             })
           }
         >
-          <Form.Item name="school" label="Trường / Cơ sở đào tạo" rules={[{ required: true, message: 'Nhập tên trường' }]}>
-            <Input placeholder="VD: Học viện Công nghệ Bưu chính Viễn thông" />
+          <Form.Item
+            name="school"
+            label={tr('Trường / Cơ sở đào tạo', 'School / Institution')}
+            rules={[{ required: true, message: tr('Nhập tên trường', 'Enter school name') }]}
+          >
+            <Input placeholder={tr('VD: Học viện Công nghệ Bưu chính Viễn thông', 'e.g. Posts and Telecommunications Institute of Technology')} />
           </Form.Item>
           <div className="form-grid-2">
-            <Form.Item name="degree" label="Bằng cấp">
-              <Input placeholder="VD: Kỹ sư / Cử nhân / Thạc sĩ" />
+            <Form.Item name="degree" label={tr('Bằng cấp', 'Degree')}>
+              <Input placeholder={tr('VD: Kỹ sư / Cử nhân / Thạc sĩ', 'e.g. Bachelor / Master')} />
             </Form.Item>
-            <Form.Item name="major" label="Ngành học">
-              <Input placeholder="VD: Công nghệ thông tin" />
+            <Form.Item name="major" label={tr('Ngành học', 'Major')}>
+              <Input placeholder={tr('VD: Công nghệ thông tin', 'e.g. Computer Science')} />
             </Form.Item>
-            <Form.Item name="startDate" label="Từ ngày">
+            <Form.Item name="startDate" label={tr('Từ ngày', 'Start date')}>
               <Input type="date" />
             </Form.Item>
-            <Form.Item name="endDate" label="Đến ngày">
+            <Form.Item name="endDate" label={tr('Đến ngày', 'End date')}>
               <Input type="date" />
             </Form.Item>
           </div>
-          <Form.Item name="description" label="Mô tả (GPA, thành tích, đồ án...)">
-            <Input.TextArea rows={3} placeholder="VD: GPA 3.4/4.0, nghiên cứu khoa học..." />
+          <Form.Item name="description" label={tr('Mô tả (GPA, thành tích, đồ án...)', 'Description (GPA, achievements, thesis...)')}>
+            <Input.TextArea rows={3} placeholder={tr('VD: GPA 3.4/4.0, nghiên cứu khoa học...', 'e.g. GPA 3.4/4.0, honors...')} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={saveSectionMutation.isPending}>
-              Lưu đào tạo
+              {tr('Lưu đào tạo', 'Save education')}
             </Button>
           </div>
         </Form>
@@ -1158,8 +1200,8 @@ export default function CandidateCvPage() {
       <Modal
         title={
           modal?.type === 'experience' && modal.item
-            ? 'Chỉnh sửa kinh nghiệm làm việc'
-            : 'Thêm kinh nghiệm làm việc'
+            ? tr('Chỉnh sửa kinh nghiệm làm việc', 'Edit work experience')
+            : tr('Thêm kinh nghiệm làm việc', 'Add work experience')
         }
         open={modal?.type === 'experience'}
         onCancel={() => setModal(null)}
@@ -1192,26 +1234,34 @@ export default function CandidateCvPage() {
           }
         >
           <div className="form-grid-2">
-            <Form.Item name="position" label="Vị trí đảm nhiệm" rules={[{ required: true, message: 'Nhập vị trí' }]}>
-              <Input placeholder="VD: Backend NestJS Developer" />
+            <Form.Item
+              name="position"
+              label={tr('Vị trí đảm nhiệm', 'Role / Position')}
+              rules={[{ required: true, message: tr('Nhập vị trí', 'Enter position') }]}
+            >
+              <Input placeholder={tr('VD: Backend NestJS Developer', 'e.g. Backend NestJS Developer')} />
             </Form.Item>
-            <Form.Item name="company" label="Tên công ty" rules={[{ required: true, message: 'Nhập tên công ty' }]}>
-              <Input placeholder="VD: Công ty Cổ phần FinTech Á Châu" />
+            <Form.Item
+              name="company"
+              label={tr('Tên công ty', 'Company name')}
+              rules={[{ required: true, message: tr('Nhập tên công ty', 'Enter company name') }]}
+            >
+              <Input placeholder={tr('VD: Công ty Cổ phần FinTech Á Châu', 'e.g. Asia FinTech Corp')} />
             </Form.Item>
-            <Form.Item name="startDate" label="Ngày bắt đầu">
+            <Form.Item name="startDate" label={tr('Ngày bắt đầu', 'Start date')}>
               <Input type="date" />
             </Form.Item>
-            <Form.Item name="endDate" label="Ngày kết thúc (để trống nếu đang làm)">
+            <Form.Item name="endDate" label={tr('Ngày kết thúc (để trống nếu đang làm)', 'End date (blank if current)')}>
               <Input type="date" />
             </Form.Item>
           </div>
-          <Form.Item name="description" label="Mô tả trách nhiệm & kết quả đạt được">
-            <Input.TextArea rows={4} placeholder="Xây dựng RESTful API, tối ưu truy vấn MongoDB & Elasticsearch..." />
+          <Form.Item name="description" label={tr('Mô tả trách nhiệm & kết quả đạt được', 'Responsibilities & achievements')}>
+            <Input.TextArea rows={4} placeholder={tr('Xây dựng RESTful API, tối ưu truy vấn MongoDB & Elasticsearch...', 'Built RESTful APIs, optimized MongoDB & Elasticsearch queries...')} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={saveSectionMutation.isPending}>
-              Lưu kinh nghiệm
+              {tr('Lưu kinh nghiệm', 'Save experience')}
             </Button>
           </div>
         </Form>
@@ -1219,7 +1269,11 @@ export default function CandidateCvPage() {
 
       {/* 6. Project Modal */}
       <Modal
-        title={modal?.type === 'project' && modal.item ? 'Chỉnh sửa dự án' : 'Thêm dự án cá nhân / thực tế'}
+        title={
+          modal?.type === 'project' && modal.item
+            ? tr('Chỉnh sửa dự án', 'Edit project')
+            : tr('Thêm dự án cá nhân / thực tế', 'Add project')
+        }
         open={modal?.type === 'project'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1251,23 +1305,27 @@ export default function CandidateCvPage() {
           }
         >
           <div className="form-grid-2">
-            <Form.Item name="name" label="Tên dự án" rules={[{ required: true, message: 'Nhập tên dự án' }]}>
-              <Input placeholder="VD: Nền tảng tuyển dụng JobNet" />
+            <Form.Item
+              name="name"
+              label={tr('Tên dự án', 'Project name')}
+              rules={[{ required: true, message: tr('Nhập tên dự án', 'Enter project name') }]}
+            >
+              <Input placeholder={tr('VD: Nền tảng tuyển dụng JobNet', 'e.g. JobNet Recruitment Platform')} />
             </Form.Item>
-            <Form.Item name="url" label="Liên kết Demo / GitHub">
+            <Form.Item name="url" label={tr('Liên kết Demo / GitHub', 'Demo / GitHub URL')}>
               <Input placeholder="https://github.com/..." />
             </Form.Item>
           </div>
-          <Form.Item name="technologies" label="Công nghệ sử dụng (nhấn Enter sau mỗi công nghệ)">
+          <Form.Item name="technologies" label={tr('Công nghệ sử dụng (nhấn Enter sau mỗi công nghệ)', 'Technologies used (press Enter after each)')}>
             <Select mode="tags" tokenSeparators={[',']} placeholder="Next.js, NestJS, MongoDB..." />
           </Form.Item>
-          <Form.Item name="description" label="Mô tả dự án & vai trò">
+          <Form.Item name="description" label={tr('Mô tả dự án & vai trò', 'Project description & role')}>
             <Input.TextArea rows={3} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={saveSectionMutation.isPending}>
-              Lưu dự án
+              {tr('Lưu dự án', 'Save project')}
             </Button>
           </div>
         </Form>
@@ -1275,7 +1333,11 @@ export default function CandidateCvPage() {
 
       {/* 7. Course / Certificate Modal */}
       <Modal
-        title={modal?.type === 'course' && modal.item ? 'Chỉnh sửa khóa học / chứng chỉ' : 'Thêm khóa học / chứng chỉ'}
+        title={
+          modal?.type === 'course' && modal.item
+            ? tr('Chỉnh sửa khóa học / chứng chỉ', 'Edit course / certificate')
+            : tr('Thêm khóa học / chứng chỉ', 'Add course / certificate')
+        }
         open={modal?.type === 'course'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1301,24 +1363,28 @@ export default function CandidateCvPage() {
             })
           }
         >
-          <Form.Item name="name" label="Tên khóa học / Chứng chỉ" rules={[{ required: true, message: 'Nhập tên khóa học' }]}>
-            <Input placeholder="VD: AWS Certified Cloud Practitioner / Khóa học ReactJS" />
+          <Form.Item
+            name="name"
+            label={tr('Tên khóa học / Chứng chỉ', 'Course / Certificate name')}
+            rules={[{ required: true, message: tr('Nhập tên khóa học', 'Enter course name') }]}
+          >
+            <Input placeholder={tr('VD: AWS Certified Cloud Practitioner / Khóa học ReactJS', 'e.g. AWS Certified Cloud Practitioner')} />
           </Form.Item>
           <div className="form-grid-2">
-            <Form.Item name="organization" label="Đơn vị cấp">
+            <Form.Item name="organization" label={tr('Đơn vị cấp', 'Issuing organization')}>
               <Input placeholder="Amazon Web Services / Coursera" />
             </Form.Item>
-            <Form.Item name="date" label="Thời gian cấp">
+            <Form.Item name="date" label={tr('Thời gian cấp', 'Issue date')}>
               <Input type="date" />
             </Form.Item>
           </div>
-          <Form.Item name="description" label="Mô tả ngắn">
-            <Input.TextArea rows={2} placeholder="Nội dung đạt được..." />
+          <Form.Item name="description" label={tr('Mô tả ngắn', 'Short description')}>
+            <Input.TextArea rows={2} placeholder={tr('Nội dung đạt được...', 'Key takeaways...')} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={saveSectionMutation.isPending}>
-              Lưu chứng chỉ
+              {tr('Lưu chứng chỉ', 'Save certificate')}
             </Button>
           </div>
         </Form>
@@ -1326,7 +1392,11 @@ export default function CandidateCvPage() {
 
       {/* 8. Language Modal */}
       <Modal
-        title={modal?.type === 'language' && modal.item ? 'Chỉnh sửa ngoại ngữ' : 'Thêm ngoại ngữ'}
+        title={
+          modal?.type === 'language' && modal.item
+            ? tr('Chỉnh sửa ngoại ngữ', 'Edit language')
+            : tr('Thêm ngoại ngữ', 'Add language')
+        }
         open={modal?.type === 'language'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1343,16 +1413,20 @@ export default function CandidateCvPage() {
             })
           }
         >
-          <Form.Item name="name" label="Ngoại ngữ" rules={[{ required: true, message: 'Nhập tên ngoại ngữ' }]}>
-            <Input placeholder="VD: Tiếng Anh / Tiếng Nhật" />
+          <Form.Item
+            name="name"
+            label={tr('Ngoại ngữ', 'Language')}
+            rules={[{ required: true, message: tr('Nhập tên ngoại ngữ', 'Enter language') }]}
+          >
+            <Input placeholder={tr('VD: Tiếng Anh / Tiếng Nhật', 'e.g. English / Japanese')} />
           </Form.Item>
-          <Form.Item name="level" label="Trình độ / Chứng chỉ">
-            <Input placeholder="VD: IELTS 7.0 / TOEIC 800 / JLPT N3" />
+          <Form.Item name="level" label={tr('Trình độ / Chứng chỉ', 'Proficiency / Certificate')}>
+            <Input placeholder={tr('VD: IELTS 7.0 / TOEIC 800 / JLPT N3', 'e.g. IELTS 7.0 / TOEIC 800 / JLPT N3')} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={saveSectionMutation.isPending}>
-              Lưu ngoại ngữ
+              {tr('Lưu ngoại ngữ', 'Save language')}
             </Button>
           </div>
         </Form>
@@ -1360,7 +1434,7 @@ export default function CandidateCvPage() {
 
       {/* 9. Health Modal */}
       <Modal
-        title="Thông tin y tế / Sức khỏe"
+        title={tr('Thông tin y tế / Sức khỏe', 'Health information')}
         open={modal?.type === 'health'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1382,20 +1456,20 @@ export default function CandidateCvPage() {
           }
         >
           <div className="form-grid-2">
-            <Form.Item name="height" label="Chiều cao (cm)">
+            <Form.Item name="height" label={tr('Chiều cao (cm)', 'Height (cm)')}>
               <InputNumber min={50} max={250} style={{ width: '100%' }} placeholder="172" />
             </Form.Item>
-            <Form.Item name="weight" label="Cân nặng (kg)">
+            <Form.Item name="weight" label={tr('Cân nặng (kg)', 'Weight (kg)')}>
               <InputNumber min={20} max={250} style={{ width: '100%' }} placeholder="65" />
             </Form.Item>
           </div>
-          <Form.Item name="note" label="Ghi chú tình trạng sức khỏe">
-            <Input.TextArea rows={2} placeholder="Sức khỏe tốt, sẵn sàng đi công tác..." />
+          <Form.Item name="note" label={tr('Ghi chú tình trạng sức khỏe', 'Health notes')}>
+            <Input.TextArea rows={2} placeholder={tr('Sức khỏe tốt, sẵn sàng đi công tác...', 'Good health, available for travel...')} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={saveSectionMutation.isPending}>
-              Lưu thông tin y tế
+              {tr('Lưu thông tin y tế', 'Save health info')}
             </Button>
           </div>
         </Form>
@@ -1403,7 +1477,7 @@ export default function CandidateCvPage() {
 
       {/* 10. Other Info Modal */}
       <Modal
-        title="Thông tin khác & Người liên hệ"
+        title={tr('Thông tin khác & Người liên hệ', 'Other info & Emergency contact')}
         open={modal?.type === 'other'}
         onCancel={() => setModal(null)}
         footer={null}
@@ -1411,7 +1485,7 @@ export default function CandidateCvPage() {
       >
         <Form
           layout="vertical"
-          initialValues={modal?.type === 'other' && modal.item ? modal.item : { religion: 'Không' }}
+          initialValues={modal?.type === 'other' && modal.item ? modal.item : { religion: tr('Không', 'None') }}
           onFinish={(v) =>
             saveSectionMutation.mutate({
               section: 'other-info',
@@ -1420,33 +1494,38 @@ export default function CandidateCvPage() {
                 religion: v.religion || undefined,
                 hometown: v.hometown || undefined,
                 emergencyContact: v.emergencyContact || undefined,
-                content: v.content || 'Sẵn sàng học hỏi và thích nghi nhanh với môi trường làm việc mới.',
+                content:
+                  v.content ||
+                  tr(
+                    'Sẵn sàng học hỏi và thích nghi nhanh với môi trường làm việc mới.',
+                    'Eager to learn and adapt quickly to new working environments.',
+                  ),
               },
             })
           }
         >
           <div className="form-grid-2">
-            <Form.Item name="religion" label="Tôn giáo">
-              <Input placeholder="Không" />
+            <Form.Item name="religion" label={tr('Tôn giáo', 'Religion')}>
+              <Input placeholder={tr('Không', 'None')} />
             </Form.Item>
-            <Form.Item name="hometown" label="Quê quán">
-              <Input placeholder="VD: Hải Phòng / Nam Định" />
+            <Form.Item name="hometown" label={tr('Quê quán', 'Hometown')}>
+              <Input placeholder={tr('VD: Hải Phòng / Nam Định', 'e.g. Hai Phong / Nam Dinh')} />
             </Form.Item>
           </div>
-          <Form.Item name="emergencyContact" label="Thông tin người liên hệ">
-            <Input placeholder="SĐT hoặc họ tên người liên hệ khi cần" />
+          <Form.Item name="emergencyContact" label={tr('Thông tin người liên hệ', 'Emergency contact')}>
+            <Input placeholder={tr('SĐT hoặc họ tên người liên hệ khi cần', 'Contact phone or name')} />
           </Form.Item>
           <Form.Item
             name="content"
-            label="Mục tiêu nghề nghiệp / Hoạt động tình nguyện / Ghi chú thêm"
-            rules={[{ required: true, message: 'Vui lòng nhập nội dung mô tả' }]}
+            label={tr('Mục tiêu nghề nghiệp / Hoạt động tình nguyện / Ghi chú thêm', 'Career goals / Volunteering / Notes')}
+            rules={[{ required: true, message: tr('Vui lòng nhập nội dung mô tả', 'Please enter details') }]}
           >
             <Input.TextArea rows={4} />
           </Form.Item>
           <div className="cv-modal-actions">
-            <Button onClick={() => setModal(null)}>Hủy</Button>
+            <Button onClick={() => setModal(null)}>{tr('Hủy', 'Cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={saveSectionMutation.isPending}>
-              Lưu thông tin khác
+              {tr('Lưu thông tin khác', 'Save other info')}
             </Button>
           </div>
         </Form>
@@ -1454,7 +1533,7 @@ export default function CandidateCvPage() {
 
       {/* 11. Live CV Template Switcher & A4 Preview Modal */}
       <Modal
-        title="Chọn mẫu & Xem trước bản in CV (A4)"
+        title={tr('Chọn mẫu & Xem trước bản in CV (A4)', 'Choose template & Preview CV (A4)')}
         open={modal?.type === 'template'}
         onCancel={() => setModal(null)}
         width={920}
@@ -1464,9 +1543,9 @@ export default function CandidateCvPage() {
               value={previewTemplate}
               onChange={(val) => setPreviewTemplate(val)}
               options={[
-                { value: 'modern', label: 'Hiện đại (2 cột Executive)' },
-                { value: 'classic', label: 'Cổ điển (Editorial Serif)' },
-                { value: 'minimal', label: 'Tối giản (Swiss Clean)' },
+                { value: 'modern', label: tr('Hiện đại (2 cột Executive)', 'Modern (2-col Executive)') },
+                { value: 'classic', label: tr('Cổ điển (Editorial Serif)', 'Classic (Editorial Serif)') },
+                { value: 'minimal', label: tr('Tối giản (Swiss Clean)', 'Minimal (Swiss Clean)') },
               ]}
             />
             <Space>
@@ -1476,7 +1555,7 @@ export default function CandidateCvPage() {
                   setModal(null);
                 }}
               >
-                Đặt làm mẫu mặc định
+                {tr('Đặt làm mẫu mặc định', 'Set as default template')}
               </Button>
               <Button
                 type="primary"
@@ -1484,7 +1563,7 @@ export default function CandidateCvPage() {
                 loading={downloading}
                 onClick={() => handleDownloadPdf(previewTemplate)}
               >
-                Tải PDF mẫu này
+                {tr('Tải PDF mẫu này', 'Download this PDF')}
               </Button>
             </Space>
           </div>

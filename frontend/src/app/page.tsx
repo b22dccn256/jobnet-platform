@@ -22,11 +22,13 @@ import {
   LandingFeaturedJobsPreview,
 } from '@/components/home/LandingInteractiveSections';
 import { jobsService } from '@/services/jobs.service';
+import { useLanguage } from '@/providers/LanguageProvider';
 
 const HOT_KEYWORDS = ['TypeScript', 'NestJS', 'React', 'Next.js', 'Python', 'UI/UX'];
 
 export default function HomePage() {
   const router = useRouter();
+  const { tr } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<string | undefined>(undefined);
 
@@ -54,12 +56,19 @@ export default function HomePage() {
       <section className="hero">
         <div className="container hero__inner">
           <span className="hero__badge">
-            <ThunderboltOutlined /> Nền tảng kết nối việc làm thông minh
+            <ThunderboltOutlined /> {tr('Nền tảng kết nối việc làm thông minh', 'Smart Job Matching Platform')}
           </span>
-          <h1 className="hero__title">Tìm đúng cơ hội nghề nghiệp bằng dữ liệu & AI thực chiến</h1>
+          <h1 className="hero__title">
+            {tr(
+              'Tìm đúng cơ hội nghề nghiệp bằng dữ liệu & AI thực chiến',
+              'Discover the right career opportunities with practical AI & market data',
+            )}
+          </h1>
           <p className="hero__subtitle">
-            Giải pháp tuyển dụng tinh gọn dành cho doanh nghiệp SME và ứng viên công nghệ — tích hợp
-            chỉ mục Elasticsearch, chấm điểm hồ sơ 105 điểm và thống kê thị trường trực tiếp.
+            {tr(
+              'Giải pháp tuyển dụng tinh gọn dành cho doanh nghiệp SME và ứng viên công nghệ — tích hợp chỉ mục Elasticsearch, chấm điểm hồ sơ 105 điểm và thống kê thị trường trực tiếp.',
+              'Streamlined hiring for SMEs and tech talent — powered by Elasticsearch search, 105-point CV matching, and live market insights.',
+            )}
           </p>
 
           <div className="search-box">
@@ -67,7 +76,10 @@ export default function HomePage() {
               <Input
                 size="large"
                 variant="borderless"
-                placeholder="Vị trí, kỹ năng (NestJS, React, Python...)"
+                placeholder={tr(
+                  'Vị trí, kỹ năng (NestJS, React, Python...)',
+                  'Job title, skills (NestJS, React, Python...)',
+                )}
                 prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -78,16 +90,16 @@ export default function HomePage() {
               <Select
                 size="large"
                 variant="borderless"
-                placeholder="Tất cả địa điểm"
+                placeholder={tr('Tất cả địa điểm', 'All locations')}
                 allowClear
                 value={selectedLocation}
                 onChange={(val) => setSelectedLocation(val)}
                 suffixIcon={<EnvironmentOutlined style={{ color: '#94a3b8' }} />}
                 options={[
-                  { value: 'Hà Nội', label: 'Hà Nội' },
-                  { value: 'Hồ Chí Minh', label: 'TP. Hồ Chí Minh' },
-                  { value: 'Đà Nẵng', label: 'Đà Nẵng' },
-                  { value: 'Remote', label: 'Làm việc từ xa' },
+                  { value: 'Hà Nội', label: tr('Hà Nội', 'Hanoi') },
+                  { value: 'Hồ Chí Minh', label: tr('TP. Hồ Chí Minh', 'Ho Chi Minh City') },
+                  { value: 'Đà Nẵng', label: tr('Đà Nẵng', 'Da Nang') },
+                  { value: 'Remote', label: tr('Làm việc từ xa', 'Remote') },
                 ]}
               />
             </div>
@@ -98,13 +110,13 @@ export default function HomePage() {
                 icon={<SearchOutlined />}
                 onClick={handleSearch}
               >
-                Tìm việc ngay
+                {tr('Tìm việc ngay', 'Search Jobs')}
               </Button>
             </div>
           </div>
 
           <div className="hero__keywords">
-            <span>Tìm nhanh:</span>
+            <span>{tr('Tìm nhanh:', 'Popular:')}</span>
             {HOT_KEYWORDS.map((kw) => (
               <button
                 key={kw}
@@ -124,17 +136,17 @@ export default function HomePage() {
           <div className="hero__metrics">
             <div className="hero__metric">
               <strong>{jobsData?.total ?? '10+'}</strong>
-              <span>Vị trí đã kiểm duyệt</span>
+              <span>{tr('Vị trí đã kiểm duyệt', 'Verified positions')}</span>
             </div>
             <div className="hero__metric-sep" aria-hidden />
             <div className="hero__metric">
-              <strong>105đ</strong>
-              <span>Thang chấm độ phù hợp</span>
+              <strong>{tr('105đ', '105pt')}</strong>
+              <span>{tr('Thang chấm độ phù hợp', 'Suitability scoring scale')}</span>
             </div>
             <div className="hero__metric-sep" aria-hidden />
             <div className="hero__metric">
               <strong>LLaMA 3.3</strong>
-              <span>Trợ lý hội thoại tiếng Việt</span>
+              <span>{tr('Trợ lý hội thoại tiếng Việt', 'Conversational AI assistant')}</span>
             </div>
           </div>
         </div>
@@ -147,9 +159,12 @@ export default function HomePage() {
               <RobotOutlined />
             </div>
             <div>
-              <h2 className="feature-card__title">Trợ lý AI LLaMA 3.3</h2>
+              <h2 className="feature-card__title">{tr('Trợ lý AI LLaMA 3.3', 'LLaMA 3.3 AI Assistant')}</h2>
               <p className="feature-card__desc">
-                Tra cứu việc làm bằng câu tự nhiên qua Groq API tốc độ cao, đối chiếu trực tiếp dữ liệu thật.
+                {tr(
+                  'Tra cứu việc làm bằng câu tự nhiên qua Groq API tốc độ cao, đối chiếu trực tiếp dữ liệu thật.',
+                  'Search jobs using natural language via high-speed Groq API backed by live listings.',
+                )}
               </p>
             </div>
           </article>
@@ -161,9 +176,14 @@ export default function HomePage() {
               <SafetyCertificateOutlined />
             </div>
             <div>
-              <h2 className="feature-card__title">Kiểm duyệt & Chấm điểm 105đ</h2>
+              <h2 className="feature-card__title">
+                {tr('Kiểm duyệt & Chấm điểm 105đ', 'Moderation & 105-pt Scoring')}
+              </h2>
               <p className="feature-card__desc">
-                Tin tuyển dụng qua bước duyệt của Admin; xếp hạng hồ sơ minh bạch trên 9 tiêu chí.
+                {tr(
+                  'Tin tuyển dụng qua bước duyệt của Admin; xếp hạng hồ sơ minh bạch trên 9 tiêu chí.',
+                  'Admin-verified postings with transparent candidate ranking across 9 weighted criteria.',
+                )}
               </p>
             </div>
           </article>
@@ -175,9 +195,12 @@ export default function HomePage() {
               <BarChartOutlined />
             </div>
             <div>
-              <h2 className="feature-card__title">Bức tranh lương thị trường</h2>
+              <h2 className="feature-card__title">{tr('Bức tranh lương thị trường', 'Market Salary Benchmark')}</h2>
               <p className="feature-card__desc">
-                So sánh khoảng lương trung bình, trung vị theo ngành, kỹ năng dẫn đầu và nhu cầu tuyển dụng.
+                {tr(
+                  'So sánh khoảng lương trung bình, trung vị theo ngành, kỹ năng dẫn đầu và nhu cầu tuyển dụng.',
+                  'Compare average and median salaries by industry, top skills, and hiring demand.',
+                )}
               </p>
             </div>
           </article>
@@ -189,11 +212,13 @@ export default function HomePage() {
           <div className="container">
             <div className="section__head">
               <div>
-                <h2 className="section__title">Ngành nghề trọng điểm</h2>
-                <p className="section__subtitle">Lọc nhanh cơ hội theo nhóm chuyên môn</p>
+                <h2 className="section__title">{tr('Ngành nghề trọng điểm', 'Key Industries')}</h2>
+                <p className="section__subtitle">
+                  {tr('Lọc nhanh cơ hội theo nhóm chuyên môn', 'Browse opportunities by specialization')}
+                </p>
               </div>
               <Link href="/jobs" className="section__link">
-                Xem tất cả ngành <ArrowRightOutlined />
+                {tr('Xem tất cả ngành', 'All industries')} <ArrowRightOutlined />
               </Link>
             </div>
             <div className="category-grid">
@@ -206,7 +231,7 @@ export default function HomePage() {
                     <ArrowRightOutlined className="category-card__arrow" />
                   </div>
                   <h3 className="category-card__name">{cat.name}</h3>
-                  <p className="category-card__desc">{cat.description || 'Khám phá việc làm mới'}</p>
+                  <p className="category-card__desc">{cat.description || tr('Khám phá việc làm mới', 'Explore open roles')}</p>
                 </Link>
               ))}
             </div>
@@ -218,11 +243,13 @@ export default function HomePage() {
         <div className="container">
           <div className="section__head">
             <div>
-              <h2 className="section__title">Việc làm mới phê duyệt</h2>
-              <p className="section__subtitle">Cập nhật liên tục từ các doanh nghiệp đang tuyển dụng</p>
+              <h2 className="section__title">{tr('Việc làm mới phê duyệt', 'Latest Approved Jobs')}</h2>
+              <p className="section__subtitle">
+                {tr('Cập nhật liên tục từ các doanh nghiệp đang tuyển dụng', 'Continuously updated from verified employers')}
+              </p>
             </div>
             <Link href="/jobs" className="section__link">
-              Tất cả việc làm <ArrowRightOutlined />
+              {tr('Tất cả việc làm', 'View all jobs')} <ArrowRightOutlined />
             </Link>
           </div>
 
@@ -241,7 +268,7 @@ export default function HomePage() {
               ))}
             </div>
           ) : (
-            <Empty description="Chưa có tin tuyển dụng nào được đăng tải" />
+            <Empty description={tr('Chưa có tin tuyển dụng nào được đăng tải', 'No jobs posted yet')} />
           )}
         </div>
       </section>
@@ -254,21 +281,25 @@ export default function HomePage() {
         <div className="container">
           <div className="cta-banner">
             <div className="cta-banner__copy">
-              <h2 className="cta__title">Dành cho Doanh nghiệp SME đang mở rộng đội ngũ</h2>
+              <h2 className="cta__title">
+                {tr('Dành cho Doanh nghiệp SME đang mở rộng đội ngũ', 'Built for Growing SME Teams')}
+              </h2>
               <p className="cta__desc" style={{ marginBottom: 0 }}>
-                Đăng tin trong 2 phút, quản lý phễu ứng viên tập trung và mở khóa gợi ý ứng viên tự động
-                theo thang 105 điểm qua cổng thanh toán VNPay.
+                {tr(
+                  'Đăng tin trong 2 phút, quản lý phễu ứng viên tập trung và mở khóa gợi ý ứng viên tự động theo thang 105 điểm qua cổng thanh toán VNPay.',
+                  'Post a job in 2 minutes, manage applicants in one place, and unlock 105-point candidate matching via VNPay.',
+                )}
               </p>
             </div>
             <div className="cta__actions">
               <Link href="/register?role=employer">
                 <Button type="primary" size="large">
-                  Tạo tài khoản Nhà tuyển dụng
+                  {tr('Tạo tài khoản Nhà tuyển dụng', 'Create Employer Account')}
                 </Button>
               </Link>
               <Link href="/market-insights">
                 <Button size="large" icon={<BarChartOutlined />}>
-                  Xem báo cáo thị trường
+                  {tr('Xem báo cáo thị trường', 'View Market Insights')}
                 </Button>
               </Link>
             </div>

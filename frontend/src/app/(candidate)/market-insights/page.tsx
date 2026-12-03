@@ -6,6 +6,7 @@ import { Button, Card, Empty, Skeleton, Space, Tag } from 'antd';
 import { FundOutlined, RocketOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { marketService } from '@/services/market.service';
+import { useLanguage } from '@/providers/LanguageProvider';
 
 const MarketInsightsCharts = dynamic(
   () => import('@/components/candidate/MarketInsightsCharts'),
@@ -20,6 +21,7 @@ const MarketInsightsCharts = dynamic(
 );
 
 export default function MarketInsightsPage() {
+  const { tr } = useLanguage();
   const { data, isLoading } = useQuery({
     queryKey: ['marketOverview'],
     queryFn: () => marketService.getOverview(),
@@ -27,17 +29,25 @@ export default function MarketInsightsPage() {
 
   const sourceLabel =
     data?.source === 'market_insights' || data?.source === 'scraped_jobs'
-      ? 'Đa nguồn tham khảo (TopDev, Remotive, Arbeitnow)'
-      : 'Tin nội bộ JobNet';
+      ? tr(
+          'Đa nguồn tham khảo (TopDev, Remotive, Arbeitnow)',
+          'Multi-source public feeds (TopDev, Remotive, Arbeitnow)',
+        )
+      : tr('Tin nội bộ JobNet', 'JobNet internal listings');
 
   if (isLoading) {
     return (
       <div className="container section">
         <div className="section__head">
           <div>
-            <h1 className="section__title">Thống kê &amp; Xu hướng thị trường tuyển dụng</h1>
+            <h1 className="section__title">
+              {tr('Thống kê & Xu hướng thị trường tuyển dụng', 'Hiring Market Insights & Trends')}
+            </h1>
             <p className="section__subtitle">
-              Tổng hợp số lượng việc làm theo ngành nghề từ các nền tảng tham khảo bằng TF-IDF Cosine Similarity &amp; Linear Regression
+              {tr(
+                'Tổng hợp số lượng việc làm theo ngành nghề từ các nền tảng tham khảo bằng TF-IDF Cosine Similarity & Linear Regression',
+                'Aggregated job demand across industries via TF-IDF Cosine Similarity & Linear Regression',
+              )}
             </p>
           </div>
         </div>
@@ -51,7 +61,7 @@ export default function MarketInsightsPage() {
   if (!data) {
     return (
       <div className="container section">
-        <Empty description="Chưa có dữ liệu thống kê thị trường" />
+        <Empty description={tr('Chưa có dữ liệu thống kê thị trường', 'No market insights available yet')} />
       </div>
     );
   }
@@ -60,9 +70,14 @@ export default function MarketInsightsPage() {
     <div className="container section">
       <div className="section__head">
         <div>
-          <h1 className="section__title">Thống kê &amp; Xu hướng thị trường tuyển dụng</h1>
+          <h1 className="section__title">
+            {tr('Thống kê & Xu hướng thị trường tuyển dụng', 'Hiring Market Insights & Trends')}
+          </h1>
           <p className="section__subtitle">
-            Phân tích cơ cấu ngành nghề, tỷ trọng nhu cầu và tốc độ tăng trưởng từ các cổng việc làm tham khảo (TF-IDF + Hồi quy tuyến tính)
+            {tr(
+              'Phân tích cơ cấu ngành nghề, tỷ trọng nhu cầu và tốc độ tăng trưởng từ các cổng việc làm tham khảo (TF-IDF + Hồi quy tuyến tính)',
+              'Industry share, demand trends, and salary benchmarks across public job boards (TF-IDF + OLS Regression)',
+            )}
           </p>
         </div>
         <Space wrap style={{ maxWidth: '100%' }}>
@@ -78,11 +93,11 @@ export default function MarketInsightsPage() {
               lineHeight: 1.4,
             }}
           >
-            Kỳ {data.period} · {sourceLabel}
+            {tr('Kỳ', 'Period')} {data.period} · {sourceLabel}
           </Tag>
           <Link href="/jobs">
             <Button type="primary" icon={<RocketOutlined />}>
-              Tìm việc theo xu hướng
+              {tr('Tìm việc theo xu hướng', 'Explore Trending Jobs')}
             </Button>
           </Link>
         </Space>

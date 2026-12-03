@@ -7,7 +7,15 @@ export type MarketInsightDocument = HydratedDocument<MarketInsight>;
 export class MarketInsight {
   @Prop({
     required: true,
-    enum: ['salary_by_category', 'hot_skills', 'demand_trend', 'category_trends', 'source_breakdown'],
+    enum: [
+      'salary_by_category',
+      'hot_skills',
+      'demand_trend',
+      'category_trends',
+      'source_breakdown',
+      'trend_window',
+      'weekly_snapshot',
+    ],
   })
   type: string;
 

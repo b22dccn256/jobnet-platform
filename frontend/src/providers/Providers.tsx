@@ -5,34 +5,17 @@ import { Provider } from 'react-redux';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider } from 'antd';
 import viVN from 'antd/locale/vi_VN';
+import enUS from 'antd/locale/en_US';
 import { store } from '@/store';
 import { hydrateSession } from '@/store/authSlice';
+import { LanguageProvider, useLanguage } from '@/providers/LanguageProvider';
 
-export default function Providers({ children }: { children: React.ReactNode }) {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 60_000,
-            gcTime: 5 * 60_000,
-            refetchOnWindowFocus: false,
-            retry: 1,
-          },
-        },
-      }),
-  );
-
-  useEffect(() => {
-    store.dispatch(hydrateSession());
-  }, []);
-
+function AntdThemeBridge({ children }: { children: React.ReactNode }) {
+  const { lang } = useLanguage();
   return (
-    <Provider store={store}>
-      <QueryClientProvider client={client}>
-        <ConfigProvider
-          locale={viVN}
-          theme={{
+    <ConfigProvider
+      locale={lang === 'EN' ? enUS : viVN}
+      theme={{
             token: {
               colorPrimary: '#2563eb',
               colorInfo: '#2563eb',
@@ -79,10 +62,38 @@ export default function Providers({ children }: { children: React.ReactNode }) {
                 borderRadiusLG: 16,
               },
             },
-          }}
-        >
-          {children}
-        </ConfigProvider>
+      }}
+    >
+      {children}
+    </ConfigProvider>
+  );
+}
+
+export default function Providers({ children }: { children: React.ReactNode }) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 60_000,
+            gcTime: 5 * 60_000,
+            refetchOnWindowFocus: false,
+            retry: 1,
+          },
+        },
+      }),
+  );
+
+  useEffect(() => {
+    store.dispatch(hydrateSession());
+  }, []);
+
+  return (
+    <Provider store={store}>
+      <QueryClientProvider client={client}>
+        <LanguageProvider>
+          <AntdThemeBridge>{children}</AntdThemeBridge>
+        </LanguageProvider>
       </QueryClientProvider>
     </Provider>
   );

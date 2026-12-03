@@ -17,7 +17,8 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
-import { LEVEL_LABEL, resolveAssetUrl } from '@/lib/format';
+import { getLevelLabel, resolveAssetUrl } from '@/lib/format';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { cvService } from '@/services/cv.service';
 
 interface Props {
@@ -33,6 +34,7 @@ export default function CandidateOverviewModal({
   onClose,
   onSendEmail,
 }: Props) {
+  const { lang, tr } = useLanguage();
   const [downloading, setDownloading] = useState(false);
 
   const { data: cv, isLoading } = useQuery({
@@ -42,7 +44,7 @@ export default function CandidateOverviewModal({
   });
 
   const profile = cv?.profile;
-  const displayName = profile?.fullName || profile?.email || 'Ứng viên';
+  const displayName = profile?.fullName || profile?.email || tr('Ứng viên', 'Candidate');
   const firstEdu = cv?.educations?.[0];
   const otherItem = cv?.otherInfo?.[0];
 
@@ -56,7 +58,7 @@ export default function CandidateOverviewModal({
         await cvService.downloadPdfBlob(`/cv/candidate/${candidateId}/pdf`);
       }
     } catch (err) {
-      message.error(getErrorMessage(err, 'Không thể tải CV PDF'));
+      message.error(getErrorMessage(err, tr('Không thể tải CV PDF', 'Could not download CV PDF')));
     } finally {
       setDownloading(false);
     }
@@ -73,8 +75,8 @@ export default function CandidateOverviewModal({
     >
       {/* Gradient Header Bar matching Hình 3.13 */}
       <div className="cand-modal__banner">
-        <span>Thông tin tổng quan ứng viên</span>
-        <button type="button" className="cand-modal__close" onClick={onClose} aria-label="Đóng">
+        <span>{tr('Thông tin tổng quan ứng viên', 'Candidate overview')}</span>
+        <button type="button" className="cand-modal__close" onClick={onClose} aria-label={tr('Đóng', 'Close')}>
           <CloseOutlined />
         </button>
       </div>
@@ -94,14 +96,14 @@ export default function CandidateOverviewModal({
                 <div>
                   <h2 className="cand-modal__name">{displayName}</h2>
                   <p className="cand-modal__role">
-                    {profile.desiredTitle || 'Ứng viên tìm việc'}
+                    {profile.desiredTitle || tr('Ứng viên tìm việc', 'Job seeker')}
                   </p>
                 </div>
               </div>
 
               <Space wrap>
                 <Link href={`/employer/candidates/${profile._id}`} onClick={onClose}>
-                  <Button icon={<ExportOutlined />}>Xem CV đầy đủ</Button>
+                  <Button icon={<ExportOutlined />}>{tr('Xem CV đầy đủ', 'View full CV')}</Button>
                 </Link>
                 {onSendEmail && (
                   <Button
@@ -109,7 +111,7 @@ export default function CandidateOverviewModal({
                     icon={<SendOutlined />}
                     onClick={() => onSendEmail({ email: profile.email, fullName: profile.fullName })}
                   >
-                    Gửi email
+                    {tr('Gửi email', 'Send email')}
                   </Button>
                 )}
               </Space>
@@ -119,14 +121,14 @@ export default function CandidateOverviewModal({
               {/* Left Column */}
               <div className="cand-modal__left">
                 <div className="cand-modal__section">
-                  <h3>Tổng quan</h3>
+                  <h3>{tr('Tổng quan', 'Summary')}</h3>
                   <p className="cv-prose">
-                    {profile.bio || 'Ứng viên chưa cập nhật phần giới thiệu tổng quan.'}
+                    {profile.bio || tr('Ứng viên chưa cập nhật phần giới thiệu tổng quan.', 'Candidate has not added a summary yet.')}
                   </p>
                   {profile.skills && profile.skills.length > 0 && (
                     <div style={{ marginTop: 12 }}>
                       <div style={{ fontSize: 12.5, color: '#64748b', marginBottom: 6 }}>
-                        Kỹ năng & công cụ chính:
+                        {tr('Kỹ năng & công cụ chính:', 'Key skills & tools:')}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                         {profile.skills.map((s) => (
@@ -141,7 +143,7 @@ export default function CandidateOverviewModal({
 
                 {cv.workExperiences.length > 0 && (
                   <div className="cand-modal__section">
-                    <h3>Kinh nghiệm gần đây</h3>
+                    <h3>{tr('Kinh nghiệm gần đây', 'Recent experience')}</h3>
                     {cv.workExperiences.slice(0, 2).map((w, idx) => (
                       <div key={w._id || idx} style={{ marginBottom: 10 }}>
                         <strong>{w.position}</strong> ·{' '}
@@ -158,7 +160,7 @@ export default function CandidateOverviewModal({
 
                 {otherItem?.content && (
                   <div className="cand-modal__section">
-                    <h3>Chia sẻ cá nhân</h3>
+                    <h3>{tr('Chia sẻ cá nhân', 'Additional info')}</h3>
                     <p className="cv-prose">{otherItem.content}</p>
                   </div>
                 )}
@@ -169,45 +171,51 @@ export default function CandidateOverviewModal({
                 <div className="cand-modal__box">
                   <div className="cand-modal__facts">
                     <div>
-                      <span>NGÀY SINH</span>
-                      <strong>{profile.dateOfBirth || 'Chưa cập nhật'}</strong>
+                      <span>{tr('NGÀY SINH', 'DOB')}</span>
+                      <strong>{profile.dateOfBirth || tr('Chưa cập nhật', 'Not set')}</strong>
                     </div>
                     <div>
-                      <span>QUỐC TỊCH</span>
-                      <strong>{profile.nationality || 'Việt Nam'}</strong>
+                      <span>{tr('QUỐC TỊCH', 'NATIONALITY')}</span>
+                      <strong>{profile.nationality || tr('Việt Nam', 'Vietnam')}</strong>
                     </div>
                     <div>
-                      <span>GIỚI TÍNH</span>
-                      <strong>{profile.gender || 'Chưa cập nhật'}</strong>
+                      <span>{tr('GIỚI TÍNH', 'GENDER')}</span>
+                      <strong>{profile.gender || tr('Chưa cập nhật', 'Not set')}</strong>
                     </div>
                     <div>
-                      <span>CẤP BẬC</span>
+                      <span>{tr('CẤP BẬC', 'LEVEL')}</span>
                       <strong>
                         {profile.desiredLevel
-                          ? LEVEL_LABEL[profile.desiredLevel] || profile.desiredLevel
+                          ? getLevelLabel(profile.desiredLevel, lang)
                           : 'Junior'}
                       </strong>
                     </div>
                     <div>
-                      <span>KINH NGHIỆM</span>
-                      <strong>{cv.workExperiences.length} vị trí</strong>
+                      <span>{tr('KINH NGHIỆM', 'EXPERIENCE')}</span>
+                      <strong>
+                        {cv.workExperiences.length} {tr('vị trí', 'roles')}
+                      </strong>
                     </div>
                     <div>
-                      <span>HỌC VẤN</span>
-                      <strong>{firstEdu?.degree || firstEdu?.school || 'Đại học'}</strong>
+                      <span>{tr('HỌC VẤN', 'EDUCATION')}</span>
+                      <strong>{firstEdu?.degree || firstEdu?.school || tr('Đại học', 'University')}</strong>
                     </div>
                   </div>
                 </div>
 
                 <div className="cand-modal__box cand-modal__cv-download">
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', marginBottom: 4 }}>Tải CV</div>
+                    <div style={{ fontSize: 12, color: '#64748b', marginBottom: 4 }}>
+                      {tr('Tải CV', 'Download CV')}
+                    </div>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                       <FilePdfOutlined style={{ fontSize: 24, color: '#2563eb' }} />
                       <div>
                         <strong style={{ display: 'block', fontSize: 13.5 }}>{displayName}</strong>
                         <span style={{ fontSize: 12, color: '#64748b' }}>
-                          {attachedCvUrl ? 'Tệp CV đính kèm' : 'PDF Hồ sơ trực tuyến'}
+                          {attachedCvUrl
+                            ? tr('Tệp CV đính kèm', 'Attached CV file')
+                            : tr('PDF Hồ sơ trực tuyến', 'Online profile PDF')}
                         </span>
                       </div>
                     </div>
@@ -219,12 +227,14 @@ export default function CandidateOverviewModal({
                     icon={<CloudDownloadOutlined />}
                     loading={downloading}
                     onClick={handleDownloadPdf}
-                    aria-label="Tải xuống CV"
+                    aria-label={tr('Tải xuống CV', 'Download CV')}
                   />
                 </div>
 
                 <div className="cand-modal__box">
-                  <div style={{ fontWeight: 600, marginBottom: 10 }}>Thông tin liên hệ</div>
+                  <div style={{ fontWeight: 600, marginBottom: 10 }}>
+                    {tr('Thông tin liên hệ', 'Contact information')}
+                  </div>
                   <div className="cand-modal__contacts">
                     <div>
                       <MailOutlined />
@@ -237,7 +247,7 @@ export default function CandidateOverviewModal({
                       <div>
                         <PhoneOutlined />
                         <div>
-                          <span>ĐIỆN THOẠI</span>
+                          <span>{tr('ĐIỆN THOẠI', 'PHONE')}</span>
                           <strong>{profile.phone}</strong>
                         </div>
                       </div>
@@ -246,7 +256,7 @@ export default function CandidateOverviewModal({
                       <div>
                         <EnvironmentOutlined />
                         <div>
-                          <span>ĐỊA CHỈ</span>
+                          <span>{tr('ĐỊA CHỈ', 'ADDRESS')}</span>
                           <strong>{profile.address || profile.desiredLocation}</strong>
                         </div>
                       </div>

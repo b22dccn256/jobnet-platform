@@ -7,9 +7,11 @@ import { Button, Form, Input, Result, message } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
 import AuthShell from '@/components/common/AuthShell';
 import { getErrorMessage } from '@/lib/error';
+import { useLanguage } from '@/providers/LanguageProvider';
 import { authService } from '@/services/auth.service';
 
 function ResetPasswordForm() {
+  const { tr } = useLanguage();
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get('token') || '';
@@ -21,9 +23,11 @@ function ResetPasswordForm() {
       setLoading(true);
       await authService.resetPassword(token, values.newPassword);
       setSuccess(true);
-      message.success('Đặt lại mật khẩu thành công!');
+      message.success(tr('Đặt lại mật khẩu thành công!', 'Password reset successfully!'));
     } catch (err) {
-      message.error(getErrorMessage(err, 'Mã xác thực không hợp lệ hoặc đã hết hạn'));
+      message.error(
+        getErrorMessage(err, tr('Mã xác thực không hợp lệ hoặc đã hết hạn', 'Invalid or expired token')),
+      );
     } finally {
       setLoading(false);
     }
@@ -33,11 +37,14 @@ function ResetPasswordForm() {
     return (
       <Result
         status="warning"
-        title="Thiếu mã xác thực"
-        subTitle="Đường dẫn không hợp lệ. Vui lòng yêu cầu lại email đặt lại mật khẩu."
+        title={tr('Thiếu mã xác thực', 'Missing verification token')}
+        subTitle={tr(
+          'Đường dẫn không hợp lệ. Vui lòng yêu cầu lại email đặt lại mật khẩu.',
+          'Invalid link. Please request a new password reset email.',
+        )}
         extra={
           <Link href="/forgot-password">
-            <Button type="primary">Yêu cầu lại</Button>
+            <Button type="primary">{tr('Yêu cầu lại', 'Request again')}</Button>
           </Link>
         }
       />
@@ -48,11 +55,11 @@ function ResetPasswordForm() {
     return (
       <Result
         status="success"
-        title="Đổi mật khẩu thành công"
-        subTitle="Vui lòng đăng nhập lại bằng mật khẩu mới của bạn."
+        title={tr('Đổi mật khẩu thành công', 'Password updated')}
+        subTitle={tr('Vui lòng đăng nhập lại bằng mật khẩu mới của bạn.', 'Please sign in with your new password.')}
         extra={
           <Button type="primary" onClick={() => router.push('/login')}>
-            Đăng nhập ngay
+            {tr('Đăng nhập ngay', 'Sign in now')}
           </Button>
         }
       />
@@ -62,17 +69,19 @@ function ResetPasswordForm() {
   return (
     <>
       <div className="auth-card__head">
-        <h2 className="auth-card__title">Thiết lập mật khẩu mới</h2>
-        <p className="auth-card__subtitle">Nhập mật khẩu mới tối thiểu 6 ký tự</p>
+        <h2 className="auth-card__title">{tr('Thiết lập mật khẩu mới', 'Set a new password')}</h2>
+        <p className="auth-card__subtitle">
+          {tr('Nhập mật khẩu mới tối thiểu 6 ký tự', 'Enter a new password of at least 6 characters')}
+        </p>
       </div>
 
       <Form layout="vertical" onFinish={onFinish} requiredMark={false} size="large">
         <Form.Item
           name="newPassword"
-          label="Mật khẩu mới"
+          label={tr('Mật khẩu mới', 'New password')}
           rules={[
-            { required: true, message: 'Vui lòng nhập mật khẩu mới' },
-            { min: 6, message: 'Tối thiểu 6 ký tự' },
+            { required: true, message: tr('Vui lòng nhập mật khẩu mới', 'Please enter a new password') },
+            { min: 6, message: tr('Tối thiểu 6 ký tự', 'At least 6 characters') },
           ]}
         >
           <Input.Password prefix={<LockOutlined style={{ color: '#94a3b8' }} />} />
@@ -80,14 +89,16 @@ function ResetPasswordForm() {
 
         <Form.Item
           name="confirmPassword"
-          label="Xác nhận mật khẩu"
+          label={tr('Xác nhận mật khẩu', 'Confirm password')}
           dependencies={['newPassword']}
           rules={[
-            { required: true, message: 'Vui lòng nhập lại mật khẩu' },
+            { required: true, message: tr('Vui lòng nhập lại mật khẩu', 'Please confirm your password') },
             ({ getFieldValue }) => ({
               validator(_, value) {
                 if (!value || getFieldValue('newPassword') === value) return Promise.resolve();
-                return Promise.reject(new Error('Mật khẩu xác nhận không khớp'));
+                return Promise.reject(
+                  new Error(tr('Mật khẩu xác nhận không khớp', 'Passwords do not match')),
+                );
               },
             }),
           ]}
@@ -96,7 +107,7 @@ function ResetPasswordForm() {
         </Form.Item>
 
         <Button type="primary" htmlType="submit" loading={loading} block size="large">
-          Cập nhật mật khẩu
+          {tr('Cập nhật mật khẩu', 'Update password')}
         </Button>
       </Form>
     </>
@@ -106,7 +117,7 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<div>Đang tải...</div>}>
+      <Suspense fallback={<div>Loading...</div>}>
         <ResetPasswordForm />
       </Suspense>
     </AuthShell>

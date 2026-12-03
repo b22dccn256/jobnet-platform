@@ -6,7 +6,12 @@ import { ROLES_KEY } from '../src/common/decorators/roles.decorator';
 import { ChatbotController } from '../src/modules/chatbot/chatbot.controller';
 import { ChatbotService } from '../src/modules/chatbot/chatbot.service';
 import { MarketInsightService } from '../src/modules/market-insights/market-insights.service';
-import { classifyIndustryTfIdf, computeIndustryTrendsFromJobs } from '../src/modules/market-insights/market-taxonomy.util';
+import {
+  classifyIndustryTfIdf,
+  computeIndustryTrendsFromJobs,
+} from '../src/modules/market-insights/market-taxonomy.util';
+import { evaluateClassifier } from '../src/modules/market-insights/evaluate-classifier.util';
+import { LABELED_JOBS_BENCHMARK } from '../src/modules/market-insights/benchmark/labeled-jobs.dataset';
 import { ScrapedJobService } from '../src/modules/scraped-jobs/scraped-jobs.service';
 
 function makeQuery<T>(value: T) {
@@ -135,10 +140,12 @@ describe('Phase 4 Chatbot, ScrapedJobs & MarketInsights', () => {
 
     const recalc = await service.recalculate();
     assert.equal(recalc.source, 'scraped_jobs');
-    assert.equal(upserted.length, 5);
+    assert.equal(upserted.length, 7);
+    assert.ok(upserted.some((u) => u.type === 'trend_window'));
+    assert.ok(upserted.some((u) => u.type === 'weekly_snapshot'));
   });
 
-  it('classifyIndustryTfIdf & computeIndustryTrendsFromJobs classify multi-source jobs accurately', () => {
+  it('classifyIndustryTfIdf & computeIndustryTrendsFromJobs classify multi-source jobs and evaluate 14d windows accurately', () => {
     const itRes = classifyIndustryTfIdf('Senior Backend NestJS Engineer', '', ['TypeScript', 'Docker']);
     assert.equal(itRes.category, 'Công nghệ thông tin & Phần mềm');
     assert.ok(itRes.confidence > 0.05);
@@ -149,7 +156,8 @@ describe('Phase 4 Chatbot, ScrapedJobs & MarketInsights', () => {
     const engRes = classifyIndustryTfIdf('Chuyên Viên Thiết Kế Cầu Đường', '', []);
     assert.equal(engRes.category, 'Kỹ thuật, Xây dựng & Chuỗi cung ứng');
 
-    const { categoryTrends, sourceBreakdown } = computeIndustryTrendsFromJobs([
+    // Case 1: mẫu nhỏ (3 tin) -> trả về trạng thái insufficient, không dùng số tự điền
+    const small = computeIndustryTrendsFromJobs([
       {
         title: 'Backend Developer',
         category: itRes.category,
@@ -172,10 +180,49 @@ describe('Phase 4 Chatbot, ScrapedJobs & MarketInsights', () => {
         postedAt: '2026-11-29T00:00:00Z',
       },
     ]);
+    assert.equal(small.categoryTrends[0].category, 'Công nghệ thông tin & Phần mềm');
+    assert.equal(small.categoryTrends[0].count, 2);
+    assert.equal(small.categoryTrends[0].trend, 'insufficient');
+    assert.equal(small.categoryTrends[0].shareDelta, null);
+    assert.equal(small.categoryTrends[0].growthPercent, null);
+    assert.equal(small.sourceBreakdown[0].source, 'topdev.vn');
+    assert.equal(small.sourceBreakdown[0].count, 2);
 
-    assert.equal(categoryTrends[0].category, 'Công nghệ thông tin & Phần mềm');
-    assert.equal(categoryTrends[0].count, 2);
-    assert.equal(sourceBreakdown[0].source, 'topdev.vn');
-    assert.equal(sourceBreakdown[0].count, 2);
+    // Case 2: đủ dữ liệu ở cả 2 cửa sổ 14 ngày; kỳ sau tổng lượng tin gấp 5 lần nhưng tỷ trọng giữ nguyên -> stable (shareDelta = 0)
+    const balancedJobs: Array<{ title: string; skills: string[]; postedAt: string; category?: string }> = [];
+    for (let i = 0; i < 5; i += 1) {
+      balancedJobs.push({ title: 'Backend NestJS Engineer', skills: ['TypeScript'], postedAt: `2026-11-${10 + (i % 4)}T00:00:00Z` });
+      balancedJobs.push({ title: 'B2B Sales Executive', skills: ['Sales'], postedAt: `2026-11-${10 + (i % 4)}T00:00:00Z` });
+    }
+    for (let i = 0; i < 25; i += 1) {
+      balancedJobs.push({ title: 'React Frontend Developer', skills: ['React'], postedAt: `2026-11-${24 + (i % 5)}T00:00:00Z` });
+      balancedJobs.push({ title: 'Account Manager B2B', skills: ['Sales'], postedAt: `2026-11-${24 + (i % 5)}T00:00:00Z` });
+    }
+    const balanced = computeIndustryTrendsFromJobs(balancedJobs);
+    assert.equal(balanced.comparisonWindow?.hasEnoughData, true);
+    assert.equal(balanced.comparisonWindow?.previousTotal, 10);
+    assert.equal(balanced.comparisonWindow?.currentTotal, 50);
+    for (const row of balanced.categoryTrends) {
+      assert.equal(row.shareDelta, 0);
+      assert.equal(row.trend, 'stable');
+    }
+
+    // Case 3: tin có nhãn chuẩn hóa cũ bị gán sai (IT) nhưng tiêu đề rõ ràng là Kế toán -> phải sửa lại đúng (không leak nhãn cũ)
+    const noLeak = computeIndustryTrendsFromJobs([
+      {
+        title: 'Trưởng Phòng Tài Chính Kế Toán',
+        category: 'Công nghệ thông tin & Phần mềm',
+        skills: ['Excel'],
+        postedAt: '2026-11-29T00:00:00Z',
+      },
+    ]);
+    assert.equal(noLeak.categoryTrends[0].category, 'Tài chính, Kế toán & Kiểm toán');
+  });
+
+  it('TF-IDF benchmark meets >= 85% accuracy and Macro-F1 across 96 labeled multilingual samples', () => {
+    const report = evaluateClassifier(LABELED_JOBS_BENCHMARK);
+    assert.equal(report.totalSamples, 96);
+    assert.ok(report.accuracy >= 0.85, `Expected accuracy >= 0.85, got ${report.accuracy}`);
+    assert.ok(report.macroF1 >= 0.85, `Expected macroF1 >= 0.85, got ${report.macroF1}`);
   });
 });

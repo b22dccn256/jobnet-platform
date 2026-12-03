@@ -1,40 +1,39 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import {
   EnvironmentOutlined,
   GithubOutlined,
-  GlobalOutlined,
   MailOutlined,
 } from '@ant-design/icons';
+import { useLanguage } from '@/providers/LanguageProvider';
 
 const CANDIDATE_LINKS = [
-  { href: '/jobs', label: 'Tìm kiếm việc làm' },
-  { href: '/companies', label: 'Danh sách công ty' },
-  { href: '/chatbot', label: 'Trợ lý AI tìm việc' },
-  { href: '/market-insights', label: 'Xu hướng thị trường' },
-  { href: '/recommended', label: 'Chấm điểm CV 105đ' },
-  { href: '/saved', label: 'Việc làm đã lưu' },
+  { href: '/jobs', vi: 'Tìm kiếm việc làm', en: 'Browse Jobs' },
+  { href: '/companies', vi: 'Danh sách công ty', en: 'Companies' },
+  { href: '/chatbot', vi: 'Trợ lý AI tìm việc', en: 'AI Job Assistant' },
+  { href: '/market-insights', vi: 'Xu hướng thị trường', en: 'Market Insights' },
+  { href: '/recommended', vi: 'Chấm điểm CV 105đ', en: '105-pt CV Matching' },
+  { href: '/saved', vi: 'Việc làm đã lưu', en: 'Saved Jobs' },
 ];
 
 const EMPLOYER_LINKS = [
-  { href: '/register?role=employer', label: 'Đăng ký nhà tuyển dụng' },
-  { href: '/employer/jobs/new', label: 'Đăng tin tuyển dụng' },
-  { href: '/employer/upgrade', label: 'Gói dịch vụ đăng tin' },
-  { href: '/employer/suggestions', label: 'Gợi ý ứng viên 105đ' },
-  { href: '/employer/candidates', label: 'Quản lý ứng viên' },
+  { href: '/register?role=employer', vi: 'Đăng ký nhà tuyển dụng', en: 'Employer Sign Up' },
+  { href: '/employer/jobs/new', vi: 'Đăng tin tuyển dụng', en: 'Post a Job' },
+  { href: '/employer/upgrade', vi: 'Gói dịch vụ đăng tin', en: 'Premium Plans' },
+  { href: '/employer/suggestions', vi: 'Gợi ý ứng viên 105đ', en: '105-pt Candidate Match' },
+  { href: '/employer/candidates', vi: 'Quản lý ứng viên', en: 'Manage Applicants' },
 ];
 
 const SUPPORT_LINKS = [
-  { href: '/jobs', label: 'Hướng dẫn sử dụng' },
-  { href: '/chatbot', label: 'Câu hỏi thường gặp (FAQ)' },
-  { href: '/market-insights', label: 'Điều khoản dịch vụ' },
-  { href: '/companies', label: 'Chính sách bảo mật dữ liệu' },
+  { href: '/jobs', vi: 'Hướng dẫn sử dụng', en: 'User Guide' },
+  { href: '/chatbot', vi: 'Câu hỏi thường gặp (FAQ)', en: 'FAQ' },
+  { href: '/market-insights', vi: 'Điều khoản dịch vụ', en: 'Terms of Service' },
+  { href: '/companies', vi: 'Chính sách bảo mật dữ liệu', en: 'Privacy Policy' },
 ];
 
 export default function AppFooter() {
-  const [lang, setLang] = useState<'VI' | 'EN'>('VI');
+  const { tr } = useLanguage();
 
   return (
     <footer className="site-footer">
@@ -45,58 +44,60 @@ export default function AppFooter() {
               JobNet<span>.</span>
             </p>
             <p className="site-footer__text">
-              Hệ thống kết nối việc làm thông minh, tối ưu tuyển dụng cho doanh nghiệp SME và hỗ trợ
-              ứng viên tìm việc thuận tiện cùng trợ lý AI.
+              {tr(
+                'Hệ thống kết nối việc làm thông minh, tối ưu tuyển dụng cho doanh nghiệp SME và hỗ trợ ứng viên tìm việc thuận tiện cùng trợ lý AI.',
+                'Smart job matching platform optimizing hiring for SMEs and helping candidates find jobs effortlessly with AI.',
+              )}
             </p>
             <div className="site-footer__contact">
               <span>
                 <MailOutlined /> contact@jobnet.vn
               </span>
               <span>
-                <EnvironmentOutlined /> Hà Nội · TP. Hồ Chí Minh · Đà Nẵng
+                <EnvironmentOutlined /> {tr('Hà Nội · TP. Hồ Chí Minh · Đà Nẵng', 'Hanoi · Ho Chi Minh City · Da Nang')}
               </span>
             </div>
           </div>
 
           <div>
-            <p className="site-footer__title">Dành cho ứng viên</p>
+            <p className="site-footer__title">{tr('Dành cho ứng viên', 'For Candidates')}</p>
             <ul className="site-footer__links">
               {CANDIDATE_LINKS.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href}>{link.label}</Link>
+                  <Link href={link.href}>{tr(link.vi, link.en)}</Link>
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <p className="site-footer__title">Dành cho nhà tuyển dụng</p>
+            <p className="site-footer__title">{tr('Dành cho nhà tuyển dụng', 'For Employers')}</p>
             <ul className="site-footer__links">
               {EMPLOYER_LINKS.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href}>{link.label}</Link>
+                  <Link href={link.href}>{tr(link.vi, link.en)}</Link>
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <p className="site-footer__title">Hỗ trợ &amp; Pháp lý</p>
+            <p className="site-footer__title">{tr('Hỗ trợ & Pháp lý', 'Support & Legal')}</p>
             <ul className="site-footer__links">
               {SUPPORT_LINKS.map((link) => (
-                <li key={link.label}>
-                  <Link href={link.href}>{link.label}</Link>
+                <li key={link.vi}>
+                  <Link href={link.href}>{tr(link.vi, link.en)}</Link>
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <p className="site-footer__title">Đồ án tốt nghiệp</p>
+            <p className="site-footer__title">{tr('Đồ án tốt nghiệp', 'Graduation Project')}</p>
             <p className="site-footer__text">
-              Học viện Công nghệ Bưu chính Viễn thông
+              {tr('Học viện Công nghệ Bưu chính Viễn thông', 'Posts and Telecommunications Institute of Technology')}
               <br />
-              GVHD: Vũ Văn Thỏa
+              {tr('GVHD: Vũ Văn Thỏa', 'Advisor: Vu Van Thoa')}
               <br />
               Nguyễn Mạnh Tuấn – B22DCCN760
               <br />
@@ -111,27 +112,8 @@ export default function AppFooter() {
           <div className="site-footer__meta-actions">
             <span className="site-footer__status">
               <span className="site-footer__status-dot" aria-hidden />
-              Hệ thống hoạt động bình thường
+              {tr('Hệ thống hoạt động bình thường', 'All systems operational')}
             </span>
-
-            <div className="site-footer__lang" role="group" aria-label="Chọn ngôn ngữ">
-              <GlobalOutlined />
-              <button
-                type="button"
-                className={lang === 'VI' ? 'is-active' : ''}
-                onClick={() => setLang('VI')}
-              >
-                VI
-              </button>
-              <span>/</span>
-              <button
-                type="button"
-                className={lang === 'EN' ? 'is-active' : ''}
-                onClick={() => setLang('EN')}
-              >
-                EN
-              </button>
-            </div>
 
             <a
               href="https://github.com/b22dccn256/jobnet-platform"
