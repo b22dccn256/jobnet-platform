@@ -20,6 +20,10 @@ export class RecruiterPremium {
   @Prop()
   remainingPosts: number;
 
+  /** Số tiền (VND) chốt tại thời điểm tạo đơn, không đổi khi Admin sửa giá gói về sau. */
+  @Prop()
+  amount?: number;
+
   @Prop()
   paymentRef: string;
 

@@ -76,6 +76,7 @@ npm run dev                                                   # Chạy gộp Bac
 ```
 
 - Chỉ chạy Backend + Frontend (bỏ qua Chatbot): `npm run dev:app`
+- Sau khi Frontend sẵn sàng, script tự **biên dịch sẵn các trang chính ở chế độ nền** (log báo `Đã biên dịch sẵn N trang`) để lần đầu mở trang không phải chờ. Tắt bằng: `node scripts/dev.mjs --no-warmup`
 - Bấm `Ctrl + C` một lần để dừng gọn toàn bộ các service.
 
 ---

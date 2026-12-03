@@ -12,29 +12,60 @@ import { escapeRegex } from '../../common/utils/string.util';
 import { CreateCompanyDto, QueryCompanyDto, UpdateCompanyDto } from './dto/company.dto';
 import { Company, CompanyDocument } from './schemas/companies.schema';
 
+const COMPANY_BY_USER_TTL_MS = 60_000;
+
 @Injectable()
 export class CompanyService {
+  /**
+   * Cache ngắn hạn userId -> company. Hầu hết API của nhà tuyển dụng phải tra cứu công ty trước
+   * khi truy vấn tiếp, mỗi lần tốn thêm 1 round-trip tới Atlas. Cache tự xóa khi tạo/sửa/xóa công ty.
+   */
+  private readonly companyByUserCache = new Map<
+    string,
+    { expiresAt: number; value: Promise<CompanyDocument | null> }
+  >();
+
   constructor(@InjectModel(Company.name) private readonly model: Model<CompanyDocument>) {}
 
+  private invalidateCompanyCache(userId?: unknown) {
+    if (userId) this.companyByUserCache.delete(String(userId));
+    else this.companyByUserCache.clear();
+  }
+
   async createForUser(userId: string, dto: CreateCompanyDto) {
-    const existing = await this.findOptionalByUser(userId);
+    const existing = await this.model.findOne({ user: new Types.ObjectId(userId) }).exec();
     if (existing) {
       throw new ConflictException('Tài khoản nhà tuyển dụng đã có hồ sơ công ty');
     }
 
-    return this.model.create({
+    const created = await this.model.create({
       ...dto,
       name: dto.name.trim(),
       user: new Types.ObjectId(userId),
     });
+    this.invalidateCompanyCache(userId);
+    return created;
   }
 
-  findOptionalByUser(userId: string) {
-    return this.model.findOne({ user: new Types.ObjectId(userId) }).exec();
+  findOptionalByUser(userId: string): Promise<CompanyDocument | null> {
+    const now = Date.now();
+    const cached = this.companyByUserCache.get(userId);
+    if (cached && cached.expiresAt > now) return cached.value;
+
+    const value = this.model
+      .findOne({ user: new Types.ObjectId(userId) })
+      .exec()
+      .catch((err) => {
+        this.companyByUserCache.delete(userId);
+        throw err;
+      });
+    this.companyByUserCache.set(userId, { expiresAt: now + COMPANY_BY_USER_TTL_MS, value });
+    return value;
   }
 
   async findByUser(userId: string) {
-    const doc = await this.findOptionalByUser(userId);
+    // Màn hình hồ sơ công ty luôn đọc trực tiếp DB để hiển thị dữ liệu mới nhất.
+    const doc = await this.model.findOne({ user: new Types.ObjectId(userId) }).exec();
     if (!doc) throw new NotFoundException('Bạn chưa tạo hồ sơ công ty');
     return doc;
   }
@@ -86,7 +117,9 @@ export class CompanyService {
     const cleanData = Object.fromEntries(
       Object.entries(dto).filter(([, value]) => value !== undefined),
     );
-    return this.model.findByIdAndUpdate(id, cleanData, { new: true }).exec();
+    const updated = await this.model.findByIdAndUpdate(id, cleanData, { new: true }).exec();
+    this.invalidateCompanyCache(company.user);
+    return updated;
   }
 
   async removeWithOwnership(id: string, actor: AuthUserPayload) {
@@ -95,6 +128,7 @@ export class CompanyService {
     this.assertOwnerOrAdmin(company, actor);
 
     await this.model.findByIdAndDelete(id).exec();
+    this.invalidateCompanyCache(company.user);
     return { deleted: true };
   }
 }

@@ -45,7 +45,16 @@ import { HealthController } from './common/health/health.controller';
     }),
     MongooseModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (cfg: ConfigService) => ({ uri: cfg.get<string>('MONGO_URI') }),
+      useFactory: (cfg: ConfigService) => ({
+        uri: cfg.get<string>('MONGO_URI'),
+        // Atlas (Singapore) có độ trễ ~120-150ms/round-trip: giữ sẵn kết nối ấm và cho phép
+        // mở song song nhiều kết nối để các truy vấn Promise.all không phải xếp hàng bắt tay TLS.
+        minPoolSize: Number(cfg.get<string>('MONGO_MIN_POOL_SIZE') || 10),
+        maxPoolSize: Number(cfg.get<string>('MONGO_MAX_POOL_SIZE') || 50),
+        maxConnecting: 10,
+        maxIdleTimeMS: 0,
+        serverSelectionTimeoutMS: 15000,
+      }),
     }),
     ScheduleModule.forRoot(),
     CompanyModule,

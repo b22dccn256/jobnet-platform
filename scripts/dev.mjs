@@ -11,6 +11,85 @@ const NPM_CMD = IS_WIN ? 'npm.cmd' : 'npm';
 
 const args = new Set(process.argv.slice(2));
 const includeChatbot = !args.has('--no-chatbot');
+const enableWarmup = !args.has('--no-warmup');
+
+// Next.js dev chỉ biên dịch một trang khi nó được mở lần đầu (mất 1.5-5s/trang).
+// Sau khi Frontend sẵn sàng, gọi trước các trang chính ở chế độ nền để lúc người dùng bấm vào là mở ngay.
+const WARMUP_ROUTES = [
+  '/',
+  '/jobs',
+  '/jobs/000000000000000000000000',
+  '/companies',
+  '/companies/000000000000000000000000',
+  '/market-insights',
+  '/login',
+  '/register',
+  '/recommended',
+  '/applied',
+  '/saved',
+  '/cv',
+  '/chatbot',
+  '/employer/dashboard',
+  '/employer/jobs',
+  '/employer/jobs/new',
+  '/employer/candidates',
+  '/employer/suggestions',
+  '/employer/upgrade',
+  '/admin/reports',
+  '/admin/jobs-moderation',
+  '/admin/users',
+  '/admin/packages',
+];
+
+function prefixStreamLines(stream, label, color, onLine) {
+  let buffer = '';
+  stream.on('data', (chunk) => {
+    buffer += chunk.toString();
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (line.length > 0) {
+        process.stdout.write(`${color}[${label}]${COLORS.reset} ${line}\n`);
+        onLine?.(line);
+      }
+    }
+  });
+  stream.on('end', () => {
+    if (buffer.length > 0) {
+      process.stdout.write(`${color}[${label}]${COLORS.reset} ${buffer}\n`);
+      onLine?.(buffer);
+    }
+  });
+}
+
+let warmupStarted = false;
+async function warmupFrontendRoutes() {
+  if (warmupStarted || !enableWarmup) return;
+  warmupStarted = true;
+  const base = 'http://localhost:3000';
+  const started = Date.now();
+  let ok = 0;
+  logLauncher(`Đang biên dịch sẵn ${WARMUP_ROUTES.length} trang ở chế độ nền...`, COLORS.yellow);
+  const queue = [...WARMUP_ROUTES];
+  const worker = async () => {
+    while (queue.length > 0 && !shuttingDown) {
+      const route = queue.shift();
+      try {
+        await fetch(`${base}${route}`, { signal: AbortSignal.timeout(120_000) });
+        ok += 1;
+      } catch {
+        // Bỏ qua: route vẫn sẽ được biên dịch khi người dùng mở.
+      }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  if (!shuttingDown) {
+    logLauncher(
+      `Đã biên dịch sẵn ${ok}/${WARMUP_ROUTES.length} trang (${Math.round((Date.now() - started) / 1000)}s). Mở http://localhost:3000`,
+      COLORS.green,
+    );
+  }
+}
 
 const COLORS = {
   reset: '\x1b[0m',
@@ -23,25 +102,6 @@ const COLORS = {
 
 function logLauncher(msg, color = COLORS.yellow) {
   console.log(`${color}[DEV     ]${COLORS.reset} ${msg}`);
-}
-
-function prefixStream(stream, label, color) {
-  let buffer = '';
-  stream.on('data', (chunk) => {
-    buffer += chunk.toString();
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? '';
-    for (const line of lines) {
-      if (line.length > 0) {
-        process.stdout.write(`${color}[${label}]${COLORS.reset} ${line}\n`);
-      }
-    }
-  });
-  stream.on('end', () => {
-    if (buffer.length > 0) {
-      process.stdout.write(`${color}[${label}]${COLORS.reset} ${buffer}\n`);
-    }
-  });
 }
 
 function resolveChatbotPython() {
@@ -183,8 +243,17 @@ for (const svc of services) {
   });
 
   children.push(child);
-  prefixStream(child.stdout, svc.name, svc.color);
-  prefixStream(child.stderr, svc.name, svc.color);
+  const onLine =
+    svc.name.trim() === 'FRONTEND'
+      ? (line) => {
+          if (/Ready in/i.test(line)) {
+            // Đợi Backend khởi động thêm một chút để các trang SSR lấy được dữ liệu khi biên dịch sẵn.
+            setTimeout(() => void warmupFrontendRoutes(), 3000);
+          }
+        }
+      : undefined;
+  prefixStreamLines(child.stdout, svc.name, svc.color, onLine);
+  prefixStreamLines(child.stderr, svc.name, svc.color, onLine);
 
   child.on('exit', (code, signal) => {
     if (shuttingDown) return;

@@ -79,7 +79,12 @@ export class PaymentService {
 
     const pkg = await this.packageService.findOne(packageId);
     const paymentRef = `JOBNET${Date.now()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-    await this.recruiterPremiumService.createPendingOrder(company._id, String(pkg._id), paymentRef);
+    await this.recruiterPremiumService.createPendingOrder(
+      company._id,
+      String(pkg._id),
+      paymentRef,
+      pkg.price,
+    );
 
     const tmnCode = (this.cfg.get<string>('VNPAY_TMN_CODE') || '').trim();
     const hashSecret = (this.cfg.get<string>('VNPAY_HASH_SECRET') || '').trim();
@@ -161,7 +166,11 @@ export class PaymentService {
     }
 
     const pkg = await this.packageService.findOne(String(order.package));
-    const expectedAmount = Math.round(pkg.price * 100);
+    // Đối chiếu với số tiền đã chốt trên đơn (Admin có thể đã sửa giá gói sau khi đơn được tạo).
+    const orderAmount = (order as { amount?: number }).amount;
+    const expectedAmount = Math.round(
+      (typeof orderAmount === 'number' ? orderAmount : pkg.price) * 100,
+    );
     if (query.vnp_Amount !== undefined && Number(query.vnp_Amount) !== expectedAmount) {
       throw new BadRequestException('Số tiền thanh toán VNPay không khớp với giá gói dịch vụ');
     }

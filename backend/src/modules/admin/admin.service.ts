@@ -189,7 +189,9 @@ export class AdminService {
         {
           $group: {
             _id: null,
-            totalRevenue: { $sum: { $ifNull: ['$packageInfo.price', 0] } },
+            totalRevenue: {
+              $sum: { $ifNull: ['$amount', { $ifNull: ['$packageInfo.price', 0] }] },
+            },
             ordersCount: { $sum: 1 },
           },
         },

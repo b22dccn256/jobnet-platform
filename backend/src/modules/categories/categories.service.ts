@@ -10,9 +10,28 @@ import { escapeRegex, slugify } from '../../common/utils/string.util';
 import { CreateCategoryDto, QueryCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 import { Category, CategoryDocument } from './schemas/categories.schema';
 
+const CATEGORY_LIST_TTL_MS = 5 * 60_000;
+
+type CategoryListResult = {
+  items: unknown[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
 @Injectable()
 export class CategoryService {
+  /** Danh mục ngành rất ít thay đổi nhưng được gọi ở hầu hết các trang: cache 5 phút, xóa khi CUD. */
+  private readonly listCache = new Map<
+    string,
+    { expiresAt: number; value: Promise<CategoryListResult> }
+  >();
+
   constructor(@InjectModel(Category.name) private readonly model: Model<CategoryDocument>) {}
+
+  private invalidateListCache() {
+    this.listCache.clear();
+  }
 
   async create(dto: CreateCategoryDto) {
     const name = dto.name.trim();
@@ -26,28 +45,47 @@ export class CategoryService {
       throw new ConflictException('Tên hoặc slug danh mục đã tồn tại');
     }
 
-    return this.model.create({
+    const created = await this.model.create({
       name,
       slug,
       description: dto.description?.trim(),
     });
+    this.invalidateListCache();
+    return created;
   }
 
-  async findAll(query: QueryCategoryDto) {
+  findAll(query: QueryCategoryDto): Promise<CategoryListResult> {
     const page = query.page || 1;
     const limit = query.limit || 10;
-    const filter: Record<string, unknown> = {};
+    const q = query.q?.trim() || '';
+    const cacheKey = `${page}|${limit}|${q}`;
+    const now = Date.now();
+    const cached = this.listCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) return cached.value;
 
-    if (query.q?.trim()) {
-      const regex = new RegExp(escapeRegex(query.q.trim()), 'i');
+    const filter: Record<string, unknown> = {};
+    if (q) {
+      const regex = new RegExp(escapeRegex(q), 'i');
       filter.$or = [{ name: regex }, { slug: regex }];
     }
 
-    const [items, total] = await Promise.all([
-      this.model.find(filter).sort({ name: 1 }).skip((page - 1) * limit).limit(limit).exec(),
+    const value = Promise.all([
+      this.model
+        .find(filter)
+        .sort({ name: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean()
+        .exec(),
       this.model.countDocuments(filter),
-    ]);
-    return { items, total, page, limit };
+    ])
+      .then(([items, total]) => ({ items, total, page, limit }))
+      .catch((err) => {
+        this.listCache.delete(cacheKey);
+        throw err;
+      });
+    this.listCache.set(cacheKey, { expiresAt: now + CATEGORY_LIST_TTL_MS, value });
+    return value;
   }
 
   async findOne(id: string) {
@@ -74,7 +112,7 @@ export class CategoryService {
       throw new ConflictException('Tên hoặc slug danh mục đã tồn tại');
     }
 
-    return this.model
+    const updated = await this.model
       .findByIdAndUpdate(
         id,
         {
@@ -85,11 +123,14 @@ export class CategoryService {
         { new: true },
       )
       .exec();
+    this.invalidateListCache();
+    return updated;
   }
 
   async remove(id: string) {
     const doc = await this.model.findByIdAndDelete(id).exec();
     if (!doc) throw new NotFoundException('Không tìm thấy danh mục');
+    this.invalidateListCache();
     return { deleted: true };
   }
 }

@@ -376,7 +376,7 @@ export class RecommendationService {
       userFilter._id = { $in: candidateIds };
     }
 
-    const users = await this.userModel
+    const usersPromise = this.userModel
       .find(userFilter)
       .select(
         'email fullName phone avatar isVerified bio skills desiredTitle desiredLevel desiredSalaryMin desiredLocation cvUrl',
@@ -384,16 +384,28 @@ export class RecommendationService {
       .lean()
       .exec();
 
-    if (users.length === 0) return [];
+    const loadProfiles = (ids: Types.ObjectId[]) =>
+      Promise.all([
+        this.educationModel.find({ user: { $in: ids } }).lean().exec(),
+        this.workExperienceModel.find({ user: { $in: ids } }).lean().exec(),
+        this.projectModel.find({ user: { $in: ids } }).lean().exec(),
+        this.courseModel.find({ user: { $in: ids } }).select('user').lean().exec(),
+        this.languageModel.find({ user: { $in: ids } }).select('user').lean().exec(),
+      ]);
 
-    const userObjectIds = users.map((u) => u._id);
-    const [educations, workExperiences, projects, courses, languages] = await Promise.all([
-      this.educationModel.find({ user: { $in: userObjectIds } }).lean().exec(),
-      this.workExperienceModel.find({ user: { $in: userObjectIds } }).lean().exec(),
-      this.projectModel.find({ user: { $in: userObjectIds } }).lean().exec(),
-      this.courseModel.find({ user: { $in: userObjectIds } }).select('user').lean().exec(),
-      this.languageModel.find({ user: { $in: userObjectIds } }).select('user').lean().exec(),
-    ]);
+    // Khi đã biết trước danh sách ứng viên, tải hồ sơ song song với bảng users (1 round-trip thay vì 2).
+    let users: Awaited<typeof usersPromise>;
+    let profileRows: Awaited<ReturnType<typeof loadProfiles>>;
+    if (candidateIds && candidateIds.length > 0) {
+      [users, profileRows] = await Promise.all([usersPromise, loadProfiles(candidateIds)]);
+    } else {
+      users = await usersPromise;
+      if (users.length === 0) return [];
+      profileRows = await loadProfiles(users.map((u) => u._id as Types.ObjectId));
+    }
+
+    if (users.length === 0) return [];
+    const [educations, workExperiences, projects, courses, languages] = profileRows;
 
     const groupByUser = <T extends { user: unknown }>(rows: T[]) => {
       const map = new Map<string, T[]>();
@@ -560,25 +572,27 @@ export class RecommendationService {
   }
 
   async recommendJobsForCandidate(userId: string, page = 1, limit = 10) {
-    const bundles = await this.loadCandidateBundles([new Types.ObjectId(userId)]);
+    // Hồ sơ ứng viên và danh sách việc làm độc lập nhau -> tải song song.
+    const [bundles, jobs] = await Promise.all([
+      this.loadCandidateBundles([new Types.ObjectId(userId)]),
+      this.jobModel
+        .find({
+          status: JobStatus.Approved,
+          $or: [
+            { deadline: { $exists: false } },
+            { deadline: null },
+            { deadline: { $gte: new Date() } },
+          ],
+        })
+        .populate('company', 'name logo address industry')
+        .populate('category', 'name slug')
+        .lean()
+        .exec(),
+    ]);
     if (bundles.length === 0) {
       throw new NotFoundException('Không tìm thấy hồ sơ ứng viên');
     }
     const candidateBundle = bundles[0];
-
-    const jobs = await this.jobModel
-      .find({
-        status: JobStatus.Approved,
-        $or: [
-          { deadline: { $exists: false } },
-          { deadline: null },
-          { deadline: { $gte: new Date() } },
-        ],
-      })
-      .populate('company', 'name logo address industry')
-      .populate('category', 'name slug')
-      .lean()
-      .exec();
 
     const scored = jobs
       .map((job) => ({

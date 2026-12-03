@@ -154,14 +154,40 @@ export class JobService {
     }
 
     const filter = { $and: andConditions };
+    // Gộp populate company/category vào 1 aggregation ($lookup) để chỉ tốn 1 round-trip tới Atlas
+    // thay vì 2 (find rồi mới populate). countDocuments chạy song song trên kết nối khác.
     const [items, total] = await Promise.all([
       this.model
-        .find(filter)
-        .populate('company', 'name logo address industry size')
-        .populate('category', 'name slug')
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
+        .aggregate([
+          { $match: filter },
+          { $sort: { createdAt: -1 } },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          {
+            $lookup: {
+              from: 'companies',
+              localField: 'company',
+              foreignField: '_id',
+              pipeline: [{ $project: { name: 1, logo: 1, address: 1, industry: 1, size: 1 } }],
+              as: 'company',
+            },
+          },
+          {
+            $lookup: {
+              from: 'categories',
+              localField: 'category',
+              foreignField: '_id',
+              pipeline: [{ $project: { name: 1, slug: 1 } }],
+              as: 'category',
+            },
+          },
+          {
+            $addFields: {
+              company: { $ifNull: [{ $first: '$company' }, null] },
+              category: { $ifNull: [{ $first: '$category' }, null] },
+            },
+          },
+        ])
         .exec(),
       this.model.countDocuments(filter),
     ]);

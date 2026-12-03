@@ -27,15 +27,16 @@ interface PopulatedPackageLike {
 export function isProCustomWeightsPackage(pkg?: unknown): boolean {
   if (!pkg || typeof pkg !== 'object') return false;
   const p = pkg as PopulatedPackageLike;
+  // Cờ do Admin đặt tường minh luôn được ưu tiên; heuristic chỉ dùng cho dữ liệu cũ chưa có cờ.
   if (p.allowCustomWeights === true) return true;
+  if (p.allowCustomWeights === false) {
+    return false;
+  }
   if (
     Array.isArray(p.features) &&
     p.features.some((f) => /9\s*tiêu\s*chí|tùy\s*chỉnh\s*đầu\s*điểm/i.test(f))
   ) {
     return true;
-  }
-  if (p.allowCustomWeights === false) {
-    return false;
   }
   return Boolean(
     (p.price ?? 0) >= 1_000_000 ||
@@ -93,12 +94,18 @@ export class RecruiterPremiumService {
     private readonly jobModel?: Model<JobDocument>,
   ) {}
 
-  createPendingOrder(companyId: Types.ObjectId | string, packageId: string, paymentRef: string) {
+  createPendingOrder(
+    companyId: Types.ObjectId | string,
+    packageId: string,
+    paymentRef: string,
+    amount?: number,
+  ) {
     return this.model.create({
       company: new Types.ObjectId(String(companyId)),
       package: new Types.ObjectId(packageId),
       paymentRef,
       paymentStatus: 'pending',
+      ...(typeof amount === 'number' ? { amount } : {}),
     });
   }
 

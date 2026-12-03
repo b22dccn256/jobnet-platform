@@ -24,7 +24,8 @@ export class PremiumPackageService implements OnModuleInit {
 
         const updates: Record<string, unknown> = {};
 
-        if (isHighTier && pkg.allowCustomWeights !== true) {
+        // Chỉ backfill tài liệu cũ chưa từng có cờ; không ghi đè lựa chọn Admin đã chỉnh sửa.
+        if (isHighTier && pkg.allowCustomWeights === undefined) {
           // Backfill legacy Pro package documents created before allowCustomWeights existed
           updates.allowCustomWeights = true;
           updates.allowCandidateSuggestion = true;
