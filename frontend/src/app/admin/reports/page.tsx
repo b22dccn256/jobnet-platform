@@ -104,7 +104,7 @@ export default function AdminReportsPage() {
         </Card>
       ) : (
         <>
-          <div className="sugg-kpi-grid">
+          <div className="sugg-kpi-grid admin-kpi-grid--4">
             <div className="sugg-kpi-card">
               <span className="sugg-kpi-card__icon" style={{ background: '#059669' }}>
                 <DollarCircleOutlined />
