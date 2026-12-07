@@ -71,7 +71,7 @@ export class PaymentService {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  async createVnpayUrl(userId: string, packageId: string, ip: string) {
+  async createVnpayUrl(userId: string, packageId: string, ip: string, bankCode?: string) {
     const company = await this.companyService.findOptionalByUser(userId);
     if (!company) {
       throw new BadRequestException('Vui lòng tạo hồ sơ công ty trước khi mua gói dịch vụ');
@@ -112,6 +112,7 @@ export class PaymentService {
         mode: 'mock',
         paymentRef,
         amount: pkg.price,
+        packageName: pkg.name,
         paymentUrl: `${returnUrl}?${mockQuery}`,
       };
     }
@@ -130,6 +131,7 @@ export class PaymentService {
       vnp_ReturnUrl: returnUrl,
       vnp_IpAddr: clientIp,
       vnp_CreateDate: this.formatVnpayDate(new Date()),
+      ...(bankCode?.trim() ? { vnp_BankCode: bankCode.trim() } : {}),
     };
 
     const { query } = this.signParams(params, hashSecret);
@@ -137,6 +139,7 @@ export class PaymentService {
       mode: 'vnpay',
       paymentRef,
       amount: pkg.price,
+      packageName: pkg.name,
       paymentUrl: `${vnpUrl}?${query}`,
     };
   }

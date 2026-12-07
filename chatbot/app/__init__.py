@@ -17,6 +17,10 @@ def create_app() -> Flask:
     from .routes.chat import bp as chat_bp
     app.register_blueprint(chat_bp)
 
+    @app.get("/")
+    def index():
+        return {"service": "jobnet-chatbot", "status": "ok", "endpoints": ["/health", "/chat"]}
+
     @app.get("/health")
     def health():
         return {"status": "ok"}

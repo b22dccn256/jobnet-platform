@@ -1,12 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { Button, Card, Input, Space, Tag, message } from 'antd';
-import { RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Card, Input, Popconfirm, Space, Tag, message, type InputRef } from 'antd';
+import { DeleteOutlined, RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
+import { useSelector } from 'react-redux';
 import JobCardItem from '@/components/common/JobCardItem';
+import ChatFormattedText from '@/components/common/ChatFormattedText';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { chatbotService, type ChatTurn } from '@/services/chatbot.service';
+import type { RootState } from '@/store';
 import type { Job } from '@/types';
 
 interface MessageBlock extends ChatTurn {
@@ -14,24 +17,62 @@ interface MessageBlock extends ChatTurn {
 }
 
 export default function ChatbotPage() {
-  const { tr } = useLanguage();
+  const { lang, tr } = useLanguage();
   const samplePrompts = [
+    tr(
+      'Phân tích hồ sơ CV của tôi và gợi ý cách tăng điểm trên thang 105đ',
+      'Analyze my CV profile and suggest how to boost my 105pt match score',
+    ),
     tr(
       'Tìm việc Junior NestJS hoặc TypeScript tại Hà Nội lương từ 15 triệu',
       'Junior NestJS or TypeScript jobs in Hanoi from 15M VND',
     ),
+    tr(
+      'Tư vấn mặt bằng lương thị trường và kỹ năng IT đang được tuyển nhiều',
+      'Advise on market salary ranges and most in-demand IT skills',
+    ),
     tr('Có việc làm React / Next.js làm remote không?', 'Any remote React / Next.js positions?'),
-    tr('Tìm việc Python dữ liệu hoặc AI tại Hồ Chí Minh', 'Python Data or AI jobs in Ho Chi Minh City'),
   ];
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<MessageBlock[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<InputRef>(null);
+  const accessToken = useSelector((state: RootState) => state.auth.accessToken);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [messages, loading]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+    chatbotService
+      .getHistory()
+      .then((res) => {
+        if (!cancelled && res.items?.length) {
+          setMessages(
+            res.items.map((item) => ({
+              role: item.role,
+              content: item.content,
+              jobs: item.jobs || [],
+            })),
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken]);
 
   const greetingMessage: MessageBlock = {
     role: 'assistant',
     content: tr(
-      'Xin chào! Tôi là trợ lý AI của JobNet (LLaMA 3.3 – Groq). Bạn hãy mô tả công việc, kỹ năng, địa điểm hoặc mức lương mong muốn bằng câu tự nhiên nhé!',
-      'Hello! I am JobNet AI Assistant (LLaMA 3.3 – Groq). Describe your desired job title, skills, location, or salary naturally!',
+      'Xin chào! Tôi là Chuyên gia Tư vấn AI của JobNet. Tôi có thể phân tích hồ sơ CV & điểm phù hợp 105đ của bạn, tìm việc theo ngữ cảnh nhiều lượt, tư vấn mức lương thị trường và hướng dẫn phỏng vấn!',
+      'Hello! I am JobNet AI Career Advisor. I can analyze your CV & 105-point match score, search jobs across multi-turn chats, benchmark market salaries, and help you prepare for interviews!',
     ),
   };
 
@@ -48,7 +89,7 @@ export default function ChatbotPage() {
 
     try {
       setLoading(true);
-      const res = await chatbotService.chat(trimmed, historyPayload);
+      const res = await chatbotService.chat(trimmed, historyPayload, lang);
       setMessages((prev) => [
         ...prev,
         {
@@ -75,6 +116,7 @@ export default function ChatbotPage() {
       ]);
     } finally {
       setLoading(false);
+      window.setTimeout(() => inputRef.current?.focus(), 0);
     }
   };
 
@@ -92,6 +134,20 @@ export default function ChatbotPage() {
             )}
           </p>
         </div>
+        {accessToken && messages.length > 0 && (
+          <Popconfirm
+            title={tr('Xóa toàn bộ lịch sử trò chuyện?', 'Clear chat history?')}
+            onConfirm={async () => {
+              await chatbotService.clearHistory();
+              setMessages([]);
+              message.success(tr('Đã xóa lịch sử trò chuyện', 'Chat history cleared'));
+            }}
+          >
+            <Button icon={<DeleteOutlined />} size="small">
+              {tr('Xóa lịch sử', 'Clear history')}
+            </Button>
+          </Popconfirm>
+        )}
       </div>
 
       <Card style={{ borderRadius: 16 }}>
@@ -119,6 +175,7 @@ export default function ChatbotPage() {
         </div>
 
         <div
+          ref={listRef}
           style={{
             minHeight: 340,
             maxHeight: 520,
@@ -164,7 +221,7 @@ export default function ChatbotPage() {
                     </>
                   )}
                 </strong>
-                {m.content}
+                {m.role === 'assistant' ? <ChatFormattedText content={m.content} /> : m.content}
               </div>
 
               {m.jobs && m.jobs.length > 0 && (
@@ -180,12 +237,13 @@ export default function ChatbotPage() {
 
         <div style={{ display: 'flex', gap: 10 }}>
           <Input
+            ref={inputRef}
             size="large"
             placeholder={tr('Nhập nhu cầu tìm việc của bạn...', 'Describe the job you are looking for...')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onPressEnter={() => sendPrompt(input)}
-            disabled={loading}
+            readOnly={loading}
           />
           <Button
             type="primary"

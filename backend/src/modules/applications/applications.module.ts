@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { CompanyModule } from '../companies/companies.module';
 import { JobModule } from '../jobs/jobs.module';
 import { MailModule } from '../mail/mail.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ApplicationController } from './applications.controller';
 import { ApplicationService } from './applications.service';
 import { Application, ApplicationSchema } from './schemas/applications.schema';
@@ -13,6 +14,7 @@ import { Application, ApplicationSchema } from './schemas/applications.schema';
     JobModule,
     CompanyModule,
     MailModule,
+    NotificationsModule,
   ],
   controllers: [ApplicationController],
   providers: [ApplicationService],

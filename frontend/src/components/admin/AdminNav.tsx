@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Tag } from 'antd';
 import {
+  AppstoreOutlined,
   AuditOutlined,
   BarChartOutlined,
   CrownOutlined,
@@ -15,6 +16,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 const ITEMS = [
   { href: '/admin/reports', vi: 'Báo cáo & Doanh thu', en: 'Reports & Revenue', icon: <BarChartOutlined /> },
   { href: '/admin/jobs-moderation', vi: 'Kiểm duyệt tin đăng', en: 'Job Moderation', icon: <AuditOutlined /> },
+  { href: '/admin/categories', vi: 'Danh mục việc làm', en: 'Job Categories', icon: <AppstoreOutlined /> },
   { href: '/admin/users', vi: 'Người dùng & Phân quyền', en: 'Users & Roles', icon: <TeamOutlined /> },
   { href: '/admin/packages', vi: 'Gói dịch vụ Premium', en: 'Premium Packages', icon: <CrownOutlined /> },
 ];

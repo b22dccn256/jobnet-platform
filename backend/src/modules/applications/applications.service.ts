@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -15,6 +16,7 @@ import { AuthUserPayload } from '../../common/interfaces/auth-user.interface';
 import { CompanyService } from '../companies/companies.service';
 import { Job, JobDocument } from '../jobs/schemas/jobs.schema';
 import { MailService } from '../mail/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   CreateApplicationDto,
   QueryApplicationDto,
@@ -31,6 +33,7 @@ export class ApplicationService {
     @InjectModel(Job.name) private readonly jobModel: Model<JobDocument>,
     private readonly companyService: CompanyService,
     private readonly mailService: MailService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async apply(userId: string, dto: CreateApplicationDto) {
@@ -51,7 +54,7 @@ export class ApplicationService {
       throw new ConflictException('Bạn đã ứng tuyển công việc này rồi');
     }
 
-    return this.model.create({
+    const created = await this.model.create({
       job: jobObjectId,
       user: userObjectId,
       cvUrl: dto.cvUrl,
@@ -59,6 +62,24 @@ export class ApplicationService {
       status: ApplicationStatus.Applied,
       appliedAt: new Date(),
     });
+
+    if (this.notificationsService && job.company) {
+      const company = await this.companyService.findOne(String(job.company)).catch(() => null);
+      const employerUserId = (company as { user?: Types.ObjectId } | null)?.user;
+      if (employerUserId) {
+        await this.notificationsService.createInApp({
+          userId: employerUserId,
+          type: 'application_received',
+          title: 'Có ứng viên mới ứng tuyển',
+          titleEn: 'New application received',
+          message: `Tin "${job.title}" vừa nhận được một hồ sơ ứng tuyển mới.`,
+          messageEn: `Your job "${job.title}" just received a new application.`,
+          link: '/employer/candidates',
+        });
+      }
+    }
+
+    return created;
   }
 
   async findMyApplications(userId: string, query: QueryApplicationDto) {
@@ -197,24 +218,35 @@ export class ApplicationService {
       .populate('user', 'fullName email')
       .exec();
 
-    if (dto.notifyByEmail) {
-      const candidate = doc.user as unknown as { email?: string; fullName?: string };
-      const job = doc.job as unknown as { title?: string; company?: { name?: string } };
-      if (candidate?.email) {
-        const companyName = job?.company?.name || 'Nhà tuyển dụng';
-        const jobTitle = job?.title || 'Vị trí tuyển dụng';
-        const noteHtml = dto.note ? `<p>Ghi chú từ nhà tuyển dụng: ${dto.note}</p>` : '';
-        try {
-          await this.mailService.send(
-            candidate.email,
-            `JobNet – Cập nhật trạng thái ứng tuyển: ${jobTitle}`,
-            `<p>Xin chào <strong>${candidate.fullName || 'Ứng viên'}</strong>,</p>
-             <p>Hồ sơ ứng tuyển của bạn cho vị trí <strong>${jobTitle}</strong> tại <strong>${companyName}</strong> đã được cập nhật sang trạng thái: <strong>${dto.status}</strong>.</p>
-             ${noteHtml}`,
-          );
-        } catch (error) {
-          this.logger.warn(`Failed to send application status email: ${(error as Error).message}`);
-        }
+    const candidateObj = doc.user as unknown as { _id?: Types.ObjectId; email?: string; fullName?: string };
+    const jobObj = doc.job as unknown as { title?: string; company?: { name?: string } };
+    const companyName = jobObj?.company?.name || 'Nhà tuyển dụng';
+    const jobTitle = jobObj?.title || 'Vị trí tuyển dụng';
+
+    if (candidateObj?._id && this.notificationsService) {
+      await this.notificationsService.createInApp({
+        userId: candidateObj._id,
+        type: 'application_status',
+        title: `Cập nhật hồ sơ: ${jobTitle}`,
+        titleEn: `Application update: ${jobTitle}`,
+        message: `Trạng thái ứng tuyển tại ${companyName} đã chuyển sang "${dto.status}".`,
+        messageEn: `Your application status at ${companyName} changed to "${dto.status}".`,
+        link: '/applied',
+      });
+    }
+
+    if (dto.notifyByEmail && candidateObj?.email) {
+      const noteHtml = dto.note ? `<p>Ghi chú từ nhà tuyển dụng: ${dto.note}</p>` : '';
+      try {
+        await this.mailService.send(
+          candidateObj.email,
+          `JobNet – Cập nhật trạng thái ứng tuyển: ${jobTitle}`,
+          `<p>Xin chào <strong>${candidateObj.fullName || 'Ứng viên'}</strong>,</p>
+           <p>Hồ sơ ứng tuyển của bạn cho vị trí <strong>${jobTitle}</strong> tại <strong>${companyName}</strong> đã được cập nhật sang trạng thái: <strong>${dto.status}</strong>.</p>
+           ${noteHtml}`,
+        );
+      } catch (error) {
+        this.logger.warn(`Failed to send application status email: ${(error as Error).message}`);
       }
     }
 

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import AdminNav from '@/components/admin/AdminNav';
 import { getErrorMessage } from '@/lib/error';
 import { formatSalary } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -42,9 +41,7 @@ export default function AdminJobsModerationPage() {
   });
 
   return (
-    <div className="container section">
-      <AdminNav />
-
+    <>
       <div className="section__head">
         <div>
           <h1 className="section__title">{tr('Kiểm duyệt tin tuyển dụng', 'Job Postings Moderation')}</h1>
@@ -162,6 +159,6 @@ export default function AdminJobsModerationPage() {
           </Button>
         </Form>
       </Modal>
-    </div>
+    </>
   );
 }

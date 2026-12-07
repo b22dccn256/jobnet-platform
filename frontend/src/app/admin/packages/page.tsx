@@ -19,7 +19,6 @@ import {
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import AdminNav from '@/components/admin/AdminNav';
 import { getErrorMessage } from '@/lib/error';
 import {
   isCandidateSuggestionPackage,
@@ -177,9 +176,7 @@ export default function AdminPackagesPage() {
   });
 
   return (
-    <div className="container section">
-      <AdminNav />
-
+    <>
       <div className="section__head" style={{ marginBottom: 16 }}>
         <div>
           <h1 className="section__title">{tr('Quản lý gói dịch vụ Premium', 'Manage Premium Packages')}</h1>
@@ -437,6 +434,6 @@ export default function AdminPackagesPage() {
         </Form>
       </Modal>
       )}
-    </div>
+    </>
   );
 }

@@ -35,4 +35,9 @@ export class ChatRequestDto {
   @ValidateNested({ each: true })
   @Type(() => ChatHistoryItemDto)
   history?: ChatHistoryItemDto[];
+
+  @ApiPropertyOptional({ enum: ['VI', 'EN'] })
+  @IsOptional()
+  @IsIn(['VI', 'EN'])
+  lang?: 'VI' | 'EN';
 }

@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -16,6 +17,7 @@ import {
   RecruiterPremium,
   RecruiterPremiumDocument,
 } from '../recruiter-premium/schemas/recruiter-premium.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 import { SearchService } from '../search/search.service';
 import { User, UserDocument } from '../users/schemas/users.schema';
 import {
@@ -38,6 +40,7 @@ export class AdminService {
     @InjectModel(RecruiterPremium.name)
     private readonly premiumOrderModel: Model<RecruiterPremiumDocument>,
     private readonly searchService: SearchService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listUsers(query: AdminUsersQueryDto) {
@@ -126,11 +129,28 @@ export class AdminService {
         },
         { new: true },
       )
-      .populate('company', 'name logo address')
+      .populate('company', 'name logo address user')
       .populate('category', 'name slug')
       .exec();
 
     if (!updated) throw new NotFoundException('Không tìm thấy tin tuyển dụng');
+
+    const employerUserId = (updated.company as unknown as { user?: unknown })?.user;
+    if (employerUserId && this.notificationsService) {
+      await this.notificationsService.createInApp({
+        userId: String(employerUserId),
+        type: 'job_moderated',
+        title: dto.approve ? 'Tin tuyển dụng đã được duyệt' : 'Tin tuyển dụng bị từ chối',
+        titleEn: dto.approve ? 'Job posting approved' : 'Job posting rejected',
+        message: dto.approve
+          ? `Tin "${updated.title}" đã hiển thị công khai trên JobNet.`
+          : `Tin "${updated.title}" cần chỉnh sửa: ${dto.reason?.trim() || ''}`,
+        messageEn: dto.approve
+          ? `Your job "${updated.title}" is now live on JobNet.`
+          : `Your job "${updated.title}" was rejected: ${dto.reason?.trim() || ''}`,
+        link: '/employer/jobs',
+      });
+    }
 
     try {
       if (dto.approve) {

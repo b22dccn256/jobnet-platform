@@ -59,4 +59,18 @@ export class AuthController {
   ) {
     return this.auth.changePassword(user.userId, dto);
   }
+
+  @Post('send-verification')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Gửi email xác thực tài khoản (tùy chọn)' })
+  sendVerification(@CurrentUser() user: AuthUserPayload) {
+    return this.auth.sendVerificationEmail(user.userId);
+  }
+
+  @Post('verify-email')
+  @ApiOperation({ summary: 'Xác thực email bằng token' })
+  verifyEmail(@Body('token') token: string) {
+    return this.auth.verifyEmail(token);
+  }
 }

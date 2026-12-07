@@ -285,10 +285,23 @@ function DestinationPageSkeleton({ targetPath }: { targetPath: string }) {
   );
 }
 
+function isSamePersistentWorkspace(currentPath: string, nextPath: string): boolean {
+  if (currentPath.startsWith('/employer/') && nextPath.startsWith('/employer/')) {
+    return true;
+  }
+  if (currentPath.startsWith('/admin/') && nextPath.startsWith('/admin/')) {
+    return true;
+  }
+  return false;
+}
+
 export function RouteMainShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const pendingPath = usePendingPath();
-  const showDestinationSkeleton = Boolean(pendingPath && pendingPath !== pathname);
+  const sameWorkspace = Boolean(pendingPath && isSamePersistentWorkspace(pathname, pendingPath));
+  const showDestinationSkeleton = Boolean(
+    pendingPath && pendingPath !== pathname && !sameWorkspace,
+  );
 
   return (
     <main className="site-main">

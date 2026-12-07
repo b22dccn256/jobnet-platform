@@ -127,4 +127,40 @@ export class AuthService {
 
     return { success: true, message: 'Đổi mật khẩu thành công.' };
   }
+
+  async sendVerificationEmail(userId: string) {
+    const user = await this.users.findOne(userId);
+    if (user.isVerified) {
+      return { alreadyVerified: true, message: 'Email đã được xác thực trước đó.' };
+    }
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await this.users.setVerificationToken(String(user._id), hashedToken, expires);
+
+    const frontendUrl = this.cfg.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const verifyUrl = `${frontendUrl}/verify-email?token=${rawToken}`;
+    await this.mail.send(
+      user.email,
+      'JobNet – Xác thực địa chỉ email tài khoản',
+      `<p>Xin chào <strong>${user.fullName || user.email}</strong>,</p>
+       <p>Nhấn vào liên kết dưới đây để xác thực email tài khoản JobNet (hiệu lực 24 giờ):</p>
+       <p><a href="${verifyUrl}">${verifyUrl}</a></p>`,
+    );
+
+    return { alreadyVerified: false, message: 'Đã gửi liên kết xác thực tới email của bạn.' };
+  }
+
+  async verifyEmail(token: string) {
+    if (!token?.trim()) {
+      throw new BadRequestException('Thiếu mã xác thực.');
+    }
+    const hashedToken = crypto.createHash('sha256').update(token.trim()).digest('hex');
+    const user = await this.users.findByVerificationToken(hashedToken);
+    if (!user) {
+      throw new BadRequestException('Liên kết xác thực không hợp lệ hoặc đã hết hạn.');
+    }
+    await this.users.markEmailVerified(String(user._id));
+    return { success: true, message: 'Xác thực email thành công!' };
+  }
 }

@@ -13,7 +13,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDispatch } from 'react-redux';
 import SmartAvatar from '@/components/common/SmartAvatar';
-import EmployerNav from '@/components/employer/EmployerNav';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
@@ -75,9 +74,7 @@ export default function EmployerDashboardPage() {
   });
 
   return (
-    <div className="container section">
-      <EmployerNav />
-
+    <>
       <div className="section__head">
         <div>
           <h1 className="section__title">{tr('Bảng điều khiển Nhà tuyển dụng', 'Employer Dashboard')}</h1>
@@ -262,6 +259,6 @@ export default function EmployerDashboardPage() {
           </Form>
         )}
       </Card>
-    </div>
+    </>
   );
 }

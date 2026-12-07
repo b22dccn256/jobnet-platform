@@ -14,6 +14,15 @@ export interface ChatResponse {
 }
 
 export const chatbotService = {
-  chat: (message: string, history: ChatTurn[] = []) =>
-    api.post<ChatResponse>('/chatbot/chat', { message, history }).then((res) => res.data),
+  chat: (message: string, history: ChatTurn[] = [], lang?: 'VI' | 'EN') =>
+    api.post<ChatResponse>('/chatbot/chat', { message, history, lang }).then((res) => res.data),
+
+  getHistory: () =>
+    api
+      .get<{ items: Array<{ role: 'user' | 'assistant'; content: string; jobs?: Job[] }> }>(
+        '/chatbot/history',
+      )
+      .then((res) => res.data),
+
+  clearHistory: () => api.delete<{ cleared: boolean }>('/chatbot/history').then((res) => res.data),
 };

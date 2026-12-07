@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { Card, Input, Select, Switch, Table, message } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import AdminNav from '@/components/admin/AdminNav';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -49,9 +48,7 @@ export default function AdminUsersPage() {
   });
 
   return (
-    <div className="container section">
-      <AdminNav />
-
+    <>
       <div className="section__head">
         <div>
           <h1 className="section__title">{tr('Quản lý người dùng & Phân quyền', 'Users & Role Management')}</h1>
@@ -141,6 +138,6 @@ export default function AdminUsersPage() {
           ]}
         />
       </Card>
-    </div>
+    </>
   );
 }

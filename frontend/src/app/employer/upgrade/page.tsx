@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { Button, Card, Space, Table, Tag, message } from 'antd';
 import {
   CheckCircleFilled,
@@ -9,7 +10,6 @@ import {
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import EmployerNav from '@/components/employer/EmployerNav';
 import { getErrorMessage } from '@/lib/error';
 import { isCandidateSuggestionPackage, isProCustomWeightsPackage } from '@/lib/package-tier';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -18,6 +18,7 @@ import type { PremiumPackage, RecruiterPremium } from '@/types';
 
 export default function EmployerUpgradePage() {
   const { lang, tr } = useLanguage();
+  const router = useRouter();
   const { data: packages } = useQuery({
     queryKey: ['premiumPackages'],
     queryFn: () => employerService.getPackages(),
@@ -34,8 +35,17 @@ export default function EmployerUpgradePage() {
   });
 
   const payMutation = useMutation({
-    mutationFn: employerService.createVnpayUrl,
+    mutationFn: (packageId: string) => employerService.createVnpayUrl(packageId),
     onSuccess: (res) => {
+      if (res.mode === 'mock') {
+        const qs = new URLSearchParams({
+          ref: res.paymentRef,
+          amount: String(res.amount),
+          pkg: res.packageName || 'Premium',
+        }).toString();
+        router.push(`/employer/payment/checkout?${qs}`);
+        return;
+      }
       window.location.href = res.paymentUrl;
     },
     onError: (err) => message.error(getErrorMessage(err, tr('Không thể khởi tạo thanh toán VNPay', 'Could not initiate VNPay payment'))),
@@ -50,9 +60,7 @@ export default function EmployerUpgradePage() {
   const displayEndAt = activeSub?.latestEndAt || activeSub?.subscription?.endAt;
 
   return (
-    <div className="container section">
-      <EmployerNav />
-
+    <>
       <div className="section__head">
         <div>
           <h1 className="section__title">{tr('Nâng cấp gói dịch vụ Nhà tuyển dụng', 'Upgrade Employer Plan')}</h1>
@@ -266,6 +274,6 @@ export default function EmployerUpgradePage() {
           />
         </Card>
       )}
-    </div>
+    </>
   );
 }

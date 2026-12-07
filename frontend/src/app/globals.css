@@ -4004,7 +4004,7 @@ button {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
 .landing-save-btn:hover,
@@ -4135,7 +4135,7 @@ button {
   text-align: left;
   font-size: 12px;
   color: var(--color-text-2);
-  transition: all 0.15s ease;
+  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
 .landing-profile-tab.is-active {
@@ -4187,7 +4187,7 @@ button {
   font-size: 12px;
   cursor: pointer;
   text-align: left;
-  transition: all 0.15s ease;
+  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
 .landing-ai-chip.is-active,
@@ -4458,9 +4458,9 @@ button {
     grid-template-columns: 256px minmax(0, 1fr);
     gap: 24px;
     align-items: start;
+    transition: grid-template-columns 220ms var(--ease-in-out);
   }
 
-  .container.section:has(.emp-subnav:has(.is-collapsed)),
   .container.section:has(.emp-subnav.is-collapsed) {
     grid-template-columns: 76px minmax(0, 1fr);
   }
@@ -4484,6 +4484,12 @@ button {
     border: 1px solid var(--color-border);
     border-radius: 16px;
     box-shadow: var(--shadow-xs);
+    overflow: hidden;
+    transition: padding 220ms var(--ease-in-out), box-shadow 200ms var(--ease-out);
+  }
+
+  .container.section:has(.emp-subnav.is-collapsed) > .emp-subnav {
+    padding: 14px 10px;
   }
 
   .emp-subnav__header {
@@ -4492,6 +4498,7 @@ button {
     justify-content: space-between;
     padding: 0 6px 8px;
     border-bottom: 1px solid var(--color-border);
+    min-height: 32px;
   }
 
   .emp-subnav.is-collapsed .emp-subnav__header {
@@ -4505,6 +4512,7 @@ button {
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--color-muted);
+    white-space: nowrap;
   }
 
   .container.section:has(.emp-subnav) .emp-subnav__links {
@@ -4519,6 +4527,8 @@ button {
     justify-content: flex-start;
     padding: 10px 12px;
     border-radius: 10px;
+    white-space: nowrap;
+    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out), padding 220ms var(--ease-in-out);
   }
 
   .emp-subnav.is-collapsed .emp-subnav__links .site-nav__link {
@@ -4530,5 +4540,119 @@ button {
     display: block;
     padding-top: 10px;
     border-top: 1px solid var(--color-border);
+  }
+}
+
+/* ==========================================================================
+   Site-Wide Motion & Interaction Polish (compositor-only, token-driven)
+   ========================================================================== */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.site-main > .container:not(:has(.emp-subnav)),
+.site-main > .cv-studio,
+.site-main > .auth-shell {
+  animation: page-enter 220ms var(--ease-out) both;
+}
+
+.workspace-content {
+  min-width: 0;
+}
+
+.landing-score-panel,
+.landing-ai-chatbox,
+.cv-card,
+.sugg-cand-card,
+.emp-cand-card {
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+/* Tactile press feedback on interactive controls */
+.ant-btn:not(:disabled),
+.site-nav__link,
+.header-lang button,
+.cv-hero__ghost-btn,
+.cv-hero__status-pill,
+.cv-card__icon-btn,
+.cv-subnav__pill,
+.landing-save-btn,
+.landing-profile-tab,
+.landing-ai-chip {
+  transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.ant-btn:active:not(:disabled),
+.site-nav__link:active,
+.header-lang button:active,
+.cv-hero__ghost-btn:active,
+.cv-hero__status-pill:active,
+.cv-card__icon-btn:active,
+.cv-subnav__pill:active,
+.landing-save-btn:active,
+.landing-profile-tab:active,
+.landing-ai-chip:active {
+  transform: scale(0.97);
+}
+
+/* Hover lift strictly gated to fine pointer devices */
+@media (hover: hover) and (pointer: fine) {
+  .job-card:hover,
+  .company-card:hover,
+  .cat-pill:hover,
+  .feature-card:hover,
+  .pricing-card:hover,
+  .sugg-cand-card:hover,
+  .emp-cand-card:hover,
+  .sugg-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+  }
+
+  .landing-job-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Smooth Ant Design modal, drawer & popover curves */
+.ant-modal .ant-modal-content {
+  transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+.ant-drawer .ant-drawer-content-wrapper {
+  transition: transform 280ms var(--ease-drawer) !important;
+}
+
+.ant-popover .ant-popover-inner,
+.ant-dropdown .ant-dropdown-menu {
+  animation: panel-enter 160ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

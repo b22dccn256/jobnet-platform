@@ -26,7 +26,6 @@ import {
   UserSwitchOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import EmployerNav from '@/components/employer/EmployerNav';
 import CandidateOverviewModal from '@/components/employer/CandidateOverviewModal';
 import ScoringWeightStudioDrawer from '@/components/employer/ScoringWeightStudioDrawer';
 import SmartAvatar from '@/components/common/SmartAvatar';
@@ -192,9 +191,7 @@ export default function EmployerSuggestionsPage() {
   };
 
   return (
-    <div className="container section">
-      <EmployerNav />
-
+    <>
       <div className="section__head" style={{ marginBottom: 18 }}>
         <div>
           <h1 className="section__title">{tr('Gợi ý ứng viên theo công việc', 'Candidate Suggestions by Job')}</h1>
@@ -522,6 +519,6 @@ export default function EmployerSuggestionsPage() {
         candidateId={selectedCandidateId}
         onClose={() => setSelectedCandidateId(null)}
       />
-    </div>
+    </>
   );
 }

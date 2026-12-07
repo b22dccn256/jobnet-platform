@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { Card, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import EmployerNav from '@/components/employer/EmployerNav';
 import JobEditorForm from '@/components/employer/JobEditorForm';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -32,8 +31,7 @@ export default function EmployerEditJobPage({ params }: { params: { id: string }
   });
 
   return (
-    <div className="container section">
-      <EmployerNav />
+    <>
       <h1 className="section__title" style={{ marginBottom: 16 }}>
         {tr('Chỉnh sửa tin tuyển dụng', 'Edit Job Posting')}
       </h1>
@@ -46,6 +44,6 @@ export default function EmployerEditJobPage({ params }: { params: { id: string }
           onSubmit={(payload) => updateMutation.mutate(payload)}
         />
       )}
-    </div>
+    </>
   );
 }

@@ -177,20 +177,44 @@ export class RecommendationService {
   private calculateTotalExperienceYears(
     experiences: CandidateProfileBundle['workExperiences'],
   ): number {
-    let totalMonths = 0;
+    let fallbackMonths = 0;
+    const intervals: Array<{ start: number; end: number }> = [];
     const now = Date.now();
+
     for (const exp of experiences) {
       if (!exp.startDate) {
-        totalMonths += 6;
+        fallbackMonths += 6;
         continue;
       }
       const start = new Date(exp.startDate).getTime();
       const end = exp.endDate ? new Date(exp.endDate).getTime() : now;
       if (!Number.isNaN(start) && !Number.isNaN(end) && end >= start) {
-        totalMonths += Math.max(1, (end - start) / (1000 * 60 * 60 * 24 * 30.4375));
+        intervals.push({ start, end });
       }
     }
-    return totalMonths / 12;
+
+    if (intervals.length === 0) {
+      return fallbackMonths / 12;
+    }
+
+    intervals.sort((a, b) => a.start - b.start || a.end - b.end);
+    const merged: Array<{ start: number; end: number }> = [{ ...intervals[0] }];
+    for (let i = 1; i < intervals.length; i += 1) {
+      const prev = merged[merged.length - 1];
+      const cur = intervals[i];
+      if (cur.start <= prev.end) {
+        prev.end = Math.max(prev.end, cur.end);
+      } else {
+        merged.push({ ...cur });
+      }
+    }
+
+    const msPerMonth = 1000 * 60 * 60 * 24 * 30.4375;
+    const mergedMonths = merged.reduce(
+      (sum, span) => sum + Math.max(1, (span.end - span.start) / msPerMonth),
+      0,
+    );
+    return (mergedMonths + fallbackMonths) / 12;
   }
 
   /**

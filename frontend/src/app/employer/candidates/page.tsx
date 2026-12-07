@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   Modal,
-  Radio,
   Select,
   Space,
   Skeleton,
@@ -19,12 +18,10 @@ import {
   ArrowRightOutlined,
   CalendarOutlined,
   EnvironmentOutlined,
-  FilterOutlined,
   MailOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import EmployerNav from '@/components/employer/EmployerNav';
 import CandidateOverviewModal from '@/components/employer/CandidateOverviewModal';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
@@ -33,7 +30,7 @@ import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 import { employerService } from '@/services/employer.service';
 import { jobsService } from '@/services/jobs.service';
-import type { ApplicationStatus, JobLevel, User } from '@/types';
+import type { ApplicationStatus, User } from '@/types';
 
 const STATUS_OPTIONS: Array<{ value: ApplicationStatus; vi: string; en: string; color: string }> = [
   { value: 'applied', vi: 'Mới ứng tuyển', en: 'Applied', color: 'blue' },
@@ -48,7 +45,6 @@ export default function EmployerCandidatesPage() {
   const queryClient = useQueryClient();
   const [selectedJob, setSelectedJob] = useState<string | undefined>(undefined);
   const [keyword, setKeyword] = useState('');
-  const [levelFilter, setLevelFilter] = useState<JobLevel | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | 'all'>('all');
   const [previewCandidate, setPreviewCandidate] = useState<{
     id: string;
@@ -90,7 +86,6 @@ export default function EmployerCandidatesPage() {
     return raw.filter((app) => {
       const u = typeof app.user === 'object' ? (app.user as User) : null;
       if (statusFilter !== 'all' && app.status !== statusFilter) return false;
-      if (levelFilter !== 'all' && u?.desiredLevel !== levelFilter) return false;
       if (keyword.trim()) {
         const q = keyword.trim().toLowerCase();
         const hay = `${u?.fullName || ''} ${u?.email || ''} ${u?.desiredTitle || ''}`.toLowerCase();
@@ -98,12 +93,10 @@ export default function EmployerCandidatesPage() {
       }
       return true;
     });
-  }, [data?.items, keyword, levelFilter, statusFilter]);
+  }, [data?.items, keyword, statusFilter]);
 
   return (
-    <div className="container section">
-      <EmployerNav />
-
+    <>
       <div className="section__head" style={{ marginBottom: 16 }}>
         <div>
           <h1 className="section__title">{tr('Quản lý hồ sơ ứng viên ứng tuyển', 'Manage Job Applications')}</h1>
@@ -153,27 +146,8 @@ export default function EmployerCandidatesPage() {
         </div>
       </Card>
 
-      <div className="emp-cand-layout">
-        {/* Left filter sidebar matching Hình 3.12 */}
-        <aside className="cv-card emp-cand-sidebar">
-          <div style={{ fontWeight: 700, marginBottom: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
-            <FilterOutlined style={{ color: '#2563eb' }} /> {tr('Trình độ ứng viên', 'Candidate level')}
-          </div>
-          <Radio.Group
-            value={levelFilter}
-            onChange={(e) => setLevelFilter(e.target.value)}
-            style={{ display: 'grid', gap: 10 }}
-          >
-            <Radio value="all">{tr('Tất cả trình độ', 'All levels')}</Radio>
-            <Radio value="intern">{tr('Thực tập sinh (Intern)', 'Intern')}</Radio>
-            <Radio value="junior">Junior</Radio>
-            <Radio value="middle">Middle</Radio>
-            <Radio value="senior">Senior</Radio>
-          </Radio.Group>
-        </aside>
-
-        {/* Candidate cards list */}
-        <div className="emp-cand-list">
+      {/* Candidate cards list */}
+      <div className="emp-cand-list">
           {isLoading ? (
             <Card>
               <Skeleton active avatar paragraph={{ rows: 3 }} />
@@ -254,7 +228,6 @@ export default function EmployerCandidatesPage() {
               );
             })
           )}
-        </div>
       </div>
 
       {/* Candidate Overview Modal matching Hình 3.13 */}
@@ -305,6 +278,6 @@ export default function EmployerCandidatesPage() {
           </Button>
         </Form>
       </Modal>
-    </div>
+    </>
   );
 }

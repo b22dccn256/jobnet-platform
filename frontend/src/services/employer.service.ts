@@ -39,12 +39,15 @@ export const employerService = {
   getMyPremiumOrders: () =>
     api.get<PaginatedResponse<RecruiterPremium>>('/recruiter-premium/me').then((res) => res.data),
 
-  createVnpayUrl: (packageId: string) =>
+  createVnpayUrl: (packageId: string, bankCode?: string) =>
     api
-      .post<{ mode: string; paymentRef: string; amount: number; paymentUrl: string }>(
-        '/payments/vnpay/create',
-        { packageId },
-      )
+      .post<{
+        mode: string;
+        paymentRef: string;
+        amount: number;
+        packageName?: string;
+        paymentUrl: string;
+      }>('/payments/vnpay/create', { packageId, bankCode })
       .then((res) => res.data),
 
   verifyVnpayReturn: (params: Record<string, string>) =>

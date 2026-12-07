@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { Button, Card, Popconfirm, Space, Table, Tag, Tooltip, message } from 'antd';
 import { CrownOutlined, FileAddOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import EmployerNav from '@/components/employer/EmployerNav';
 import { formatSalary } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { employerService } from '@/services/employer.service';
@@ -55,9 +54,7 @@ export default function EmployerJobsPage() {
     (activeSub?.active ? activeSub.subscription?.remainingPosts ?? 0 : 2);
 
   return (
-    <div className="container section">
-      <EmployerNav />
-
+    <>
       <div className="section__head">
         <div>
           <h1 className="section__title">{tr('Quản lý tin tuyển dụng', 'Manage Job Postings')}</h1>
@@ -152,6 +149,6 @@ export default function EmployerJobsPage() {
           ]}
         />
       </Card>
-    </div>
+    </>
   );
 }

@@ -23,4 +23,8 @@ export const authService = {
     api.post('/auth/reset-password', { token, newPassword }),
   changePassword: (oldPassword: string, newPassword: string) =>
     api.post('/auth/change-password', { oldPassword, newPassword }),
+  sendVerification: () =>
+    api.post<{ alreadyVerified: boolean; message: string }>('/auth/send-verification'),
+  verifyEmail: (token: string) =>
+    api.post<{ success: boolean; message: string }>('/auth/verify-email', { token }),
 };

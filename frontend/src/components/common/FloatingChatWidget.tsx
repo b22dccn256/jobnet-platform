@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Button, Input, message } from 'antd';
+import { Button, Input, message, type InputRef } from 'antd';
 import {
   CloseOutlined,
   DollarCircleOutlined,
@@ -12,6 +12,7 @@ import {
   RobotOutlined,
   SendOutlined,
 } from '@ant-design/icons';
+import ChatFormattedText from '@/components/common/ChatFormattedText';
 import { getErrorMessage } from '@/lib/error';
 import { formatSalary, getWorkModeLabel } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -34,6 +35,8 @@ export default function FloatingChatWidget() {
   const router = useRouter();
   const { lang, tr } = useLanguage();
   const prefetchedJobsRef = useRef(new Set<string>());
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<InputRef>(null);
   const [open, setOpen] = useState(false);
   const [openingJobId, setOpeningJobId] = useState<string | null>(null);
   const [input, setInput] = useState('');
@@ -70,7 +73,19 @@ export default function FloatingChatWidget() {
         router.prefetch(`/jobs/${job._id}`);
       }
     });
+    return () => {
+      // no-op
+    };
   }, [open, turns, router]);
+
+  useEffect(() => {
+    if (!open) return;
+    const el = bodyRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+    window.setTimeout(() => inputRef.current?.focus(), 60);
+  }, [open, turns, loading]);
 
   if (
     pathname === '/chatbot' ||
@@ -90,7 +105,7 @@ export default function FloatingChatWidget() {
 
     try {
       setLoading(true);
-      const res = await chatbotService.chat(trimmed, history);
+      const res = await chatbotService.chat(trimmed, history, lang);
       setTurns((prev) => [
         ...prev,
         {
@@ -156,7 +171,7 @@ export default function FloatingChatWidget() {
             </div>
           </div>
 
-          <div className="chat-widget__body">
+          <div ref={bodyRef} className="chat-widget__body">
             <div className="chat-widget__chips">
               {quickPrompts.map((p) => (
                 <button
@@ -175,7 +190,9 @@ export default function FloatingChatWidget() {
                 key={idx}
                 className={`chat-widget__turn chat-widget__turn--${turn.role}`}
               >
-                <div className="chat-widget__bubble">{turn.content}</div>
+                <div className="chat-widget__bubble">
+                  {turn.role === 'assistant' ? <ChatFormattedText content={turn.content} /> : turn.content}
+                </div>
                 {turn.time && <div className="chat-widget__time">{turn.time}</div>}
 
                 {turn.jobs && turn.jobs.length > 0 && (
@@ -237,11 +254,12 @@ export default function FloatingChatWidget() {
 
           <div className="chat-widget__foot">
             <Input
+              ref={inputRef}
               value={input}
               placeholder={tr('Nhập tin nhắn...', 'Type a message...')}
               onChange={(e) => setInput(e.target.value)}
               onPressEnter={() => sendMessage(input)}
-              disabled={loading}
+              readOnly={loading}
             />
             <Button
               type="primary"

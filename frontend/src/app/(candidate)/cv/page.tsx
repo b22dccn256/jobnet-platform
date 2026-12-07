@@ -49,6 +49,7 @@ import {
   resolveAssetUrl,
 } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { authService } from '@/services/auth.service';
 import { cvService, type ProfileSectionName } from '@/services/cv.service';
 import type { CandidateCvData, CvTemplateType } from '@/types';
 
@@ -92,6 +93,7 @@ export default function CandidateCvPage() {
   const [downloading, setDownloading] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
 
   const { data: cv, isLoading } = useQuery({
     queryKey: ['myCv'],
@@ -431,7 +433,43 @@ export default function CandidateCvPage() {
                 <div className="cv-kv-row">
                   <dt>Email:</dt>
                   <dd>
-                    {profile.email} <CheckCircleFilled className="cv-verified-icon" />
+                    {profile.email}{' '}
+                    {profile.isVerified ? (
+                      <CheckCircleFilled className="cv-verified-icon" />
+                    ) : (
+                      <Button
+                        type="link"
+                        size="small"
+                        loading={sendingVerify}
+                        style={{ padding: '0 4px', height: 'auto', fontSize: 12 }}
+                        onClick={async () => {
+                          try {
+                            setSendingVerify(true);
+                            const res = await authService.sendVerification();
+                            message.success(
+                              res.data?.alreadyVerified
+                                ? tr('Email đã được xác thực', 'Email already verified')
+                                : tr(
+                                    'Đã gửi liên kết xác thực tới email của bạn',
+                                    'Verification link sent to your email',
+                                  ),
+                            );
+                            if (res.data?.alreadyVerified) invalidateCv();
+                          } catch (err) {
+                            message.error(
+                              getErrorMessage(
+                                err,
+                                tr('Không thể gửi email xác thực', 'Could not send verification email'),
+                              ),
+                            );
+                          } finally {
+                            setSendingVerify(false);
+                          }
+                        }}
+                      >
+                        {tr('Xác thực email', 'Verify email')}
+                      </Button>
+                    )}
                   </dd>
                 </div>
                 <div className="cv-kv-row">

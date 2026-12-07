@@ -49,6 +49,12 @@ export class User {
   isVerified: boolean;
 
   @Prop({ select: false })
+  verificationToken?: string;
+
+  @Prop({ select: false })
+  verificationExpires?: Date;
+
+  @Prop({ select: false })
   resetPasswordToken?: string;
 
   @Prop({ select: false })

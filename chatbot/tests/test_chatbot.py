@@ -46,7 +46,12 @@ if "pymongo" not in sys.modules:
     fake_pymongo.MongoClient = _DummyClient
     sys.modules["pymongo"] = fake_pymongo
 
-from app.services.extractor import extract_filters  # noqa: E402
+if "httpx" not in sys.modules:
+    fake_httpx = types.ModuleType("httpx")
+    fake_httpx.Client = lambda *args, **kwargs: None
+    sys.modules["httpx"] = fake_httpx
+
+from app.services.extractor import detect_intent, extract_filters  # noqa: E402
 from app.services.job_search import build_mongo_query  # noqa: E402
 from app.services.llm import generate_reply  # noqa: E402
 
@@ -96,6 +101,23 @@ class ChatbotServicesTest(unittest.TestCase):
         )
         self.assertIn("Python Developer", reply)
         self.assertIn("SME Việt", reply)
+
+    def test_detect_intent_and_bilingual_advisory(self):
+        self.assertEqual(detect_intent("lam sao toi uu cv vuot 105 diem"), "career_advice")
+        self.assertEqual(detect_intent("xu huong muc luong trung binh nganh IT"), "market_salary")
+        self.assertEqual(
+            detect_intent("tim viec react tai ha noi", skills=["React"], location="Hà Nội"),
+            "job_search",
+        )
+        en_reply = generate_reply("How to improve my CV?", [], [], intent="career_advice", lang="EN")
+        self.assertIn("105-point", en_reply)
+
+    def test_multiturn_context_inherits_previous_skills_and_location(self):
+        history = [{"role": "user", "content": "Tìm việc React tại Hà Nội"}]
+        followup = extract_filters("Còn lương từ 20 triệu thì sao?", history=history)
+        self.assertIn("React", followup["skills"])
+        self.assertEqual(followup["location"], "Hà Nội")
+        self.assertEqual(followup["salary_min"], 20_000_000)
 
 
 if __name__ == "__main__":

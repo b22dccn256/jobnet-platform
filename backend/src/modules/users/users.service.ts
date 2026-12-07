@@ -55,6 +55,35 @@ export class UserService {
     ).exec();
   }
 
+  setVerificationToken(id: string, token: string, expires: Date) {
+    return this.model.findByIdAndUpdate(
+      id,
+      { verificationToken: token, verificationExpires: expires },
+      { new: true },
+    ).exec();
+  }
+
+  findByVerificationToken(token: string) {
+    return this.model
+      .findOne({
+        verificationToken: token,
+        verificationExpires: { $gt: new Date() },
+      })
+      .select('+verificationToken +verificationExpires')
+      .exec();
+  }
+
+  markEmailVerified(id: string) {
+    return this.model.findByIdAndUpdate(
+      id,
+      {
+        isVerified: true,
+        $unset: { verificationToken: 1, verificationExpires: 1 },
+      },
+      { new: true },
+    ).exec();
+  }
+
   updatePassword(id: string, password: string) {
     return this.model.findByIdAndUpdate(
       id,

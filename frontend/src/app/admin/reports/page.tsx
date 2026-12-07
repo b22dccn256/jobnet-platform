@@ -6,11 +6,11 @@ import {
   CloudDownloadOutlined,
   DollarCircleOutlined,
   FileDoneOutlined,
+  MailOutlined,
   SyncOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import AdminNav from '@/components/admin/AdminNav';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { adminService } from '@/services/admin.service';
@@ -51,10 +51,22 @@ export default function AdminReportsPage() {
     onError: (err) => message.error(getErrorMessage(err, tr('Không thể thu thập nguồn ngoài', 'External sync failed'))),
   });
 
-  return (
-    <div className="container section">
-      <AdminNav />
+  const digestMutation = useMutation({
+    mutationFn: () => adminService.triggerJobDigest(24),
+    onSuccess: (res) => {
+      message.success(
+        tr(
+          `Đã chạy gửi Email Digest: ${res.emailsSent} email đã gửi (${res.recentJobs} việc mới trong 24h)`,
+          `Job Digest completed: ${res.emailsSent} email(s) sent (${res.recentJobs} new jobs in 24h)`,
+        ),
+      );
+    },
+    onError: (err) =>
+      message.error(getErrorMessage(err, tr('Không thể gửi Email Digest', 'Could not send Job Digest'))),
+  });
 
+  return (
+    <>
       <div className="section__head">
         <div>
           <h1 className="section__title">{tr('Báo cáo hoạt động & Doanh thu VNPay', 'Platform Reports & VNPay Revenue')}</h1>
@@ -75,6 +87,13 @@ export default function AdminReportsPage() {
             onClick={() => recalcMutation.mutate()}
           >
             {tr('Tính lại snapshot', 'Recalculate snapshot')}
+          </Button>
+          <Button
+            icon={<MailOutlined />}
+            loading={digestMutation.isPending}
+            onClick={() => digestMutation.mutate()}
+          >
+            {tr('Gửi Email Digest (24h)', 'Send Job Digest (24h)')}
           </Button>
         </Space>
       </div>
@@ -166,6 +185,6 @@ export default function AdminReportsPage() {
           </Card>
         </>
       )}
-    </div>
+    </>
   );
 }

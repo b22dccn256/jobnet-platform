@@ -69,13 +69,25 @@ def search_jobs(filters: dict, limit: int = 5, db=None) -> list[dict]:
         "location": 1,
         "workMode": 1,
         "level": 1,
+        "education": 1,
         "salaryMin": 1,
         "salaryMax": 1,
         "skills": 1,
+        "requirements": 1,
+        "benefits": 1,
+        "description": 1,
     }
 
     try:
         docs = list(target_db.jobs.find(query, projection).limit(limit))
+        # Nếu lọc quá chặt ra 0 tin, nới lỏng dần (bỏ lương/level) để vẫn gợi ý được cơ hội gần nhất
+        if not docs and (filters.get("salary_min") or filters.get("level")):
+            relaxed = {**filters, "salary_min": None, "level": None}
+            docs = list(target_db.jobs.find(build_mongo_query(relaxed), projection).limit(limit))
+        if not docs and filters.get("skills"):
+            relaxed_skills = {"skills": filters["skills"]}
+            docs = list(target_db.jobs.find(build_mongo_query(relaxed_skills), projection).limit(limit))
+
         company_ids = list({doc["company"] for doc in docs if doc.get("company")})
         company_map: dict[str, str] = {}
         if company_ids:
@@ -94,11 +106,55 @@ def search_jobs(filters: dict, limit: int = 5, db=None) -> list[dict]:
                     "location": doc.get("location"),
                     "workMode": doc.get("workMode"),
                     "level": doc.get("level"),
+                    "education": doc.get("education"),
                     "salaryMin": doc.get("salaryMin"),
                     "salaryMax": doc.get("salaryMax"),
                     "skills": doc.get("skills") or [],
+                    "requirements": (doc.get("requirements") or "")[:280],
+                    "benefits": (doc.get("benefits") or "")[:220],
                 }
             )
         return results
     except Exception:
         return []
+
+
+def get_market_summary(db=None) -> str:
+    """Lấy tóm tắt dữ liệu thị trường (lương & kỹ năng nổi bật) để AI trả lời có dẫn chứng."""
+    target_db = db if db is not None else _db
+    if target_db is None:
+        return ""
+    try:
+        salary_rows = list(
+            target_db.scraped_jobs.aggregate(
+                [
+                    {"$match": {"salaryMin": {"$gte": 3_000_000, "$lte": 200_000_000}, "salaryMax": {"$gte": 3_000_000, "$lte": 200_000_000}}},
+                    {"$group": {"_id": "$category", "avgMin": {"$avg": "$salaryMin"}, "avgMax": {"$avg": "$salaryMax"}, "count": {"$sum": 1}}},
+                    {"$sort": {"count": -1}},
+                    {"$limit": 5},
+                ]
+            )
+        )
+        skill_rows = list(
+            target_db.scraped_jobs.aggregate(
+                [
+                    {"$unwind": "$skills"},
+                    {"$group": {"_id": "$skills", "count": {"$sum": 1}}},
+                    {"$sort": {"count": -1}},
+                    {"$limit": 8},
+                ]
+            )
+        )
+        parts = []
+        if salary_rows:
+            sal_txt = "; ".join(
+                f"{r.get('_id') or 'Khác'}: {round((r.get('avgMin') or 0)/1e6)}-{round((r.get('avgMax') or 0)/1e6)}M VND ({r.get('count')} tin)"
+                for r in salary_rows
+            )
+            parts.append(f"Mức lương TB theo ngành: {sal_txt}")
+        if skill_rows:
+            sk_txt = ", ".join(f"{r.get('_id')} ({r.get('count')})" for r in skill_rows if r.get("_id"))
+            parts.append(f"Kỹ năng được tuyển nhiều: {sk_txt}")
+        return "\n".join(parts)
+    except Exception:
+        return ""

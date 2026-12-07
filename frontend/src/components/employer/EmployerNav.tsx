@@ -72,6 +72,9 @@ export default function EmployerNav() {
               href={item.href}
               prefetch={true}
               onMouseEnter={() => router.prefetch(item.href)}
+              onClick={() => {
+                if (collapsed) setCollapsed(false);
+              }}
               className={`site-nav__link${active ? ' is-active' : ''}`}
               title={collapsed ? label : undefined}
             >

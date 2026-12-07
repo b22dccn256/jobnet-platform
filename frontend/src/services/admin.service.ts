@@ -40,6 +40,19 @@ export const adminService = {
   createCategory: (payload: { name: string; description?: string }) =>
     api.post<Category>('/categories', payload).then((res) => res.data),
 
+  updateCategory: (id: string, payload: { name?: string; description?: string }) =>
+    api.patch<Category>(`/categories/${id}`, payload).then((res) => res.data),
+
+  deleteCategory: (id: string) =>
+    api.delete(`/categories/${id}`).then((res) => res.data),
+
+  triggerJobDigest: (hours = 24) =>
+    api
+      .post<{ candidates: number; recentJobs: number; emailsSent: number }>('/notifications/digest', null, {
+        params: { hours },
+      })
+      .then((res) => res.data),
+
   recalculateMarket: () =>
     api.post('/market-insights/recalculate').then((res) => res.data),
 

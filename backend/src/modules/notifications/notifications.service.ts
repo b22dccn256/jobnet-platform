@@ -1,8 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { JobStatus } from '../../common/enums/job-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { escapeHtml, normalizeVietnamese } from '../../common/utils/string.util';
@@ -13,6 +13,11 @@ import {
 import { Job, JobDocument } from '../jobs/schemas/jobs.schema';
 import { MailService } from '../mail/mail.service';
 import { User, UserDocument } from '../users/schemas/users.schema';
+import {
+  Notification,
+  NotificationDocument,
+  NotificationType,
+} from './schemas/notification.schema';
 
 @Injectable()
 export class NotificationsService {
@@ -25,7 +30,75 @@ export class NotificationsService {
     private readonly followModel: Model<CompanyFollowDocument>,
     private readonly mailService: MailService,
     private readonly cfg: ConfigService,
+    @Optional()
+    @InjectModel(Notification.name)
+    private readonly notificationModel?: Model<NotificationDocument>,
   ) {}
+
+  async createInApp(payload: {
+    userId: string | Types.ObjectId;
+    type: NotificationType;
+    title: string;
+    titleEn?: string;
+    message: string;
+    messageEn?: string;
+    link?: string;
+  }) {
+    if (!this.notificationModel) return null;
+    try {
+      return await this.notificationModel.create({
+        user: new Types.ObjectId(String(payload.userId)),
+        type: payload.type,
+        title: payload.title,
+        titleEn: payload.titleEn,
+        message: payload.message,
+        messageEn: payload.messageEn,
+        link: payload.link,
+        isRead: false,
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to create in-app notification: ${(error as Error).message}`);
+      return null;
+    }
+  }
+
+  async getMyNotifications(userId: string, limit = 20) {
+    if (!this.notificationModel) return { items: [], unreadCount: 0 };
+    const userObjId = new Types.ObjectId(userId);
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const [items, unreadCount] = await Promise.all([
+      this.notificationModel
+        .find({ user: userObjId })
+        .sort({ createdAt: -1 })
+        .limit(safeLimit)
+        .lean()
+        .exec(),
+      this.notificationModel.countDocuments({ user: userObjId, isRead: false }),
+    ]);
+    return { items, unreadCount };
+  }
+
+  async markAsRead(userId: string, id: string) {
+    if (!this.notificationModel) return { success: true };
+    await this.notificationModel
+      .updateOne(
+        { _id: new Types.ObjectId(id), user: new Types.ObjectId(userId) },
+        { $set: { isRead: true } },
+      )
+      .exec();
+    return { success: true };
+  }
+
+  async markAllAsRead(userId: string) {
+    if (!this.notificationModel) return { success: true };
+    await this.notificationModel
+      .updateMany(
+        { user: new Types.ObjectId(userId), isRead: false },
+        { $set: { isRead: true } },
+      )
+      .exec();
+    return { success: true };
+  }
 
   /** Gửi email tổng hợp việc làm mới phù hợp cho ứng viên lúc 8h sáng mỗi ngày. */
   @Cron(CronExpression.EVERY_DAY_AT_8AM)

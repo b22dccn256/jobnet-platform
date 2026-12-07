@@ -6,7 +6,6 @@ import { Button, Card, Segmented, Space, message } from 'antd';
 import { ArrowLeftOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import CvPaperPreview from '@/components/candidate/CvPaperPreview';
-import EmployerNav from '@/components/employer/EmployerNav';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { cvService } from '@/services/cv.service';
@@ -26,9 +25,7 @@ export default function EmployerCandidateDetailPage({ params }: { params: { id: 
   const activeTemplate = template || cv?.profile?.cvTemplate || 'modern';
 
   return (
-    <div className="container section">
-      <EmployerNav />
-
+    <>
       <div className="section__head" style={{ marginBottom: 18 }}>
         <Space>
           <Button icon={<ArrowLeftOutlined />} onClick={() => router.back()}>
@@ -79,6 +76,6 @@ export default function EmployerCandidateDetailPage({ params }: { params: { id: 
       ) : (
         <CvPaperPreview cv={cv} template={activeTemplate} />
       )}
-    </div>
+    </>
   );
 }

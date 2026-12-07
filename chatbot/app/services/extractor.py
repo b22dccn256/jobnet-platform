@@ -87,11 +87,8 @@ def _extract_salary_min(norm_text: str) -> int | None:
     return None
 
 
-def extract_filters(message: str) -> dict:
-    """Trích vị trí, kỹ năng, địa điểm, lương, cấp độ bằng rule-based và fallback Groq LLM."""
-    norm_text = normalize(message)
+def _extract_rule_fields(norm_text: str) -> tuple[list[str], str | None, str | None, int | None]:
     padded = f" {norm_text} "
-
     skills: list[str] = []
     for key, canonical in KNOWN_SKILLS:
         if f" {key} " in padded or (len(key) >= 4 and key in norm_text):
@@ -111,6 +108,56 @@ def extract_filters(message: str) -> dict:
             break
 
     salary_min = _extract_salary_min(norm_text)
+    return skills, location, level, salary_min
+
+
+def extract_filters(message: str, history: list[dict] | None = None) -> dict:
+    """Trích vị trí, kỹ năng, địa điểm, lương, cấp độ (hỗ trợ kế thừa ngữ cảnh hội thoại nhiều lượt)."""
+    norm_text = normalize(message)
+    skills, location, level, salary_min = _extract_rule_fields(norm_text)
+    intent = detect_intent(norm_text, skills=skills, location=location, salary_min=salary_min, level=level)
+
+    # Kế thừa ngữ cảnh từ các câu hỏi gần nhất của user nếu câu hiện tại là câu hỏi nối tiếp
+    if history and (not skills or not location):
+        recent_user_msgs = [
+            str(m.get("content") or "")
+            for m in reversed(history[-6:])
+            if m.get("role") == "user" and m.get("content")
+        ][:3]
+        is_followup = any(
+            kw in norm_text
+            for kw in (
+                "viec so",
+                "viec dau",
+                "viec thu",
+                "vi tri nay",
+                "vi tri do",
+                "cong viec nay",
+                "con luong",
+                "neu luong",
+                "con remote",
+                "lam remote",
+                "ung tuyen",
+                "yeu cau gi",
+                "quyen loi",
+                "first job",
+                "second job",
+                "this role",
+                "what about",
+            )
+        ) or (bool(salary_min or location or level) and not skills)
+
+        if is_followup:
+            for prev_msg in recent_user_msgs:
+                p_skills, p_loc, p_lvl, _ = _extract_rule_fields(normalize(prev_msg))
+                if not skills and p_skills:
+                    skills = p_skills
+                if not location and p_loc:
+                    location = p_loc
+                if not level and p_lvl:
+                    level = p_lvl
+                if skills and location:
+                    break
 
     result = {
         "keyword": norm_text,
@@ -118,10 +165,11 @@ def extract_filters(message: str) -> dict:
         "location": location,
         "salary_min": salary_min,
         "level": level,
+        "intent": intent,
     }
 
-    # Nếu rule-based không trích được tiêu chí cụ thể nào thì nhờ LLM phân tích thêm
-    if not skills and not location and not salary_min and not level:
+    # Nếu rule-based không trích được tiêu chí cụ thể nào và đang tìm việc thì nhờ LLM phân tích thêm
+    if not skills and not location and not salary_min and not level and result["intent"] == "job_search":
         llm_data = extract_with_llm(message)
         if llm_data:
             if llm_data.get("skills"):
@@ -136,3 +184,54 @@ def extract_filters(message: str) -> dict:
                 result["keyword"] = llm_data["keyword"]
 
     return result
+
+
+CAREER_ADVICE_HINTS = (
+    "sua cv",
+    "viet cv",
+    "toi uu cv",
+    "cai thien cv",
+    "phong van",
+    "interview",
+    "resume",
+    "cv",
+    "105",
+    "lo trinh",
+    "roadmap",
+    "nen hoc gi",
+    "ky nang nao",
+    "advice",
+    "tips",
+)
+
+MARKET_INSIGHT_HINTS = (
+    "thi truong",
+    "xu huong",
+    "trend",
+    "muc luong trung binh",
+    "mat bang luong",
+    "average salary",
+    "salary range",
+    "nganh nao hot",
+    "ky nang hot",
+    "market insight",
+)
+
+
+def detect_intent(
+    norm_text: str,
+    skills: list[str] | None = None,
+    location: str | None = None,
+    salary_min: int | None = None,
+    level: str | None = None,
+) -> str:
+    """Phân loại ý định câu hỏi: job_search | market_salary | career_advice."""
+    if any(h in norm_text for h in MARKET_INSIGHT_HINTS):
+        return "market_salary"
+    if any(h in norm_text for h in CAREER_ADVICE_HINTS):
+        # Nếu câu hỏi vừa nêu rõ tìm việc kèm địa điểm/lương thì vẫn ưu tiên job_search
+        if not (location or salary_min) and not ("tim viec" in norm_text or "find job" in norm_text):
+            return "career_advice"
+    if skills or location or salary_min or level:
+        return "job_search"
+    return "job_search"

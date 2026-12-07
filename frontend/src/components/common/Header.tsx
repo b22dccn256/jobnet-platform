@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
-import { Avatar, Button, Drawer, Dropdown, type MenuProps } from 'antd';
+import { Avatar, Button, Drawer, Dropdown, Form, Input, Modal, message, type MenuProps } from 'antd';
 import {
   BankOutlined,
   BarChartOutlined,
@@ -13,16 +13,21 @@ import {
   FileTextOutlined,
   GlobalOutlined,
   HeartOutlined,
+  KeyOutlined,
   LogoutOutlined,
   MenuOutlined,
   ProfileOutlined,
   RobotOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
+import { useMutation } from '@tanstack/react-query';
 import type { RootState } from '@/store';
 import { logout } from '@/store/authSlice';
+import { getErrorMessage } from '@/lib/error';
 import { ROLE_LABEL } from '@/lib/format';
+import { authService } from '@/services/auth.service';
 import { useLanguage } from '@/providers/LanguageProvider';
+import NotificationBell from '@/components/common/NotificationBell';
 import { startRouteProgress, usePendingPath } from '@/components/common/RouteProgressBar';
 import type { UserRole } from '@/types';
 
@@ -73,7 +78,21 @@ export default function AppHeader() {
   const { lang, setLang, tr } = useLanguage();
   const { user, accessToken, hydrated } = useSelector((state: RootState) => state.auth);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordForm] = Form.useForm();
   const [mounted, setMounted] = useState(false);
+
+  const changePasswordMutation = useMutation({
+    mutationFn: (v: { oldPassword: string; newPassword: string }) =>
+      authService.changePassword(v.oldPassword, v.newPassword),
+    onSuccess: () => {
+      message.success(tr('Đã đổi mật khẩu thành công', 'Password changed successfully'));
+      passwordForm.resetFields();
+      setPasswordModalOpen(false);
+    },
+    onError: (err) =>
+      message.error(getErrorMessage(err, tr('Không thể đổi mật khẩu', 'Could not change password'))),
+  });
 
   useEffect(() => {
     setMounted(true);
@@ -120,6 +139,12 @@ export default function AppHeader() {
           icon: item.icon,
           label: <Link href={item.href}>{tr(item.vi, item.en)}</Link>,
         })),
+        {
+          key: 'change-password',
+          icon: <KeyOutlined />,
+          label: tr('Đổi mật khẩu', 'Change password'),
+          onClick: () => setPasswordModalOpen(true),
+        },
         { type: 'divider' as const },
         {
           key: 'logout',
@@ -177,23 +202,26 @@ export default function AppHeader() {
           {!mounted || !hydrated ? (
             <span className="site-header__placeholder" aria-hidden />
           ) : isLoggedIn && user ? (
-            <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
-              <button
-                type="button"
-                className="header-user"
-                aria-label={tr('Mở menu tài khoản', 'Open account menu')}
-              >
-                <Avatar size={34} style={{ backgroundColor: '#2563eb', flexShrink: 0 }}>
-                  {initial}
-                </Avatar>
-                <span className="header-user__meta">
-                  <span className="header-user__name">{displayName}</span>
-                  <span className="header-user__role">
-                    {lang === 'EN' ? ROLE_LABEL_EN[user.role] : ROLE_LABEL[user.role]}
+            <>
+              <NotificationBell enabled={isLoggedIn} />
+              <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
+                <button
+                  type="button"
+                  className="header-user"
+                  aria-label={tr('Mở menu tài khoản', 'Open account menu')}
+                >
+                  <Avatar size={34} style={{ backgroundColor: '#2563eb', flexShrink: 0 }}>
+                    {initial}
+                  </Avatar>
+                  <span className="header-user__meta">
+                    <span className="header-user__name">{displayName}</span>
+                    <span className="header-user__role">
+                      {lang === 'EN' ? ROLE_LABEL_EN[user.role] : ROLE_LABEL[user.role]}
+                    </span>
                   </span>
-                </span>
-              </button>
-            </Dropdown>
+                </button>
+              </Dropdown>
+            </>
           ) : (
             <div className="site-header__auth">
               <Button type="text" onClick={() => go('/login')}>
@@ -281,6 +309,17 @@ export default function AppHeader() {
               ))}
             </nav>
             <div className="drawer-actions">
+              <Button
+                block
+                size="large"
+                icon={<KeyOutlined />}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setPasswordModalOpen(true);
+                }}
+              >
+                {tr('Đổi mật khẩu', 'Change password')}
+              </Button>
               <Button danger block size="large" icon={<LogoutOutlined />} onClick={handleLogout}>
                 {tr('Đăng xuất', 'Sign out')}
               </Button>
@@ -300,6 +339,72 @@ export default function AppHeader() {
           </div>
         )}
       </Drawer>
+
+      {mounted && (
+        <Modal
+          title={tr('Đổi mật khẩu tài khoản', 'Change account password')}
+          open={passwordModalOpen}
+          onCancel={() => {
+            setPasswordModalOpen(false);
+            passwordForm.resetFields();
+          }}
+          onOk={() => passwordForm.submit()}
+          okText={tr('Cập nhật mật khẩu', 'Update password')}
+          cancelText={tr('Hủy', 'Cancel')}
+          confirmLoading={changePasswordMutation.isPending}
+          destroyOnHidden
+        >
+          <Form
+            form={passwordForm}
+            layout="vertical"
+            requiredMark={false}
+            onFinish={(v) =>
+              changePasswordMutation.mutate({
+                oldPassword: v.oldPassword,
+                newPassword: v.newPassword,
+              })
+            }
+          >
+            <Form.Item
+              name="oldPassword"
+              label={tr('Mật khẩu hiện tại', 'Current password')}
+              rules={[{ required: true, message: tr('Nhập mật khẩu hiện tại', 'Enter current password') }]}
+            >
+              <Input.Password placeholder="••••••••" />
+            </Form.Item>
+            <Form.Item
+              name="newPassword"
+              label={tr('Mật khẩu mới', 'New password')}
+              rules={[
+                { required: true, message: tr('Nhập mật khẩu mới', 'Enter new password') },
+                { min: 6, message: tr('Mật khẩu tối thiểu 6 ký tự', 'Minimum 6 characters') },
+              ]}
+            >
+              <Input.Password placeholder="••••••••" />
+            </Form.Item>
+            <Form.Item
+              name="confirmPassword"
+              label={tr('Xác nhận mật khẩu mới', 'Confirm new password')}
+              dependencies={['newPassword']}
+              rules={[
+                { required: true, message: tr('Nhập lại mật khẩu mới', 'Confirm new password') },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    if (!value || getFieldValue('newPassword') === value) {
+                      return Promise.resolve();
+                    }
+                    return Promise.reject(
+                      new Error(tr('Mật khẩu xác nhận chưa khớp', 'Passwords do not match')),
+                    );
+                  },
+                }),
+              ]}
+            >
+              <Input.Password placeholder="••••••••" />
+            </Form.Item>
+          </Form>
+        </Modal>
+      )}
     </header>
   );
 }

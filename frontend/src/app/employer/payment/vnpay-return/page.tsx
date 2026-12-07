@@ -117,12 +117,10 @@ function VnpayReturnResult() {
 export default function VnpayReturnPage() {
   const { tr } = useLanguage();
   return (
-    <div className="container section">
-      <Card style={{ borderRadius: 16, maxWidth: 640, margin: '0 auto' }}>
-        <Suspense fallback={<div>{tr('Đang xử lý kết quả thanh toán...', 'Processing payment result...')}</div>}>
-          <VnpayReturnResult />
-        </Suspense>
-      </Card>
-    </div>
+    <Card style={{ borderRadius: 16, maxWidth: 640, margin: '0 auto' }}>
+      <Suspense fallback={<div>{tr('Đang xử lý kết quả thanh toán...', 'Processing payment result...')}</div>}>
+        <VnpayReturnResult />
+      </Suspense>
+    </Card>
   );
 }
