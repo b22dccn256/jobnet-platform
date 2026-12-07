@@ -10,5 +10,8 @@
     "seed": "npm --prefix backend run seed",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
     "test": "npm --prefix backend test"
+  },
+  "dependencies": {
+    "@matitmui/molaris": "^1.0.4"
   }
 }

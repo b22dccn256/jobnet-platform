@@ -15,7 +15,9 @@ export interface ChatResponse {
 
 export const chatbotService = {
   chat: (message: string, history: ChatTurn[] = [], lang?: 'VI' | 'EN') =>
-    api.post<ChatResponse>('/chatbot/chat', { message, history, lang }).then((res) => res.data),
+    api
+      .post<ChatResponse>('/chatbot/chat', { message, history, lang }, { timeout: 35000 })
+      .then((res) => res.data),
 
   getHistory: () =>
     api

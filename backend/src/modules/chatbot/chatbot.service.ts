@@ -128,7 +128,7 @@ export class ChatbotService {
 
     try {
       const res = await firstValueFrom(
-        this.http.post(url, { message, history, lang, userContext }, { timeout: 18000 }),
+        this.http.post(url, { message, history, lang, userContext }, { timeout: 28000 }),
       );
       await this.persistTurn(userId, message, res.data?.reply || '', res.data?.jobs || []);
       return {

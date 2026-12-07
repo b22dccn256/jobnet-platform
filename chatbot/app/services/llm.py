@@ -16,6 +16,7 @@ _SERVICE_ENV = Path(__file__).resolve().parents[2] / ".env"
 
 _GROQ_FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 _GEMINI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
+_UNAVAILABLE_MODELS: set[str] = set()
 
 SYSTEM_PROMPT = (
     "Bạn là Chuyên gia Tư vấn Nghề nghiệp & Tuyển dụng AI (JobNet Career Mentor).\n"
@@ -71,13 +72,22 @@ def _call_gemini(system_instruction: str, messages: list[dict], temperature: flo
         "generationConfig": {"temperature": temperature, "maxOutputTokens": 1200},
     }
 
+    is_vertex_express = gemini_key.startswith("AQ.")
     candidates = [gemini_model] + [m for m in _GEMINI_FALLBACK_MODELS if m != gemini_model]
     last_err = None
     for model_id in candidates:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
+        cache_tag = f"gemini:{gemini_key[:8]}:{model_id}"
+        if cache_tag in _UNAVAILABLE_MODELS:
+            continue
+        if is_vertex_express:
+            url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model_id}:generateContent"
+        else:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
         try:
             with httpx.Client(timeout=timeout) as client:
                 resp = client.post(url, params={"key": gemini_key}, json=payload)
+                if resp.status_code in (400, 401, 403, 404):
+                    _UNAVAILABLE_MODELS.add(cache_tag)
                 resp.raise_for_status()
                 data = resp.json()
                 parts = (
@@ -85,13 +95,13 @@ def _call_gemini(system_instruction: str, messages: list[dict], temperature: flo
                     .get("content", {})
                     .get("parts", [])
                 )
-                text = "".join(p.get("text", "") for p in parts).strip()
+                text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
                 if text:
                     return text
         except Exception as exc:
             last_err = exc
             logger.warning("Gemini model %s failed: %s", model_id, exc)
-    raise last_err if last_err else RuntimeError("Gemini returned empty response")
+    raise last_err if last_err else RuntimeError("Gemini models unavailable")
 
 
 def _call_groq(system_instruction: str, messages: list[dict], temperature: float, timeout: float) -> str:
@@ -104,6 +114,9 @@ def _call_groq(system_instruction: str, messages: list[dict], temperature: float
     candidates = [groq_model] + [m for m in _GROQ_FALLBACK_MODELS if m != groq_model]
     last_err = None
     for model_id in candidates:
+        cache_tag = f"groq:{groq_key[:8]}:{model_id}"
+        if cache_tag in _UNAVAILABLE_MODELS:
+            continue
         try:
             res = client.chat.completions.create(
                 model=model_id,
@@ -115,6 +128,9 @@ def _call_groq(system_instruction: str, messages: list[dict], temperature: float
             if text:
                 return text
         except Exception as exc:
+            err_str = str(exc)
+            if "404" in err_str or "model_not_found" in err_str or "401" in err_str:
+                _UNAVAILABLE_MODELS.add(cache_tag)
             last_err = exc
             logger.warning("Groq model %s failed: %s", model_id, exc)
     raise last_err if last_err else RuntimeError("No Groq model succeeded")

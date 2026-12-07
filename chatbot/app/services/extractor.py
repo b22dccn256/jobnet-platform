@@ -111,11 +111,50 @@ def _extract_rule_fields(norm_text: str) -> tuple[list[str], str | None, str | N
     return skills, location, level, salary_min
 
 
+CONVERSATIONAL_FOLLOWUP_HINTS = (
+    "phan dau",
+    "phan 1",
+    "phan 2",
+    "phan 3",
+    "muc 1",
+    "muc 2",
+    "cach 1",
+    "cach 2",
+    "dau tien",
+    "tiep theo",
+    "chi tiet hon",
+    "ro hon",
+    "giup minh",
+    "giup anh",
+    "ok",
+    "dong y",
+    "duoc do",
+    "first one",
+    "second one",
+    "yes",
+    "sure",
+)
+
+
 def extract_filters(message: str, history: list[dict] | None = None) -> dict:
     """Trích vị trí, kỹ năng, địa điểm, lương, cấp độ (hỗ trợ kế thừa ngữ cảnh hội thoại nhiều lượt)."""
     norm_text = normalize(message)
     skills, location, level, salary_min = _extract_rule_fields(norm_text)
     intent = detect_intent(norm_text, skills=skills, location=location, salary_min=salary_min, level=level)
+
+    is_conversational_reply = bool(
+        history
+        and not skills
+        and not location
+        and not salary_min
+        and not level
+        and (
+            len(norm_text.split()) <= 5
+            or any(h in norm_text for h in CONVERSATIONAL_FOLLOWUP_HINTS)
+        )
+    )
+    if is_conversational_reply and intent == "job_search":
+        intent = "career_advice"
 
     # Kế thừa ngữ cảnh từ các câu hỏi gần nhất của user nếu câu hiện tại là câu hỏi nối tiếp
     if history and (not skills or not location):
@@ -124,28 +163,32 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
             for m in reversed(history[-6:])
             if m.get("role") == "user" and m.get("content")
         ][:3]
-        is_followup = any(
-            kw in norm_text
-            for kw in (
-                "viec so",
-                "viec dau",
-                "viec thu",
-                "vi tri nay",
-                "vi tri do",
-                "cong viec nay",
-                "con luong",
-                "neu luong",
-                "con remote",
-                "lam remote",
-                "ung tuyen",
-                "yeu cau gi",
-                "quyen loi",
-                "first job",
-                "second job",
-                "this role",
-                "what about",
+        is_followup = (
+            is_conversational_reply
+            or any(
+                kw in norm_text
+                for kw in (
+                    "viec so",
+                    "viec dau",
+                    "viec thu",
+                    "vi tri nay",
+                    "vi tri do",
+                    "cong viec nay",
+                    "con luong",
+                    "neu luong",
+                    "con remote",
+                    "lam remote",
+                    "ung tuyen",
+                    "yeu cau gi",
+                    "quyen loi",
+                    "first job",
+                    "second job",
+                    "this role",
+                    "what about",
+                )
             )
-        ) or (bool(salary_min or location or level) and not skills)
+            or (bool(salary_min or location or level) and not skills)
+        )
 
         if is_followup:
             for prev_msg in recent_user_msgs:
@@ -160,7 +203,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
                     break
 
     result = {
-        "keyword": norm_text,
+        "keyword": "" if is_conversational_reply else norm_text,
         "skills": skills,
         "location": location,
         "salary_min": salary_min,
@@ -168,8 +211,15 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
         "intent": intent,
     }
 
-    # Nếu rule-based không trích được tiêu chí cụ thể nào và đang tìm việc thì nhờ LLM phân tích thêm
-    if not skills and not location and not salary_min and not level and result["intent"] == "job_search":
+    # Nếu rule-based không trích được tiêu chí cụ thể nào và đang tìm việc mới thì nhờ LLM phân tích thêm
+    if (
+        not is_conversational_reply
+        and not skills
+        and not location
+        and not salary_min
+        and not level
+        and result["intent"] == "job_search"
+    ):
         llm_data = extract_with_llm(message)
         if llm_data:
             if llm_data.get("skills"):

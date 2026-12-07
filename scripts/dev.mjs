@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,7 @@ const WARMUP_ROUTES = [
   '/employer/upgrade',
   '/admin/reports',
   '/admin/jobs-moderation',
+  '/admin/categories',
   '/admin/users',
   '/admin/packages',
 ];
@@ -227,6 +228,62 @@ function shutdown(exitCode = 0) {
 
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
+process.on('SIGHUP', () => shutdown(0));
+
+function freeBusyPorts(ports) {
+  const freed = [];
+  for (const port of ports) {
+    try {
+      if (IS_WIN) {
+        const out = execFileSync('netstat', ['-ano', '-p', 'tcp'], { encoding: 'utf8' });
+        const pids = new Set();
+        for (const line of out.split(/\r?\n/)) {
+          if (line.includes(`:${port} `) && line.includes('LISTENING')) {
+            const parts = line.trim().split(/\s+/);
+            const pid = Number(parts[parts.length - 1]);
+            if (pid && pid !== process.pid) pids.add(pid);
+          }
+        }
+        for (const pid of pids) {
+          try {
+            execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
+            freed.push(port);
+          } catch {
+            // ignore
+          }
+        }
+      } else {
+        const out = execFileSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        const pids = out
+          .split(/\r?\n/)
+          .map((s) => Number(s.trim()))
+          .filter((pid) => pid && pid !== process.pid);
+        for (const pid of pids) {
+          try {
+            process.kill(pid, 'SIGKILL');
+            freed.push(port);
+          } catch {
+            // ignore
+          }
+        }
+      }
+    } catch {
+      // Port is already free
+    }
+  }
+  if (freed.length > 0) {
+    logLauncher(
+      `Đã tự động giải phóng cổng đang bận từ phiên trước: ${[...new Set(freed)].join(', ')}`,
+      COLORS.yellow,
+    );
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+  }
+}
+
+freeBusyPorts([3000, 4000, ...(includeChatbot ? [8000] : [])]);
 
 logLauncher('Khởi động dự án JobNet:');
 for (const svc of services) {
