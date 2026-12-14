@@ -1,5 +1,6 @@
-import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { Role } from '../../common/enums/role.enum';
 import { AuthUserPayload } from '../../common/interfaces/auth-user.interface';
@@ -85,6 +86,8 @@ export interface CompanyEntitlementsSummary {
 
 @Injectable()
 export class RecruiterPremiumService {
+  private readonly logger = new Logger(RecruiterPremiumService.name);
+
   constructor(
     @InjectModel(RecruiterPremium.name)
     private readonly model: Model<RecruiterPremiumDocument>,
@@ -153,6 +156,77 @@ export class RecruiterPremiumService {
     });
   }
 
+  /**
+   * Tự động quét các gói đã hết hạn (endAt <= now) nhưng vẫn còn remainingPosts > 0
+   * để trừ sạch số tin còn dư của ĐÚNG gói hết hạn đó (không ảnh hưởng các gói còn hạn khác).
+   */
+  async expireOverdueOrders(companyId?: Types.ObjectId | string) {
+    const now = new Date();
+    const filter: Record<string, unknown> = {
+      paymentStatus: 'success',
+      endAt: { $lte: now },
+      remainingPosts: { $gt: 0 },
+    };
+    if (companyId) {
+      filter.company = new Types.ObjectId(String(companyId));
+    }
+
+    const overdueOrders = await this.model.find(filter).exec();
+    let expiredOrdersCount = 0;
+    let revokedPostsTotal = 0;
+
+    for (const order of overdueOrders) {
+      const endTime = order.endAt ? new Date(order.endAt).getTime() : Infinity;
+      const unused = Math.max(0, order.remainingPosts ?? 0);
+      // Bảo vệ kép: chỉ thu hồi đúng gói đã quá hạn và còn dư tin
+      if (endTime > now.getTime() || unused <= 0) {
+        continue;
+      }
+
+      if (typeof this.model.updateOne === 'function') {
+        const res = await this.model
+          .updateOne(
+            {
+              _id: order._id,
+              paymentStatus: 'success',
+              endAt: { $lte: now },
+              remainingPosts: { $gt: 0 },
+            },
+            {
+              $set: {
+                remainingPosts: 0,
+                expiredUnusedPosts: (order.expiredUnusedPosts ?? 0) + unused,
+                expiredAt: now,
+              },
+            },
+          )
+          .exec();
+        if ((res as { modifiedCount?: number })?.modifiedCount) {
+          expiredOrdersCount += 1;
+          revokedPostsTotal += unused;
+        }
+      }
+    }
+
+    if (expiredOrdersCount > 0) {
+      this.logger.log(
+        `Expired ${expiredOrdersCount} overdue package(s), revoked ${revokedPostsTotal} unused post quota(s).`,
+      );
+    }
+
+    return { expiredOrdersCount, revokedPostsTotal };
+  }
+
+  /** Cron tự động chạy mỗi giờ để thu hồi số tin còn dư của các gói đã hết hạn. */
+  @Cron(CronExpression.EVERY_HOUR)
+  async handleScheduledExpiration() {
+    try {
+      await this.expireOverdueOrders();
+    } catch (error) {
+      this.logger.warn(`Scheduled package expiration check failed: ${(error as Error).message}`);
+    }
+  }
+
   async findActiveOrdersByCompany(companyId: Types.ObjectId | string) {
     const orders = await this.model
       .find({
@@ -175,6 +249,7 @@ export class RecruiterPremiumService {
     existingJobsCountOverride?: number,
   ): Promise<CompanyEntitlementsSummary> {
     const companyObjId = new Types.ObjectId(String(companyId));
+    await this.expireOverdueOrders(companyObjId);
     const [activeOrders, paidOrdersCount, postedJobsCount] = await Promise.all([
       this.findActiveOrdersByCompany(companyObjId),
       this.model.countDocuments({ company: companyObjId, paymentStatus: 'success' }),
@@ -225,6 +300,7 @@ export class RecruiterPremiumService {
 
   async consumePostQuota(companyId: Types.ObjectId | string, existingJobsCountOverride?: number) {
     const companyObjId = new Types.ObjectId(String(companyId));
+    await this.expireOverdueOrders(companyObjId);
     const now = new Date();
 
     // 1. Ưu tiên trừ lượt đăng từ gói trả phí còn hạn có hạn sử dụng gần nhất (FIFO theo endAt)
@@ -293,9 +369,18 @@ export class RecruiterPremiumService {
 
   async refundPostQuota(orderId?: Types.ObjectId | string | null) {
     if (!orderId) return;
-    await this.model
-      .findByIdAndUpdate(orderId, { $inc: { remainingPosts: 1 } })
-      .exec();
+    const now = new Date();
+    if (typeof this.model.updateOne === 'function') {
+      // Chỉ hoàn lượt nếu gói đó vẫn còn hạn sử dụng
+      await this.model
+        .updateOne(
+          { _id: orderId, paymentStatus: 'success', endAt: { $gt: now } },
+          { $inc: { remainingPosts: 1 } },
+        )
+        .exec();
+      return;
+    }
+    await this.model.findByIdAndUpdate(orderId, { $inc: { remainingPosts: 1 } }).exec();
   }
 
   async getActiveForUser(userId: string): Promise<CompanyEntitlementsSummary> {
@@ -327,6 +412,8 @@ export class RecruiterPremiumService {
       return { items: [], total: 0, page, limit };
     }
 
+    await this.expireOverdueOrders(company._id);
+
     const filter: Record<string, unknown> = { company: company._id };
     if (query.paymentStatus) filter.paymentStatus = query.paymentStatus;
 
@@ -344,6 +431,7 @@ export class RecruiterPremiumService {
   }
 
   async findAll(query: QueryRecruiterPremiumDto) {
+    await this.expireOverdueOrders();
     const page = query.page || 1;
     const limit = query.limit || 10;
     const filter: Record<string, unknown> = {};

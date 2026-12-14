@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Button, Card, Space, Table, Tag, message } from 'antd';
+import { Button, Card, Space, Table, Tag } from 'antd';
 import {
   CheckCircleFilled,
   CrownOutlined,
@@ -9,8 +9,7 @@ import {
   SlidersOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getErrorMessage } from '@/lib/error';
+import { useQuery } from '@tanstack/react-query';
 import { isCandidateSuggestionPackage, isProCustomWeightsPackage } from '@/lib/package-tier';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { employerService } from '@/services/employer.service';
@@ -34,22 +33,9 @@ export default function EmployerUpgradePage() {
     queryFn: () => employerService.getMyPremiumOrders(),
   });
 
-  const payMutation = useMutation({
-    mutationFn: (packageId: string) => employerService.createVnpayUrl(packageId),
-    onSuccess: (res) => {
-      if (res.mode === 'mock') {
-        const qs = new URLSearchParams({
-          ref: res.paymentRef,
-          amount: String(res.amount),
-          pkg: res.packageName || 'Premium',
-        }).toString();
-        router.push(`/employer/payment/checkout?${qs}`);
-        return;
-      }
-      window.location.href = res.paymentUrl;
-    },
-    onError: (err) => message.error(getErrorMessage(err, tr('Không thể khởi tạo thanh toán VNPay', 'Could not initiate VNPay payment'))),
-  });
+  const handleSelectPackage = (pkg: PremiumPackage) => {
+    router.push(`/employer/payment/checkout?packageId=${encodeURIComponent(pkg._id)}`);
+  };
 
   const list = packages?.items || [];
   const activePkgObj =
@@ -170,11 +156,10 @@ export default function EmployerUpgradePage() {
 
               <div className="pricing-card__foot">
                 <Button
-                  type="default"
+                  type={isFeatured ? 'primary' : 'default'}
                   block
                   size="large"
-                  loading={payMutation.isPending}
-                  onClick={() => payMutation.mutate(pkg._id)}
+                  onClick={() => handleSelectPackage(pkg)}
                 >
                   {ctaLabel}
                 </Button>
@@ -230,11 +215,27 @@ export default function EmployerUpgradePage() {
                 render: (_, r) => {
                   if (r.paymentStatus !== 'success') return '—';
                   const p = typeof r.package === 'object' ? (r.package as PremiumPackage) : null;
+                  const isUnexpired = r.endAt ? new Date(r.endAt).getTime() > Date.now() : false;
+                  const displayRemaining = isUnexpired ? (r.remainingPosts ?? 0) : 0;
+                  const revoked = !isUnexpired ? (r.expiredUnusedPosts || r.remainingPosts || 0) : 0;
                   return (
-                    <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
-                      {r.remainingPosts ?? 0}
-                      {p?.postLimit ? ` / ${p.postLimit} ${tr('tin', 'posts')}` : ` ${tr('tin', 'posts')}`}
-                    </span>
+                    <div>
+                      <span
+                        style={{
+                          fontVariantNumeric: 'tabular-nums',
+                          fontWeight: 600,
+                          color: isUnexpired ? '#0f172a' : '#94a3b8',
+                        }}
+                      >
+                        {displayRemaining}
+                        {p?.postLimit ? ` / ${p.postLimit} ${tr('tin', 'posts')}` : ` ${tr('tin', 'posts')}`}
+                      </span>
+                      {revoked > 0 && (
+                        <div style={{ fontSize: 11.5, color: '#d97706', marginTop: 2 }}>
+                          {tr(`Đã trừ ${revoked} tin khi hết hạn`, `-${revoked} expired unused`)}
+                        </div>
+                      )}
+                    </div>
                   );
                 },
               },
@@ -262,7 +263,7 @@ export default function EmployerUpgradePage() {
                   }
                   const isUnexpired = r.endAt ? new Date(r.endAt).getTime() > Date.now() : false;
                   if (!isUnexpired) {
-                    return <Tag color="default">{tr('Đã hết hạn', 'Expired')}</Tag>;
+                    return <Tag color="default">{tr('Đã hết hạn · Thu hồi lượt', 'Expired · Quota revoked')}</Tag>;
                   }
                   if ((r.remainingPosts ?? 0) <= 0) {
                     return <Tag color="processing">{tr('Còn hiệu lực · Hết lượt đăng', 'Active · 0 posts left')}</Tag>;

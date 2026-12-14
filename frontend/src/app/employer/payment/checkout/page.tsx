@@ -1,508 +1,545 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Alert, Button, Card, Divider, Skeleton, Space, Tag, Tooltip, message } from 'antd';
 import {
-  Alert,
-  Button,
-  Card,
-  Divider,
-  Form,
-  Input,
-  Radio,
-  Select,
-  Space,
-  Tag,
-  message,
-} from 'antd';
-import {
+  ArrowLeftOutlined,
+  ArrowRightOutlined,
   BankOutlined,
+  CheckCircleFilled,
+  CopyOutlined,
   CreditCardOutlined,
+  CrownOutlined,
   LockOutlined,
   QrcodeOutlined,
   SafetyCertificateOutlined,
+  SlidersOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
+import { getErrorMessage } from '@/lib/error';
+import { isCandidateSuggestionPackage, isProCustomWeightsPackage } from '@/lib/package-tier';
 import { useLanguage } from '@/providers/LanguageProvider';
+import { employerService } from '@/services/employer.service';
+import type { RootState } from '@/store';
+import type { PremiumPackage } from '@/types';
 
-type PaymentMethod = 'VNBANK' | 'INTCARD' | 'VNPAYQR';
+type PaymentChannel = 'VNBANK' | 'VNPAYQR' | 'INTCARD';
 
-interface TestCardPreset {
-  id: string;
-  method: PaymentMethod;
-  bankCode: string;
-  labelVi: string;
-  labelEn: string;
-  badgeVi: string;
-  badgeEn: string;
-  color: string;
-  cardNumber: string;
-  cardHolder: string;
-  expiryOrIssue: string;
-  cvv?: string;
-  otp?: string;
-  responseCode: '00' | '51';
+interface DomesticBankOption {
+  code: string;
+  name: string;
+  shortName: string;
+  sandboxRecommended?: boolean;
 }
 
-const TEST_CARDS: TestCardPreset[] = [
-  {
-    id: 'ncb-success',
-    method: 'VNBANK',
-    bankCode: 'NCB',
-    labelVi: 'Thẻ ATM NCB (Thành công)',
-    labelEn: 'NCB ATM Card (Success)',
-    badgeVi: 'Mã 00 · Thành công',
-    badgeEn: 'Code 00 · Success',
-    color: 'green',
-    cardNumber: '9704198526191432198',
-    cardHolder: 'NGUYEN VAN A',
-    expiryOrIssue: '07/15',
-    otp: '123456',
-    responseCode: '00',
-  },
-  {
-    id: 'ncb-insufficient',
-    method: 'VNBANK',
-    bankCode: 'NCB',
-    labelVi: 'Thẻ ATM Test (Không đủ số dư)',
-    labelEn: 'ATM Test Card (Insufficient funds)',
-    badgeVi: 'Mã 51 · Thất bại',
-    badgeEn: 'Code 51 · Failed',
-    color: 'red',
-    cardNumber: '9704198526191432199',
-    cardHolder: 'NGUYEN VAN B',
-    expiryOrIssue: '07/15',
-    otp: '123456',
-    responseCode: '51',
-  },
-  {
-    id: 'visa-success',
-    method: 'INTCARD',
-    bankCode: 'VISA',
-    labelVi: 'Thẻ Quốc tế Visa Test (Thành công)',
-    labelEn: 'Visa International Test (Success)',
-    badgeVi: 'Mã 00 · Thành công',
-    badgeEn: 'Code 00 · Success',
-    color: 'blue',
-    cardNumber: '4000001234567890',
-    cardHolder: 'TRAN THI B',
-    expiryOrIssue: '12/28',
-    cvv: '123',
-    responseCode: '00',
-  },
+const DOMESTIC_BANKS: DomesticBankOption[] = [
+  { code: 'NCB', name: 'Ngân hàng Quốc Dân (NCB)', shortName: 'NCB', sandboxRecommended: true },
+  { code: 'VNBANK', name: 'Chọn ngân hàng trên VNPay', shortName: 'Tất cả ATM' },
+  { code: 'VCB', name: 'Vietcombank', shortName: 'Vietcombank' },
+  { code: 'BIDV', name: 'BIDV', shortName: 'BIDV' },
+  { code: 'TECHCOMBANK', name: 'Techcombank', shortName: 'Techcombank' },
+  { code: 'VIETINBANK', name: 'VietinBank', shortName: 'VietinBank' },
+  { code: 'MBBANK', name: 'MB Bank', shortName: 'MB Bank' },
+  { code: 'ACB', name: 'ACB', shortName: 'ACB' },
+];
+
+const SANDBOX_TEST_FIELDS = [
+  { key: 'bank', labelVi: 'Ngân hàng', labelEn: 'Bank', value: 'NCB' },
+  { key: 'card', labelVi: 'Số thẻ', labelEn: 'Card number', value: '9704198526191432198' },
+  { key: 'holder', labelVi: 'Tên chủ thẻ', labelEn: 'Cardholder', value: 'NGUYEN VAN A' },
+  { key: 'issue', labelVi: 'Ngày phát hành', labelEn: 'Issue date', value: '07/15' },
+  { key: 'otp', labelVi: 'Mã OTP', labelEn: 'OTP code', value: '123456' },
 ];
 
 function CheckoutContent() {
-  const { tr } = useLanguage();
+  const { lang, tr } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [form] = Form.useForm();
+  const authUser = useSelector((state: RootState) => state.auth.user);
 
-  const paymentRef = searchParams.get('ref') || '';
-  const amount = Number(searchParams.get('amount') || 0);
-  const packageName = searchParams.get('pkg') || 'Premium';
+  const packageId = searchParams.get('packageId') || '';
 
-  const [method, setMethod] = useState<PaymentMethod>('VNBANK');
-  const [bankCode, setBankCode] = useState('NCB');
-  const [step, setStep] = useState<'input' | 'otp'>('input');
-  const [otpInput, setOtpInput] = useState('123456');
-  const [pendingCardNumber, setPendingCardNumber] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [channel, setChannel] = useState<PaymentChannel>('VNBANK');
+  const [domesticBank, setDomesticBank] = useState<string>('NCB');
 
-  if (!paymentRef) {
+  const { data: packagesData, isLoading: pkgLoading } = useQuery({
+    queryKey: ['premiumPackages'],
+    queryFn: () => employerService.getPackages(),
+  });
+
+  const { data: activeSub } = useQuery({
+    queryKey: ['activePremium'],
+    queryFn: () => employerService.getActivePremium(),
+  });
+
+  const { data: myCompany, isLoading: companyLoading } = useQuery({
+    queryKey: ['myCompany'],
+    queryFn: () => employerService.getMyCompany(),
+    retry: false,
+  });
+
+  const selectedPkg: PremiumPackage | undefined = useMemo(() => {
+    const items = packagesData?.items || [];
+    if (!items.length) return undefined;
+    if (packageId) {
+      return items.find((p) => p._id === packageId) || items[0];
+    }
+    return items[0];
+  }, [packagesData?.items, packageId]);
+
+  const effectiveBankCode = useMemo(() => {
+    if (channel === 'VNPAYQR') return 'VNPAYQR';
+    if (channel === 'INTCARD') return 'INTCARD';
+    return domesticBank || 'VNBANK';
+  }, [channel, domesticBank]);
+
+  const payMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedPkg) {
+        throw new Error(tr('Vui lòng chọn gói dịch vụ', 'Please select a package'));
+      }
+      return employerService.createVnpayUrl(selectedPkg._id, effectiveBankCode);
+    },
+    onSuccess: (res) => {
+      if (res.mode === 'mock') {
+        window.location.href = res.paymentUrl;
+        return;
+      }
+      window.location.href = res.paymentUrl;
+    },
+    onError: (err) => {
+      message.error(
+        getErrorMessage(
+          err,
+          tr('Không thể khởi tạo giao dịch VNPay', 'Could not initialize VNPay transaction'),
+        ),
+      );
+    },
+  });
+
+  const copyText = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      message.success(tr(`Đã sao chép ${label}: ${value}`, `Copied ${label}: ${value}`));
+    } catch {
+      message.info(value);
+    }
+  };
+
+  if (pkgLoading) {
     return (
-      <Card style={{ borderRadius: 16, maxWidth: 640, margin: '0 auto' }}>
-        <Alert
-          type="warning"
-          showIcon
-          message={tr('Không tìm thấy thông tin giao dịch', 'Missing transaction reference')}
-          description={tr(
-            'Vui lòng chọn gói dịch vụ từ trang Nâng cấp để tạo giao dịch thanh toán mới.',
-            'Please select a subscription package from the Upgrade page to start a payment.',
-          )}
-          action={
-            <Button type="primary" onClick={() => router.push('/employer/upgrade')}>
-              {tr('Quay lại trang nâng cấp', 'Back to Upgrade')}
-            </Button>
-          }
-        />
-      </Card>
+      <div className="pay-shell">
+        <Card style={{ borderRadius: 16 }}>
+          <Skeleton active paragraph={{ rows: 7 }} />
+        </Card>
+      </div>
     );
   }
 
-  const redirectToReturn = (responseCode: string, usedBankCode: string) => {
-    setSubmitting(true);
-    const qs = new URLSearchParams({
-      vnp_TxnRef: paymentRef,
-      vnp_Amount: String(Math.round(amount * 100)),
-      vnp_ResponseCode: responseCode,
-      vnp_TransactionStatus: responseCode === '00' ? '00' : '02',
-      vnp_BankCode: usedBankCode,
-      vnp_OrderInfo: `Thanh toan goi ${packageName}`,
-      vnp_SecureHash: 'MOCK_VALID',
-    }).toString();
-    router.push(`/employer/payment/vnpay-return?${qs}`);
-  };
-
-  const applyTestCard = (preset: TestCardPreset) => {
-    setMethod(preset.method);
-    setBankCode(preset.bankCode);
-    setStep('input');
-    form.setFieldsValue({
-      bankCode: preset.bankCode,
-      cardNumber: preset.cardNumber,
-      cardHolder: preset.cardHolder,
-      expiryOrIssue: preset.expiryOrIssue,
-      cvv: preset.cvv || '',
-    });
-    if (preset.otp) {
-      setOtpInput(preset.otp);
-    }
-    message.info(
-      tr(
-        `Đã điền thẻ mẫu: ${preset.labelVi}`,
-        `Test card applied: ${preset.labelEn}`,
-      ),
+  if (!selectedPkg) {
+    return (
+      <div className="pay-shell">
+        <Card style={{ borderRadius: 16 }}>
+          <Alert
+            type="warning"
+            showIcon
+            message={tr('Không tìm thấy gói dịch vụ cần thanh toán', 'Selected package not found')}
+            description={tr(
+              'Vui lòng quay lại trang Nâng cấp để chọn gói dịch vụ phù hợp.',
+              'Please return to the Upgrade page to choose a subscription package.',
+            )}
+            action={
+              <Link href="/employer/upgrade">
+                <Button type="primary">{tr('Quay lại chọn gói', 'Back to plans')}</Button>
+              </Link>
+            }
+          />
+        </Card>
+      </div>
     );
-  };
+  }
 
-  const handleCardSubmit = (values: { cardNumber: string }) => {
-    const cleanNum = String(values.cardNumber || '').replace(/\s+/g, '');
-    if (method === 'VNBANK') {
-      setPendingCardNumber(cleanNum);
-      setStep('otp');
-      return;
-    }
-    const responseCode = cleanNum.endsWith('199') ? '51' : '00';
-    redirectToReturn(responseCode, bankCode || 'VISA');
-  };
+  const currentPosts = activeSub?.effectiveRemainingPosts ?? activeSub?.subscription?.remainingPosts ?? 0;
+  const projectedPosts = currentPosts + (selectedPkg.postLimit || 0);
+  const projectedExpiry = new Date(
+    Date.now() + (selectedPkg.durationDays || 30) * 24 * 60 * 60 * 1000,
+  ).toLocaleDateString(lang === 'EN' ? 'en-US' : 'vi-VN');
 
-  const handleOtpConfirm = () => {
-    if (otpInput.trim() !== '123456') {
-      message.error(tr('Mã OTP test hợp lệ là 123456', 'Valid sandbox OTP is 123456'));
-      return;
-    }
-    const responseCode = pendingCardNumber.endsWith('199') ? '51' : '00';
-    redirectToReturn(responseCode, bankCode || 'NCB');
-  };
+  const hasPro = isProCustomWeightsPackage(selectedPkg);
+  const hasSuggestions = isCandidateSuggestionPackage(selectedPkg);
+  const features = [...(selectedPkg.features || [])];
+  if (hasPro && !features.some((f) => f.toLowerCase().includes('9 tiêu chí'))) {
+    features.push(
+      tr('Tùy chỉnh đầu điểm 9 tiêu chí gợi ý ứng viên', 'Customize 9-criteria candidate scoring weights'),
+    );
+  }
 
   return (
-    <div style={{ maxWidth: 920, margin: '0 auto' }}>
-      <div className="section__head" style={{ marginBottom: 18 }}>
+    <div className="pay-shell">
+      <div className="pay-topbar">
+        <Button
+          type="text"
+          icon={<ArrowLeftOutlined />}
+          onClick={() => router.push('/employer/upgrade')}
+          style={{ paddingInline: 4, fontWeight: 500 }}
+        >
+          {tr('Quay lại chọn gói dịch vụ', 'Back to plans')}
+        </Button>
+
+        <div className="pay-stepper" aria-label={tr('Tiến trình thanh toán', 'Checkout progress')}>
+          <span className="pay-stepper__step is-done">
+            <CheckCircleFilled /> {tr('1. Chọn gói', '1. Choose plan')}
+          </span>
+          <span className="pay-stepper__sep" />
+          <span className="pay-stepper__step is-active">
+            <span className="pay-stepper__num">2</span>{' '}
+            {tr('Xác nhận & Phương thức', 'Confirm & Method')}
+          </span>
+          <span className="pay-stepper__sep" />
+          <span className="pay-stepper__step">
+            <span className="pay-stepper__num">3</span>{' '}
+            {tr('Xác thực VNPay & Kích hoạt', 'VNPay & Activate')}
+          </span>
+        </div>
+      </div>
+
+      <div className="pay-header">
         <div>
-          <h1 className="section__title">{tr('Cổng thanh toán VNPay Sandbox', 'VNPay Sandbox Payment Gateway')}</h1>
+          <h1 className="section__title" style={{ marginBottom: 4 }}>
+            {tr('Xác nhận đơn hàng & Thanh toán', 'Order Review & Checkout')}
+          </h1>
           <p className="section__subtitle">
             {tr(
-              'Chọn phương thức thanh toán hoặc dùng thẻ mẫu bên dưới để kiểm thử giao dịch',
-              'Choose a payment method or apply a test card below to simulate checkout',
+              'Kiểm tra thông tin gói dịch vụ, chọn phương thức thanh toán ưu tiên trước khi chuyển sang cổng bảo mật VNPay',
+              'Review your subscription details and select a payment method before proceeding to VNPay secure gateway',
             )}
           </p>
         </div>
-        <Tag color="blue" icon={<SafetyCertificateOutlined />} style={{ padding: '6px 12px' }}>
-          Sandbox Demo Mode
+        <Tag color="blue" icon={<SafetyCertificateOutlined />} className="pay-secure-pill">
+          {tr('Bảo mật HMAC-SHA512 · VNPay 2.1.0', 'HMAC-SHA512 · VNPay 2.1.0')}
         </Tag>
       </div>
 
-      {/* Test Cards Quick-Fill Strip */}
-      <Card
-        size="small"
-        style={{ borderRadius: 14, marginBottom: 18, background: '#f8fafc', borderColor: '#cbd5e1' }}
-        title={
-          <Space>
-            <ThunderboltOutlined style={{ color: '#2563eb' }} />
-            <span>{tr('Thẻ mẫu để test nhanh (bấm để tự điền)', 'Test cards for quick testing (click to autofill)')}</span>
-          </Space>
-        }
-      >
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-            gap: 10,
-          }}
-        >
-          {TEST_CARDS.map((card) => (
-            <button
-              key={card.id}
-              type="button"
-              onClick={() => applyTestCard(card)}
-              style={{
-                textAlign: 'left',
-                padding: '10px 12px',
-                borderRadius: 10,
-                border: '1px solid #e2e8f0',
-                background: '#ffffff',
-                cursor: 'pointer',
-                display: 'grid',
-                gap: 4,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
-                <strong style={{ fontSize: 13, color: '#0f172a' }}>
-                  {tr(card.labelVi, card.labelEn)}
-                </strong>
-                <Tag color={card.color} style={{ margin: 0, fontSize: 11 }}>
-                  {tr(card.badgeVi, card.badgeEn)}
-                </Tag>
-              </div>
-              <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#334155' }}>
-                {card.cardNumber}
+      <div className="pay-grid">
+        {/* Cột trái: Doanh nghiệp + Phương thức thanh toán + Thẻ test Sandbox */}
+        <div className="pay-main">
+          {/* 1. Thông tin doanh nghiệp */}
+          <Card className="pay-card" styles={{ body: { padding: 20 } }}>
+            <div className="pay-card__head">
+              <span className="pay-card__icon">
+                <BankOutlined />
               </span>
-              <span style={{ fontSize: 11.5, color: '#64748b' }}>
-                {card.cardHolder} · {card.expiryOrIssue}
-                {card.otp ? ` · OTP: ${card.otp}` : ` · CVV: ${card.cvv}`}
-              </span>
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.5fr) minmax(260px, 1fr)',
-          gap: 18,
-          alignItems: 'start',
-        }}
-      >
-        {/* Left: Payment Methods & Form */}
-        <Card style={{ borderRadius: 16 }}>
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontWeight: 600, marginBottom: 10 }}>
-              {tr('1. Chọn hình thức thanh toán', '1. Select payment method')}
-            </div>
-            <Radio.Group
-              value={method}
-              onChange={(e) => {
-                const next = e.target.value as PaymentMethod;
-                setMethod(next);
-                setStep('input');
-                if (next === 'INTCARD') setBankCode('VISA');
-                else if (next === 'VNBANK') setBankCode('NCB');
-                else setBankCode('VNPAYQR');
-              }}
-              style={{ display: 'grid', gap: 10, width: '100%' }}
-            >
-              <Radio value="VNBANK" style={{ padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: 10, margin: 0 }}>
-                <Space>
-                  <BankOutlined style={{ color: '#2563eb' }} />
-                  <span>{tr('Thẻ ATM / Tài khoản ngân hàng nội địa (VNBANK)', 'Domestic ATM Card / Bank Account (VNBANK)')}</span>
-                </Space>
-              </Radio>
-              <Radio value="INTCARD" style={{ padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: 10, margin: 0 }}>
-                <Space>
-                  <CreditCardOutlined style={{ color: '#7c3aed' }} />
-                  <span>{tr('Thẻ thanh toán quốc tế Visa / Mastercard / JCB (INTCARD)', 'International Card Visa / Mastercard / JCB (INTCARD)')}</span>
-                </Space>
-              </Radio>
-              <Radio value="VNPAYQR" style={{ padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: 10, margin: 0 }}>
-                <Space>
-                  <QrcodeOutlined style={{ color: '#059669' }} />
-                  <span>{tr('Ứng dụng Mobile Banking / Ví VNPay-QR (VNPAYQR)', 'Mobile Banking / VNPay-QR App (VNPAYQR)')}</span>
-                </Space>
-              </Radio>
-            </Radio.Group>
-          </div>
-
-          <Divider style={{ margin: '16px 0' }} />
-
-          {method === 'VNPAYQR' ? (
-            <div style={{ textAlign: 'center', padding: '12px 0' }}>
-              <div
-                style={{
-                  width: 170,
-                  height: 170,
-                  margin: '0 auto 12px',
-                  borderRadius: 14,
-                  border: '2px dashed #94a3b8',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: '#f8fafc',
-                  gap: 8,
-                }}
-              >
-                <QrcodeOutlined style={{ fontSize: 78, color: '#0f172a' }} />
-                <span style={{ fontSize: 11.5, color: '#64748b', fontFamily: 'monospace' }}>
-                  {paymentRef}
-                </span>
+              <div>
+                <h2 className="pay-card__title">
+                  {tr('Thông tin doanh nghiệp thanh toán', 'Billing Organization')}
+                </h2>
+                <p className="pay-card__desc">
+                  {tr('Gói dịch vụ và lượt đăng tin sẽ được kích hoạt trực tiếp cho doanh nghiệp này', 'The package and posting quota will be activated immediately for this company')}
+                </p>
               </div>
-              <p style={{ fontSize: 13.5, color: '#475569', marginBottom: 16 }}>
-                {tr(
-                  'Quét mã QR bằng ứng dụng ngân hàng hoặc bấm xác nhận bên dưới để mô phỏng quét thành công.',
-                  'Scan QR with your banking app or click confirm below to simulate a successful scan.',
-                )}
-              </p>
-              <Space>
-                <Button onClick={() => redirectToReturn('24', 'VNPAYQR')} disabled={submitting}>
-                  {tr('Hủy giao dịch', 'Cancel payment')}
-                </Button>
-                <Button
-                  type="primary"
-                  loading={submitting}
-                  onClick={() => redirectToReturn('00', 'VNPAYQR')}
-                >
-                  {tr('Xác nhận đã thanh toán QR', 'Confirm QR payment')}
-                </Button>
-              </Space>
             </div>
-          ) : step === 'otp' ? (
-            <div>
+
+            {companyLoading ? (
+              <Skeleton active title={false} paragraph={{ rows: 2 }} />
+            ) : myCompany ? (
+              <div className="pay-org-grid">
+                <div>
+                  <span className="pay-meta-label">{tr('Tên doanh nghiệp', 'Company name')}</span>
+                  <strong className="pay-meta-value">{myCompany.name}</strong>
+                </div>
+                <div>
+                  <span className="pay-meta-label">{tr('Email nhận biên lai', 'Receipt email')}</span>
+                  <strong className="pay-meta-value">{authUser?.email || '—'}</strong>
+                </div>
+                <div>
+                  <span className="pay-meta-label">{tr('Lĩnh vực', 'Industry')}</span>
+                  <span className="pay-meta-value">{myCompany.industry || tr('Chưa cập nhật', 'Not specified')}</span>
+                </div>
+                <div>
+                  <span className="pay-meta-label">{tr('Địa chỉ', 'Address')}</span>
+                  <span className="pay-meta-value">{myCompany.address || tr('Chưa cập nhật', 'Not specified')}</span>
+                </div>
+              </div>
+            ) : (
               <Alert
-                type="info"
+                type="warning"
                 showIcon
-                style={{ marginBottom: 16 }}
-                message={tr('Xác thực OTP ngân hàng', 'Bank OTP verification')}
-                description={tr(
-                  'Nhập mã OTP test "123456" để hoàn tất giao dịch.',
-                  'Enter sandbox OTP "123456" to complete the transaction.',
+                message={tr(
+                  'Bạn cần cập nhật hồ sơ công ty tại Bảng điều khiển trước khi thanh toán.',
+                  'Please complete your company profile on the Dashboard before paying.',
                 )}
               />
-              <Form layout="vertical" onFinish={handleOtpConfirm}>
-                <Form.Item label={tr('Mã xác thực OTP', 'OTP Code')} required>
-                  <Input
-                    size="large"
-                    value={otpInput}
-                    onChange={(e) => setOtpInput(e.target.value)}
-                    placeholder="123456"
-                    maxLength={6}
-                  />
-                </Form.Item>
-                <Space>
-                  <Button onClick={() => setStep('input')} disabled={submitting}>
-                    {tr('Quay lại', 'Back')}
-                  </Button>
-                  <Button onClick={() => redirectToReturn('24', bankCode)} disabled={submitting}>
-                    {tr('Hủy giao dịch', 'Cancel')}
-                  </Button>
-                  <Button type="primary" htmlType="submit" loading={submitting} icon={<LockOutlined />}>
-                    {tr('Xác nhận thanh toán', 'Confirm payment')}
-                  </Button>
-                </Space>
-              </Form>
-            </div>
-          ) : (
-            <Form
-              form={form}
-              layout="vertical"
-              initialValues={{
-                bankCode: 'NCB',
-                cardNumber: '9704198526191432198',
-                cardHolder: 'NGUYEN VAN A',
-                expiryOrIssue: '07/15',
-              }}
-              onFinish={handleCardSubmit}
-            >
-              <div style={{ fontWeight: 600, marginBottom: 12 }}>
-                {tr('2. Nhập thông tin thẻ thanh toán', '2. Enter card details')}
-              </div>
+            )}
+          </Card>
 
-              {method === 'VNBANK' && (
-                <Form.Item label={tr('Ngân hàng nội địa', 'Domestic bank')} name="bankCode">
-                  <Select
-                    value={bankCode}
-                    onChange={(v) => setBankCode(v)}
-                    options={[
-                      { value: 'NCB', label: 'NCB – Ngân hàng Quốc Dân (Test chuẩn)' },
-                      { value: 'VCB', label: 'Vietcombank' },
-                      { value: 'TCB', label: 'Techcombank' },
-                      { value: 'MB', label: 'MBBank' },
-                      { value: 'BIDV', label: 'BIDV' },
-                    ]}
-                  />
-                </Form.Item>
+          {/* 2. Chọn phương thức thanh toán */}
+          <Card className="pay-card" styles={{ body: { padding: 20 } }}>
+            <div className="pay-card__head">
+              <span className="pay-card__icon">
+                <CreditCardOutlined />
+              </span>
+              <div>
+                <h2 className="pay-card__title">
+                  {tr('Chọn phương thức thanh toán VNPay', 'Select VNPay Payment Method')}
+                </h2>
+                <p className="pay-card__desc">
+                  {tr(
+                    'Chọn trước ngân hàng để mở thẳng biểu mẫu thanh toán tương ứng trên cổng VNPay',
+                    'Pre-select your preferred bank to jump directly to the card/QR form on VNPay',
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="pay-methods">
+              <button
+                type="button"
+                className={`pay-method-card${channel === 'VNBANK' ? ' is-selected' : ''}`}
+                onClick={() => setChannel('VNBANK')}
+              >
+                <span className="pay-method-card__radio" />
+                <span className="pay-method-card__icon">
+                  <BankOutlined />
+                </span>
+                <div className="pay-method-card__body">
+                  <div className="pay-method-card__top">
+                    <strong>{tr('Thẻ ATM / Tài khoản ngân hàng nội địa', 'Domestic ATM / Bank Account')}</strong>
+                    <Tag color="green" style={{ margin: 0 }}>
+                      {tr('Phổ biến', 'Popular')}
+                    </Tag>
+                  </div>
+                  <p>
+                    {tr(
+                      'Hỗ trợ hơn 40 ngân hàng Việt Nam (NCB, Vietcombank, BIDV, Techcombank...). Xác thực qua OTP.',
+                      'Supports 40+ Vietnamese banks (NCB, Vietcombank, BIDV, Techcombank...) with OTP verification.',
+                    )}
+                  </p>
+                </div>
+              </button>
+
+              {channel === 'VNBANK' && (
+                <div className="pay-bank-picker">
+                  <div className="pay-bank-picker__label">
+                    {tr('Chọn nhanh ngân hàng (chọn NCB để vào thẳng bước nhập thẻ test Sandbox):', 'Quick bank selection (pick NCB to jump straight to Sandbox card form):')}
+                  </div>
+                  <div className="pay-bank-pills">
+                    {DOMESTIC_BANKS.map((b) => (
+                      <button
+                        key={b.code}
+                        type="button"
+                        className={`pay-bank-pill${domesticBank === b.code ? ' is-selected' : ''}`}
+                        onClick={() => setDomesticBank(b.code)}
+                      >
+                        <span>{b.shortName}</span>
+                        {b.sandboxRecommended && (
+                          <span className="pay-bank-pill__tag">Sandbox</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
-              <Form.Item
-                name="cardNumber"
-                label={tr('Số thẻ', 'Card number')}
-                rules={[
-                  { required: true, message: tr('Nhập số thẻ', 'Enter card number') },
-                  { min: 12, message: tr('Số thẻ không hợp lệ', 'Invalid card number') },
-                ]}
+              <button
+                type="button"
+                className={`pay-method-card${channel === 'VNPAYQR' ? ' is-selected' : ''}`}
+                onClick={() => setChannel('VNPAYQR')}
               >
-                <Input
-                  size="large"
-                  placeholder={method === 'VNBANK' ? '9704198526191432198' : '4000001234567890'}
-                />
-              </Form.Item>
+                <span className="pay-method-card__radio" />
+                <span className="pay-method-card__icon">
+                  <QrcodeOutlined />
+                </span>
+                <div className="pay-method-card__body">
+                  <div className="pay-method-card__top">
+                    <strong>{tr('Ứng dụng ngân hàng quét mã VNPAY-QR', 'Mobile Banking / VNPAY-QR')}</strong>
+                    <Tag color="blue" style={{ margin: 0 }}>
+                      QR
+                    </Tag>
+                  </div>
+                  <p>
+                    {tr(
+                      'Mở ứng dụng ngân hàng hoặc ví VNPAY để quét mã QR thanh toán nhanh không cần nhập số thẻ.',
+                      'Scan QR code using your banking app or VNPAY wallet without typing card details.',
+                    )}
+                  </p>
+                </div>
+              </button>
 
-              <Form.Item
-                name="cardHolder"
-                label={tr('Tên chủ thẻ (không dấu)', 'Cardholder name')}
-                rules={[{ required: true, message: tr('Nhập tên chủ thẻ', 'Enter cardholder name') }]}
+              <button
+                type="button"
+                className={`pay-method-card${channel === 'INTCARD' ? ' is-selected' : ''}`}
+                onClick={() => setChannel('INTCARD')}
               >
-                <Input size="large" placeholder="NGUYEN VAN A" />
-              </Form.Item>
+                <span className="pay-method-card__radio" />
+                <span className="pay-method-card__icon">
+                  <CreditCardOutlined />
+                </span>
+                <div className="pay-method-card__body">
+                  <div className="pay-method-card__top">
+                    <strong>{tr('Thẻ thanh toán quốc tế (Visa / Mastercard / JCB)', 'International Card (Visa / Mastercard / JCB)')}</strong>
+                  </div>
+                  <p>
+                    {tr(
+                      'Thanh toán trực tiếp bằng thẻ tín dụng hoặc thẻ ghi nợ quốc tế phát hành tại Việt Nam và nước ngoài.',
+                      'Pay securely with international credit or debit cards.',
+                    )}
+                  </p>
+                </div>
+              </button>
+            </div>
+          </Card>
 
-              <div className="form-grid-2">
-                <Form.Item
-                  name="expiryOrIssue"
-                  label={method === 'VNBANK' ? tr('Ngày phát hành (MM/YY)', 'Issue date (MM/YY)') : tr('Ngày hết hạn (MM/YY)', 'Expiry date (MM/YY)')}
-                  rules={[{ required: true, message: tr('Nhập MM/YY', 'Enter MM/YY') }]}
-                >
-                  <Input size="large" placeholder={method === 'VNBANK' ? '07/15' : '12/28'} />
-                </Form.Item>
-
-                {method === 'INTCARD' && (
-                  <Form.Item
-                    name="cvv"
-                    label="CVV / CVC"
-                    rules={[{ required: true, message: tr('Nhập mã CVV', 'Enter CVV') }]}
-                  >
-                    <Input size="large" placeholder="123" maxLength={4} />
-                  </Form.Item>
-                )}
-              </div>
-
-              <Space wrap>
-                <Button onClick={() => redirectToReturn('24', bankCode)} disabled={submitting}>
-                  {tr('Hủy giao dịch', 'Cancel payment')}
-                </Button>
-                <Button type="primary" size="large" htmlType="submit" loading={submitting} icon={<LockOutlined />}>
-                  {method === 'VNBANK'
-                    ? tr('Tiếp tục xác thực OTP', 'Continue to OTP')
-                    : tr('Thanh toán ngay', 'Pay now')}
-                </Button>
+          {/* 3. Hộp thông tin thẻ test VNPay Sandbox (1 chạm sao chép) */}
+          <div className="pay-sandbox-box">
+            <div className="pay-sandbox-box__head">
+              <Space size={8}>
+                <ThunderboltOutlined style={{ color: '#2563eb' }} />
+                <strong>
+                  {tr('Thông tin thẻ kiểm thử VNPay Sandbox (bấm để sao chép nhanh)', 'VNPay Sandbox Test Card (click to copy)')}
+                </strong>
               </Space>
-            </Form>
-          )}
-        </Card>
-
-        {/* Right: Order Summary */}
-        <Card title={tr('Thông tin đơn hàng', 'Order Summary')} style={{ borderRadius: 16 }}>
-          <div style={{ display: 'grid', gap: 12, fontSize: 13.5 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: '#64748b' }}>{tr('Đơn vị cung cấp:', 'Merchant:')}</span>
-              <strong>JobNet Platform</strong>
+              <Tag color="processing" style={{ margin: 0 }}>
+                {tr('Môi trường thử nghiệm', 'Sandbox')}
+              </Tag>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: '#64748b' }}>{tr('Gói dịch vụ:', 'Package:')}</span>
-              <strong style={{ textAlign: 'right' }}>{packageName}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: '#64748b' }}>{tr('Mã giao dịch:', 'Transaction ref:')}</span>
-              <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{paymentRef}</span>
-            </div>
-            <Divider style={{ margin: '4px 0' }} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span style={{ color: '#64748b' }}>{tr('Số tiền thanh toán:', 'Total amount:')}</span>
-              <strong style={{ fontSize: 20, color: '#2563eb' }}>
-                {amount.toLocaleString('vi-VN')} VND
-              </strong>
+            <div className="pay-sandbox-grid">
+              {SANDBOX_TEST_FIELDS.map((field) => (
+                <Tooltip key={field.key} title={tr('Bấm để sao chép', 'Click to copy')}>
+                  <button
+                    type="button"
+                    className="pay-sandbox-item"
+                    onClick={() => copyText(tr(field.labelVi, field.labelEn), field.value)}
+                  >
+                    <span className="pay-sandbox-item__label">{tr(field.labelVi, field.labelEn)}</span>
+                    <span className="pay-sandbox-item__val">
+                      <code>{field.value}</code>
+                      <CopyOutlined />
+                    </span>
+                  </button>
+                </Tooltip>
+              ))}
             </div>
           </div>
-        </Card>
+        </div>
+
+        {/* Cột phải: Tóm tắt đơn hàng (Sticky Order Summary) */}
+        <aside className="pay-aside">
+          <Card className="pay-summary-card" styles={{ body: { padding: 22 } }}>
+            <div className="pay-summary-card__badge-row">
+              <Tag color="blue" icon={<CrownOutlined />} style={{ margin: 0 }}>
+                {tr('Tóm tắt đơn hàng', 'Order Summary')}
+              </Tag>
+              {hasPro ? (
+                <Tag color="purple" icon={<SlidersOutlined />} style={{ margin: 0 }}>
+                  Pro · 9 tiêu chí
+                </Tag>
+              ) : hasSuggestions ? (
+                <Tag color="cyan" icon={<ThunderboltOutlined />} style={{ margin: 0 }}>
+                  {tr('Gợi ý 105đ', '105pt Match')}
+                </Tag>
+              ) : null}
+            </div>
+
+            <h2 className="pay-summary-card__pkg">{selectedPkg.name}</h2>
+            <p className="pay-summary-card__sub">
+              {tr(
+                `Hiệu lực ${selectedPkg.durationDays} ngày · Cộng thêm ${selectedPkg.postLimit} lượt đăng tin`,
+                `Valid ${selectedPkg.durationDays} days · Adds ${selectedPkg.postLimit} job posts`,
+              )}
+            </p>
+
+            {/* Dự kiến thay đổi hạn mức */}
+            <div className="pay-quota-preview">
+              <div className="pay-quota-preview__row">
+                <span>{tr('Lượt đăng tin sau khi mua', 'Posting quota after checkout')}</span>
+                <strong>
+                  {currentPosts} &rarr;{' '}
+                  <span style={{ color: '#059669' }}>{projectedPosts} {tr('lượt', 'posts')}</span>
+                </strong>
+              </div>
+              <div className="pay-quota-preview__row">
+                <span>{tr('Thời hạn gói mới dự kiến', 'Estimated new expiry')}</span>
+                <strong>{projectedExpiry}</strong>
+              </div>
+              <div className="pay-quota-preview__row">
+                <span>{tr('Kênh thanh toán đã chọn', 'Selected channel')}</span>
+                <strong>{effectiveBankCode}</strong>
+              </div>
+            </div>
+
+            <ul className="pay-summary-features">
+              {features.map((f) => (
+                <li key={f}>
+                  <CheckCircleFilled style={{ color: '#10b981', marginTop: 3 }} />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+
+            <Divider style={{ margin: '14px 0' }} />
+
+            <div className="pay-totals">
+              <div className="pay-totals__row">
+                <span>{tr('Giá gói dịch vụ', 'Plan price')}</span>
+                <span>{selectedPkg.price.toLocaleString('vi-VN')} VND</span>
+              </div>
+              <div className="pay-totals__row">
+                <span>{tr('Phí giao dịch cổng VNPay', 'Gateway fee')}</span>
+                <span style={{ color: '#059669' }}>{tr('Miễn phí', 'Free')}</span>
+              </div>
+              <div className="pay-totals__row is-grand">
+                <span>{tr('Tổng thanh toán', 'Total due')}</span>
+                <strong>{selectedPkg.price.toLocaleString('vi-VN')} VND</strong>
+              </div>
+            </div>
+
+            <Button
+              type="primary"
+              size="large"
+              block
+              icon={<LockOutlined />}
+              loading={payMutation.isPending}
+              disabled={!myCompany}
+              onClick={() => payMutation.mutate()}
+              style={{ height: 48, fontSize: 15, fontWeight: 600, marginTop: 14, borderRadius: 10 }}
+            >
+              {tr('Thanh toán', 'Pay')} {selectedPkg.price.toLocaleString('vi-VN')} VND{' '}
+              <ArrowRightOutlined />
+            </Button>
+
+            <p className="pay-summary-note">
+              <SafetyCertificateOutlined />{' '}
+              {tr(
+                'Hệ thống tự động kích hoạt gói và cộng lượt đăng tin ngay khi VNPay xác nhận thành công.',
+                'Your plan and posting quota activate automatically as soon as VNPay confirms the payment.',
+              )}
+            </p>
+          </Card>
+        </aside>
       </div>
     </div>
   );
 }
 
-export default function VnpaySandboxCheckoutPage() {
+export default function PaymentCheckoutPage() {
   const { tr } = useLanguage();
   return (
-    <Suspense fallback={<div>{tr('Đang tải cổng thanh toán...', 'Loading payment gateway...')}</div>}>
+    <Suspense
+      fallback={
+        <div className="pay-shell">
+          <Card style={{ borderRadius: 16 }}>
+            <Skeleton active paragraph={{ rows: 6 }} />
+            <p style={{ marginTop: 8, color: '#64748b' }}>
+              {tr('Đang tải trang thanh toán...', 'Loading checkout page...')}
+            </p>
+          </Card>
+        </div>
+      }
+    >
       <CheckoutContent />
     </Suspense>
   );

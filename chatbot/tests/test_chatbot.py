@@ -80,6 +80,12 @@ class ChatbotServicesTest(unittest.TestCase):
         )
         clauses = query["$and"]
         self.assertIn({"status": "approved"}, clauses)
+        self.assertTrue(
+            any(
+                "$or" in c and any("deadline" in sub for sub in c["$or"])
+                for c in clauses
+            )
+        )
         self.assertTrue(any("skills" in c for c in clauses))
         self.assertTrue(any("location" in c for c in clauses))
         self.assertIn({"level": "junior"}, clauses)

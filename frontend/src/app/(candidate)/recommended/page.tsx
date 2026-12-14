@@ -62,7 +62,8 @@ export default function RecommendedJobsPage() {
                   color={RANK_COLOR[item.rank]}
                   style={{ margin: 0, fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
                 >
-                  {item.percent}% · {rankLabels[item.rank] || item.rank}
+                  {item.totalScore}/{item.maxScore}
+                  {tr('đ', 'pt')} ({item.percent}%) · {rankLabels[item.rank] || item.rank}
                 </Tag>
               }
             />

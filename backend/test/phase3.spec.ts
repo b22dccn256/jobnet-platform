@@ -678,4 +678,112 @@ describe('Phase 3 Recommendation & Notifications', () => {
     assert.equal(sentEmails[0].html.includes('<script>'), false);
     assert.equal(sentEmails[0].html.includes('&lt;script&gt;'), true);
   });
+
+  it('RecruiterPremiumService revokes remaining posts ONLY for expired packages (unused & partially used) and keeps active packages intact', async () => {
+    const companyId = new Types.ObjectId();
+    const now = Date.now();
+
+    interface FakePkgOrder {
+      _id: string;
+      company: Types.ObjectId;
+      paymentStatus: string;
+      endAt: Date;
+      remainingPosts: number;
+      expiredUnusedPosts?: number;
+      expiredAt?: Date;
+      package: { _id: string; name: string; price: number; durationDays: number; postLimit: number };
+    }
+
+    const orders: FakePkgOrder[] = [
+      // Gói 1: Đã hết hạn, chưa dùng tin nào (còn nguyên 10/10) -> phải bị trừ hết 10 tin về 0
+      {
+        _id: 'ord-expired-unused',
+        company: companyId,
+        paymentStatus: 'success',
+        endAt: new Date(now - 3600_000),
+        remainingPosts: 10,
+        expiredUnusedPosts: 0,
+        package: { _id: 'pkg-1', name: 'Gói Cơ Bản SME', price: 299000, durationDays: 30, postLimit: 10 },
+      },
+      // Gói 2: Đã hết hạn, đã dùng một phần nhưng vẫn còn dư 35/50 -> phải bị trừ hết 35 tin về 0
+      {
+        _id: 'ord-expired-partial',
+        company: companyId,
+        paymentStatus: 'success',
+        endAt: new Date(now - 86400_000),
+        remainingPosts: 35,
+        expiredUnusedPosts: 0,
+        package: { _id: 'pkg-2', name: 'Gói Doanh Nghiệp Pro', price: 1499000, durationDays: 90, postLimit: 50 },
+      },
+      // Gói 3: Vẫn còn hạn sử dụng (còn 7/15) -> phải giữ nguyên vẹn 7 tin
+      {
+        _id: 'ord-active',
+        company: companyId,
+        paymentStatus: 'success',
+        endAt: new Date(now + 15 * 86400_000),
+        remainingPosts: 7,
+        expiredUnusedPosts: 0,
+        package: { _id: 'pkg-3', name: 'Gói Tăng Tốc', price: 699000, durationDays: 30, postLimit: 15 },
+      },
+    ];
+
+    const premiumModel = {
+      find: (filter: { endAt?: { $lte?: Date; $gt?: Date }; remainingPosts?: { $gt?: number } }) => {
+        const res = orders.filter((o) => {
+          if (o.paymentStatus !== 'success') return false;
+          if (filter.endAt?.$lte && o.endAt.getTime() > filter.endAt.$lte.getTime()) return false;
+          if (filter.endAt?.$gt && o.endAt.getTime() <= filter.endAt.$gt.getTime()) return false;
+          if (filter.remainingPosts?.$gt !== undefined && o.remainingPosts <= filter.remainingPosts.$gt) return false;
+          return true;
+        });
+        return makeQuery(res);
+      },
+      updateOne: (
+        filter: { _id: string; endAt?: { $lte?: Date; $gt?: Date }; remainingPosts?: { $gt?: number } },
+        update: { $set?: Partial<FakePkgOrder>; $inc?: { remainingPosts?: number } },
+      ) => {
+        const target = orders.find((o) => o._id === filter._id);
+        let modifiedCount = 0;
+        if (target) {
+          const okLte = !filter.endAt?.$lte || target.endAt.getTime() <= filter.endAt.$lte.getTime();
+          const okGt = !filter.endAt?.$gt || target.endAt.getTime() > filter.endAt.$gt.getTime();
+          const okRem = filter.remainingPosts?.$gt === undefined || target.remainingPosts > filter.remainingPosts.$gt;
+          if (okLte && okGt && okRem) {
+            if (update.$set) Object.assign(target, update.$set);
+            if (update.$inc?.remainingPosts) target.remainingPosts += update.$inc.remainingPosts;
+            modifiedCount = 1;
+          }
+        }
+        return makeQuery({ modifiedCount });
+      },
+      countDocuments: async () => orders.filter((o) => o.paymentStatus === 'success').length,
+    };
+
+    const service = new RecruiterPremiumService(
+      premiumModel as never,
+      { findOptionalByUser: async () => ({ _id: companyId }) } as never,
+    );
+
+    const ent = await service.getCompanyEntitlements(companyId, 0);
+
+    // Hai gói hết hạn bị thu hồi sạch số tin còn dư (10 và 35 -> về 0)
+    assert.equal(orders[0].remainingPosts, 0);
+    assert.equal(orders[0].expiredUnusedPosts, 10);
+    assert.equal(orders[1].remainingPosts, 0);
+    assert.equal(orders[1].expiredUnusedPosts, 35);
+
+    // Gói còn hạn giữ nguyên 7 tin, không bị ảnh hưởng
+    assert.equal(orders[2].remainingPosts, 7);
+    assert.equal(orders[2].expiredUnusedPosts, 0);
+
+    // Tổng hạn mức khả dụng của doanh nghiệp chỉ còn đúng 7 tin của gói còn hạn
+    assert.equal(ent.active, true);
+    assert.equal(ent.activePackagesCount, 1);
+    assert.equal(ent.totalRemainingPosts, 7);
+    assert.equal(ent.effectiveRemainingPosts, 7);
+
+    // Kiểm tra hoàn lượt (refund) không bao giờ cộng lại lượt cho gói đã hết hạn
+    await service.refundPostQuota('ord-expired-unused');
+    assert.equal(orders[0].remainingPosts, 0);
+  });
 });

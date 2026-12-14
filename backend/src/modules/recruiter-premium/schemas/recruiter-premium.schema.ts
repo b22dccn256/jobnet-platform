@@ -20,6 +20,14 @@ export class RecruiterPremium {
   @Prop()
   remainingPosts: number;
 
+  /** Số lượt đăng tin chưa sử dụng đã bị tự động thu hồi khi gói hết hạn. */
+  @Prop({ default: 0 })
+  expiredUnusedPosts?: number;
+
+  /** Thời điểm hệ thống quét và thu hồi lượt đăng còn dư của gói đã hết hạn. */
+  @Prop()
+  expiredAt?: Date;
+
   /** Số tiền (VND) chốt tại thời điểm tạo đơn, không đổi khi Admin sửa giá gói về sau. */
   @Prop()
   amount?: number;

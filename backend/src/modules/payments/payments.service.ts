@@ -168,11 +168,22 @@ export class PaymentService {
       };
     }
 
-    const pkg = await this.packageService.findOne(String(order.package));
+    const rawPkg = order.package as unknown as {
+      _id?: unknown;
+      price?: number;
+      durationDays?: number;
+      postLimit?: number;
+    } | null;
+    const packageId =
+      rawPkg && typeof rawPkg === 'object' && rawPkg._id ? String(rawPkg._id) : String(order.package);
+    const pkg =
+      rawPkg && typeof rawPkg === 'object' && typeof rawPkg.price === 'number'
+        ? rawPkg
+        : await this.packageService.findOne(packageId);
     // Đối chiếu với số tiền đã chốt trên đơn (Admin có thể đã sửa giá gói sau khi đơn được tạo).
     const orderAmount = (order as { amount?: number }).amount;
     const expectedAmount = Math.round(
-      (typeof orderAmount === 'number' ? orderAmount : pkg.price) * 100,
+      (typeof orderAmount === 'number' ? orderAmount : pkg.price || 0) * 100,
     );
     if (query.vnp_Amount !== undefined && Number(query.vnp_Amount) !== expectedAmount) {
       throw new BadRequestException('Số tiền thanh toán VNPay không khớp với giá gói dịch vụ');

@@ -16,15 +16,31 @@ interface Props {
 
 export default function JobEditorForm({ initialJob, submitting, disabled = false, onSubmit }: Props) {
   const { lang, tr } = useLanguage();
-  const { data: categories } = useQuery({
+  const { data: categories, isLoading: categoriesLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: () => jobsService.getCategories(),
   });
 
-  const initialCategory =
-    initialJob?.category && typeof initialJob.category === 'object'
-      ? initialJob.category._id
-      : (initialJob?.category as string | undefined);
+  const initialCategoryObj =
+    initialJob?.category && typeof initialJob.category === 'object' ? initialJob.category : null;
+  const initialCategory = initialCategoryObj
+    ? initialCategoryObj._id
+    : (initialJob?.category as string | undefined);
+
+  const baseOptions = (categories?.items || []).map((c) => ({
+    value: c._id,
+    label: localizeCategoryName(c.name, lang),
+  }));
+  const categoryOptions =
+    initialCategoryObj && !baseOptions.some((o) => o.value === initialCategoryObj._id)
+      ? [
+          {
+            value: initialCategoryObj._id,
+            label: localizeCategoryName(initialCategoryObj.name, lang),
+          },
+          ...baseOptions,
+        ]
+      : baseOptions;
 
   return (
     <Card style={{ borderRadius: 14 }}>
@@ -75,10 +91,9 @@ export default function JobEditorForm({ initialJob, submitting, disabled = false
           <Form.Item name="category" label={tr('Danh mục nghề nghiệp', 'Job category')}>
             <Select
               allowClear
-              options={(categories?.items || []).map((c) => ({
-                value: c._id,
-                label: localizeCategoryName(c.name, lang),
-              }))}
+              loading={categoriesLoading}
+              placeholder={tr('Chọn danh mục nghề nghiệp', 'Select job category')}
+              options={categoryOptions}
             />
           </Form.Item>
           <Form.Item name="location" label={tr('Địa điểm làm việc', 'Work location')}>

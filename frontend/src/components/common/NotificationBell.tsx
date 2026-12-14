@@ -18,6 +18,7 @@ export default function NotificationBell({ enabled }: { enabled: boolean }) {
     queryKey: ['myNotifications'],
     queryFn: () => notificationsService.getMyNotifications(20),
     enabled,
+    retry: false,
     refetchInterval: 30_000,
   });
 

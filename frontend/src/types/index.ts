@@ -124,6 +124,8 @@ export interface RecruiterPremium {
   startAt?: string;
   endAt?: string;
   remainingPosts?: number;
+  expiredUnusedPosts?: number;
+  expiredAt?: string;
   paymentRef: string;
   paymentStatus: 'pending' | 'success' | 'failed';
   createdAt?: string;

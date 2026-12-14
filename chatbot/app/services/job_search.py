@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import re
 from pymongo import MongoClient
 
@@ -7,9 +8,19 @@ _client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=3000)
 _db = _client.get_default_database()
 
 
-def build_mongo_query(filters: dict) -> dict:
-    """Xây dựng bộ lọc MongoDB cho collection `jobs` đã duyệt."""
-    and_clauses: list[dict] = [{"status": "approved"}]
+def build_mongo_query(filters: dict, now: datetime | None = None) -> dict:
+    """Xây dựng bộ lọc MongoDB cho collection `jobs` đã duyệt và còn hạn nộp hồ sơ."""
+    current_time = now or datetime.now(timezone.utc)
+    and_clauses: list[dict] = [
+        {"status": "approved"},
+        {
+            "$or": [
+                {"deadline": {"$exists": False}},
+                {"deadline": None},
+                {"deadline": {"$gte": current_time}},
+            ]
+        },
+    ]
 
     skills = filters.get("skills") or []
     if skills:
