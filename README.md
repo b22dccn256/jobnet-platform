@@ -1,114 +1,123 @@
-# JobNet – Nền tảng Tuyển dụng & Gợi ý Việc làm Thông minh
+# JobNet – Hướng dẫn Cài đặt & Khởi chạy Dự án (Từ A–Z)
 
-Đồ án tốt nghiệp – Học viện Công nghệ Bưu chính Viễn thông (PTIT), Khoa CNTT1.  
-**Nhóm thực hiện:** Nguyễn Mạnh Tuấn (B22DCCN760) · Nguyễn Duy Hà (B22DCCN256) — **GVHD:** Vũ Văn Thỏa.
+> **JobNet** là nền tảng tuyển dụng & gợi ý việc làm trực tuyến gồm 4 thành phần: **Frontend (Next.js – cổng `3000`)**, **Backend (NestJS – cổng `4000`)**, **Chatbot AI (Flask – cổng `8000`)** và **Web Crawler (Scrapy)**.
 
----
-
-## 1. Tổng quan & Kiến trúc hệ thống
-
-**JobNet** là nền tảng kết nối việc làm hướng tới doanh nghiệp vừa & nhỏ (SME) và ứng viên, hỗ trợ song ngữ **Tiếng Việt / Tiếng Anh (`VI / EN`)**, tích hợp:
-- **Tìm kiếm & Gợi ý việc làm:** Elasticsearch (`asciifolding`, tự fallback MongoDB khi offline).
-- **Thuật toán chấm điểm độ phù hợp 105 điểm (9 tiêu chí):** Tính năm kinh nghiệm theo *Merge Intervals*, hỗ trợ nhà tuyển dụng gói Pro tùy chỉnh trọng số chuẩn hóa về 105 điểm bằng *Largest Remainder*.
-- **Quản lý CV & Xuất PDF:** 3 mẫu CV in A4 (*Hiện đại, Cổ điển, Tối giản*), chia sẻ link công khai, xuất PDF bằng Puppeteer.
-- **Trợ lý AI Tư vấn Nghề nghiệp (Flask + LLM):** Ưu tiên **Google Gemini (`gemini-2.5-flash`)** (hỗ trợ cả khóa AI Studio `AIza...` và Vertex AI Express `AQ....`), tự động dự phòng sang **Groq (`openai/gpt-oss-120b`)**, đọc ngữ cảnh CV & điểm 105đ của người đang chat, nhớ hội thoại nhiều lượt và lưu lịch sử.
-- **Thanh toán gói Premium qua VNPay:** Trang Checkout 2 cột chọn phương thức/ngân hàng, xác thực chữ ký số `HMAC-SHA512`, biên lai điện tử (hỗ trợ in PDF), webhook IPN, và **tự động thu hồi lượt đăng còn dư của đúng gói đã hết hạn** (`@Cron` định kỳ mỗi giờ + quét tức thì).
-- **Phân tích thị trường việc làm:** Web Crawler (Scrapy) + phân loại 8 nhóm ngành chuẩn bằng **TF-IDF & Cosine Similarity**, thống kê lương trung bình/trung vị, kỹ năng hot và xu hướng 14 ngày (kèm hồi quy tuyến tính OLS).
-- **Thông báo đa kênh:** Chuông thông báo trong ứng dụng (`notifications`) + Email Digest tự động mỗi ngày.
-
-```text
-Next.js (3000) ──HTTP──► NestJS API (4000) ──► MongoDB (27017 / Atlas, 20 collections)
-                                │────────────► Elasticsearch (9200, optional)
-                                │────────────► MinIO (9000 / 9001, optional)
-                                │────────────► VNPay Sandbox / SMTP Mail (optional)
-                                └──HTTP──────► Flask Chatbot (8000) ──► Gemini / Groq LLM
-Scrapy Crawler ────────► MongoDB (scraped_jobs) ──► aggregate ──► market_insights
-```
-
-| Thư mục | Công nghệ chính | Vai trò | Cổng mặc định |
-|---|---|---|---|
-| `frontend/` | Next.js 14 (App Router), TypeScript, Ant Design 5, Recharts, Redux Toolkit, TanStack Query | Giao diện Ứng viên, Nhà tuyển dụng, Quản trị viên (31 routes, song ngữ VI/EN) | `3000` |
-| `backend/` | NestJS 10, TypeScript, Mongoose, Passport JWT, Schedule, Swagger, Puppeteer, Nodemailer | REST API trung tâm, nghiệp vụ, thuật toán 105đ, VNPay, xuất CV PDF | `4000` |
-| `chatbot/` | Python 3, Flask, `httpx`, OpenAI SDK, PyMongo | Dịch vụ Trợ lý AI tư vấn nghề nghiệp & tìm việc tự nhiên | `8000` |
-| `crawler/` | Python 3, Scrapy, PyMongo | Thu thập tin công khai, phân loại ngành TF-IDF & tổng hợp chỉ số thị trường | – |
-| `infra/` | Docker Compose | Đóng gói MongoDB 7, Elasticsearch 8.13, Kibana (`5601`), MinIO (`9000`/`9001`) | – |
-| `docs/` | Markdown | Tài liệu CSDL (`SCHEMA.md`), API (`API.md`), phân công & quy ước Git | – |
+Tài liệu này hướng dẫn chi tiết cho **người mới hoàn toàn** sau khi `git clone` dự án về máy — chỉ cần làm đúng lần lượt từng bước bên dưới là có thể khởi chạy ổn định toàn bộ hệ thống.
 
 ---
 
-## 2. Yêu cầu môi trường
+## Bước 0: Cài đặt công cụ cần thiết trên máy
 
-Trước khi bắt đầu, máy tính cần cài sẵn:
-- **Git**
-- **Node.js** `>= 20.x` và **npm** `>= 10.x` (kiểm tra bằng `node -v && npm -v`)
-- **Python** `>= 3.10` và **pip** *(dùng cho `chatbot/` và `crawler/`, kiểm tra bằng `python3 --version`)*
-- **Một trong hai lựa chọn CSDL:**
-  - **Docker Desktop** *(khuyên dùng — bật đồng bộ MongoDB + Elasticsearch + MinIO bằng 1 lệnh)*, **HOẶC**
-  - **MongoDB Community Server** cài trực tiếp trên máy (cổng `27017`) / chuỗi kết nối **MongoDB Atlas**.
+Trước khi chạy dự án, hãy đảm bảo máy đã cài sẵn các công cụ sau:
+
+| Công cụ | Phiên bản yêu cầu | Lệnh kiểm tra trong Terminal |
+|---|---|---|
+| **Git** | Bất kỳ | `git --version` |
+| **Node.js & npm** | Node.js `>= 20.x` | `node -v && npm -v` |
+| **Python & pip** | Python `>= 3.10` | `python3 --version` *(Windows: `python --version`)* |
+| **Cơ sở dữ liệu** | Chọn **1 trong 2**: **Docker Desktop** *(khuyên dùng)* **hoặc** **MongoDB** cài trực tiếp / MongoDB Atlas | `docker -v` |
 
 ---
 
-## 3. Hướng dẫn cài đặt & Chạy từ đầu tới cuối
+## Bước 1: Clone dự án về máy
 
-Thực hiện lần lượt 7 bước sau để chạy ổn định toàn bộ dự án trên máy mới:
-
-### Bước 1: Clone mã nguồn
+Mở Terminal (macOS/Linux) hoặc PowerShell (Windows) và chạy:
 
 ```bash
-git clone <URL_REPOSITORY_CUA_BAN> jobnet-platform
+git clone https://github.com/b22dccn256/jobnet-platform.git
 cd jobnet-platform
 ```
 
-### Bước 2: Khởi tạo file cấu hình môi trường (`.env`)
+---
 
-Dự án chỉ sử dụng **2 file biến môi trường**:
-1. `.env` ở thư mục gốc *(dùng chung cho `infra`, `backend`, `chatbot`, `crawler`)*
-2. `frontend/.env.local` *(dành cho Next.js Frontend)*
+## Bước 2: Tạo và cấu hình 2 file biến môi trường (`.env`)
 
-**Trên macOS / Linux:**
+Dự án chỉ cần **đúng 2 file cấu hình**:
+1. `.env` ở thư mục gốc *(dùng chung cho Docker, Backend, Chatbot, Crawler)*
+2. `frontend/.env.local` *(dùng cho giao diện Next.js)*
+
+### 2.1. Tạo 2 file từ bản mẫu
+
+**macOS / Linux:**
 ```bash
 cp .env.example .env
 cp frontend/.env.example frontend/.env.local
 ```
 
-**Trên Windows (PowerShell):**
+**Windows (PowerShell):**
 ```powershell
 Copy-Item .env.example .env
 Copy-Item frontend\.env.example frontend\.env.local
 ```
 
-> **Lưu ý khi chỉnh `.env`:**
-> - Nếu chạy hạ tầng bằng **Docker Compose** (Bước 3 – Cách A): giữ nguyên `MONGO_URI=mongodb://admin:change_me@localhost:27017/jobnet?authSource=admin`.
-> - Nếu chạy **MongoDB cài cục bộ không mật khẩu** (Bước 3 – Cách B): sửa thành `MONGO_URI=mongodb://localhost:27017/jobnet`.
-> - Nếu dùng **MongoDB Atlas**: dán chuỗi `mongodb+srv://...` vào `MONGO_URI`.
-> - Đổi `JWT_SECRET` sang chuỗi bí mật bất kỳ.
-> - Các khóa bên thứ ba (`GEMINI_API_KEY`, `GROQ_API_KEY`, `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `MAIL_USER`, `MAIL_PASS`) có thể để trống khi mới chạy thử — hệ thống có sẵn cơ chế fallback an toàn (xem Mục 7).
+### 2.2. Kiểm tra nội dung `frontend/.env.local`
 
-### Bước 3: Khởi động hạ tầng CSDL
+Đảm bảo file `frontend/.env.local` có đúng dòng sau:
+```env
+NEXT_PUBLIC_API_URL=http://localhost:4000/api
+```
 
-- **Cách A – Dùng Docker Compose (Khuyên dùng):**
-  Mở Docker Desktop trước, sau đó chạy:
-  ```bash
-  cd infra
-  docker compose --env-file ../.env up -d
-  cd ..
-  ```
-  Kiểm tra container đang chạy: `docker compose -f infra/docker-compose.yml ps` (MongoDB `27017`, Elasticsearch `9200`, Kibana `5601`, MinIO `9000`/`9001`).
+### 2.3. Chỉnh file `.env` ở thư mục gốc
 
-- **Cách B – Không dùng Docker (MongoDB cục bộ hoặc MongoDB Atlas):**
-  Đảm bảo dịch vụ MongoDB đang bật và `MONGO_URI` trong `.env` đã trỏ đúng. Backend sẽ tự động fallback tìm kiếm sang MongoDB và lưu file upload vào `backend/uploads/`.
+- **Phần BẮT BUỘC kiểm tra:**
+  - `JWT_SECRET`: đổi thành một chuỗi bí mật bất kỳ (VD: `jobnet_super_secret_key_2026`).
+  - `MONGO_URI`: chọn **đúng 1 trong 3** tùy cách bạn chạy MongoDB ở Bước 3:
+    ```env
+    # Nếu dùng Docker Compose (Bước 3 - Cách A): giữ nguyên mặc định
+    MONGO_URI=mongodb://admin:change_me@localhost:27017/jobnet?authSource=admin
 
-### Bước 4: Cài đặt thư viện Node.js (Backend & Frontend)
+    # Nếu dùng MongoDB cài cục bộ không mật khẩu (Bước 3 - Cách B):
+    # MONGO_URI=mongodb://localhost:27017/jobnet
 
-Tại thư mục gốc `jobnet-platform`:
+    # Nếu dùng MongoDB Atlas (Cloud):
+    # MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/jobnet
+    ```
+
+- **Phần TÙY CHỌN (có thể để trống, hệ thống vẫn chạy bình thường nhờ cơ chế fallback):**
+  - **Chatbot AI thông minh:** Điền `GEMINI_API_KEY=...` (lấy miễn phí tại https://aistudio.google.com/apikey) hoặc `GROQ_API_KEY=...`. *(Để trống thì Chatbot vẫn chạy bằng rule-based + truy vấn MongoDB).*
+  - **Thanh toán VNPay Sandbox thật:** Điền `VNPAY_TMN_CODE=...` và `VNPAY_HASH_SECRET=...`. *(Để trống thì hệ thống tự chạy chế độ thanh toán mô phỏng nội bộ để test trọn luồng).*
+  - **Gửi Email thật (SMTP Gmail):** Điền `MAIL_USER=...` và `MAIL_PASS=...` (App Password). *(Để trống thì email sẽ in ra log console, không gây lỗi).*
+
+---
+
+## Bước 3: Khởi động Cơ sở dữ liệu (MongoDB)
+
+Chọn **1 trong 2 cách** sau:
+
+### Cách A – Dùng Docker Compose *(Khuyên dùng — có đủ MongoDB, Elasticsearch, MinIO)*
+1. Mở ứng dụng **Docker Desktop** và đợi Docker chạy xong.
+2. Tại thư mục gốc `jobnet-platform`, chạy:
+   ```bash
+   cd infra
+   docker compose --env-file ../.env up -d
+   cd ..
+   ```
+3. Kiểm tra các container đã lên trạng thái `Up`:
+   ```bash
+   docker compose -f infra/docker-compose.yml ps
+   ```
+
+### Cách B – Không dùng Docker *(Chạy trực tiếp với MongoDB cục bộ hoặc MongoDB Atlas)*
+- Bật dịch vụ MongoDB cục bộ tại cổng `27017` (hoặc đảm bảo IP đã được whitelist trên MongoDB Atlas) và chắc chắn `MONGO_URI` trong `.env` đã trỏ đúng.
+- *(Khi không bật Elasticsearch/MinIO, Backend tự động chuyển tìm kiếm sang MongoDB và lưu file upload vào `backend/uploads/`).*
+
+---
+
+## Bước 4: Cài đặt thư viện (Node.js & Python)
+
+### 4.1. Cài thư viện Backend & Frontend (Node.js)
+
+Tại thư mục gốc `jobnet-platform`, chạy **1 lệnh duy nhất**:
+
 ```bash
 npm run install:all
 ```
-*(Tương đương cài `node_modules` cho cả `backend/` và `frontend/`.)*
 
-### Bước 5: Cài đặt môi trường Python cho Chatbot AI
+*(Lệnh này sẽ tự động cài `node_modules` cho cả `backend/` và `frontend/`.)*
 
-**Trên macOS / Linux:**
+### 4.2. Cài môi trường & thư viện cho Chatbot AI (Python)
+
+**macOS / Linux:**
 ```bash
 cd chatbot
 python3 -m venv .venv
@@ -118,7 +127,7 @@ deactivate
 cd ..
 ```
 
-**Trên Windows (PowerShell):**
+**Windows (PowerShell):**
 ```powershell
 cd chatbot
 python -m venv .venv
@@ -128,75 +137,57 @@ deactivate
 cd ..
 ```
 
-> *(Nếu bỏ qua Bước 5, ứng dụng web vẫn chạy bình thường với `npm run dev:app` hoặc `npm run dev`, Chatbot sẽ tự chuyển sang bộ tìm kiếm dự phòng của Backend.)*
+> **Mẹo cho Windows:** Nếu PowerShell báo lỗi chặn chạy script `Activate.ps1`, hãy chạy lệnh sau 1 lần rồi kích hoạt lại:
+> ```powershell
+> Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+> ```
 
-### Bước 6: Khởi tạo dữ liệu mẫu (Seed Database)
+---
 
-Chạy **1 lần đầu** để tạo tài khoản mẫu (Ứng viên, Nhà tuyển dụng, Quản trị viên), danh mục nghề nghiệp, công ty, tin tuyển dụng, gói Premium và dữ liệu thị trường mẫu:
+## Bước 5: Nạp dữ liệu mẫu (Seed Database)
+
+Chạy **1 lần đầu tiên** để khởi tạo tài khoản mẫu, danh mục nghề nghiệp, công ty, tin tuyển dụng, gói Premium và dữ liệu thị trường:
 
 ```bash
 npm run seed
 ```
 
-### Bước 7: Khởi động toàn bộ hệ thống bằng 1 lệnh
+---
 
-Tại thư mục gốc `jobnet-platform`:
+## Bước 6: Khởi chạy toàn bộ dự án
+
+Tại thư mục gốc `jobnet-platform`, chạy:
 
 ```bash
 npm run dev
 ```
 
-Script `scripts/dev.mjs` sẽ tự động:
-1. Giải phóng các tiến trình treo trên cổng `3000`, `4000`, `8000` (nếu còn sót từ lần chạy trước).
-2. Khởi chạy song song **Backend NestJS (`4000`)**, **Frontend Next.js (`3000`)** và **Flask Chatbot (`8000`)**.
-3. Biên dịch sẵn các trang chính của Next.js ở chế độ nền (log báo `Đã biên dịch sẵn 24/24 trang`) để thao tác chuyển trang mượt ngay từ lần bấm đầu tiên.
-
-**Các đường dẫn kiểm tra sau khi khởi động xong:**
-- **Ứng dụng Web (Frontend):** http://localhost:3000
-- **Tài liệu API (Swagger UI):** http://localhost:4000/api/docs
+Hệ thống sẽ tự động dọn cổng bận (nếu có) và khởi động song song cả 3 dịch vụ:
+- **Frontend (Giao diện Web):** http://localhost:3000
+- **Backend API & Swagger Docs:** http://localhost:4000/api/docs
 - **Backend Health Check:** http://localhost:4000/api/health
-- **Chatbot Health Check:** http://localhost:8000/health
+- **Chatbot AI Health Check:** http://localhost:8000/health
 
-> **Lệnh tiện ích khác:**
-> - Chỉ chạy Backend + Frontend (không bật Chatbot): `npm run dev:app`
-> - Tắt biên dịch nền để tiết kiệm CPU: `node scripts/dev.mjs --no-warmup`
-> - Nhấn `Ctrl + C` một lần trong terminal để dừng sạch toàn bộ services.
-
----
-
-## 4. Chạy Web Crawler & Tổng hợp dữ liệu thị trường (Tùy chọn)
-
-Khi muốn tự thu thập thêm dữ liệu việc làm công khai và tính lại chỉ số thị trường (`market_insights`):
-
-```bash
-cd crawler
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-
-# (Tùy chọn) Điền danh sách URL công khai vào START_URLS trong file .env gốc
-scrapy crawl public_jobs
-python -m analytics.aggregate
-deactivate
-cd ..
-```
-
-*(Ngoài ra, Quản trị viên có thể bấm nút **Thu thập web ngoài & Xu hướng** hoặc **Tính lại snapshot** trực tiếp ngay trên trang `/admin/reports`.)*
+> **Lưu ý khi chạy lần đầu:**
+> - Đợi terminal hiện dòng `Ready in ...` của Frontend và `JobNet backend: http://localhost:4000/api/docs` của Backend rồi mở http://localhost:3000.
+> - Script sẽ tự biên dịch sẵn các trang chính ở chế độ nền (`Đã biên dịch sẵn 24/24 trang`) để bạn bấm chuyển trang không bị trễ.
+> - Nếu chỉ muốn chạy Backend + Frontend (không cần Chatbot): chạy `npm run dev:app`.
+> - Nhấn `Ctrl + C` một lần trong terminal để dừng toàn bộ các dịch vụ.
 
 ---
 
-## 5. Tài khoản mẫu & Thẻ kiểm thử VNPay Sandbox
+## Bước 7: Đăng nhập & Trải nghiệm ngay theo 3 vai trò
 
-Sau khi chạy `npm run seed`, mật khẩu chung cho cả 3 tài khoản mẫu là **`123456`**:
+Sau khi chạy `npm run seed`, tất cả tài khoản mẫu đều dùng chung mật khẩu **`123456`**:
 
-| Vai trò | Email | Mật khẩu | Các trang chính để trải nghiệm |
+| Vai trò | Email | Mật khẩu | Các màn hình chính |
 |---|---|---|---|
-| **Ứng viên (Candidate)** | `candidate@jobnet.local` | `123456` | `/jobs`, `/companies`, `/recommended` (điểm 105đ), `/cv` (3 mẫu + PDF), `/applied`, `/saved`, `/chatbot`, `/market-insights` |
-| **Nhà tuyển dụng (Employer)** | `employer@jobnet.local` | `123456` | `/employer/dashboard`, `/employer/jobs`, `/employer/jobs/new`, `/employer/candidates`, `/employer/suggestions` (105đ + Pro weights), `/employer/upgrade` |
-| **Quản trị viên (Admin)** | `admin@jobnet.local` | `123456` | `/admin/reports` (KPI + Digest), `/admin/jobs-moderation`, `/admin/categories`, `/admin/users`, `/admin/packages` |
+| **Ứng viên (Candidate)** | `candidate@jobnet.local` | `123456` | `/jobs`, `/companies`, `/recommended`, `/cv`, `/applied`, `/saved`, `/chatbot`, `/market-insights` |
+| **Nhà tuyển dụng (Employer)** | `employer@jobnet.local` | `123456` | `/employer/dashboard`, `/employer/jobs`, `/employer/jobs/new`, `/employer/candidates`, `/employer/suggestions`, `/employer/upgrade` |
+| **Quản trị viên (Admin)** | `admin@jobnet.local` | `123456` | `/admin/reports`, `/admin/jobs-moderation`, `/admin/categories`, `/admin/users`, `/admin/packages` |
 
-### Thẻ test khi thanh toán VNPay Sandbox (`/employer/upgrade` → `/employer/payment/checkout`)
-Khi đã điền `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` Sandbox trong `.env`, chọn ngân hàng **NCB** trên trang Checkout của JobNet để đi thẳng tới form nhập thẻ VNPay:
+### Thẻ kiểm thử khi thanh toán VNPay Sandbox (`/employer/upgrade`)
+Chọn ngân hàng **NCB** trên trang Checkout để vào thẳng form nhập thẻ test:
 - **Ngân hàng:** `NCB`
 - **Số thẻ:** `9704198526191432198`
 - **Tên chủ thẻ:** `NGUYEN VAN A`
@@ -205,72 +196,60 @@ Khi đã điền `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` Sandbox trong `.env`, 
 
 ---
 
-## 6. Kiểm thử tự động & Build Production
+## Các lệnh bổ sung (Tùy chọn)
 
-### Chạy toàn bộ 35 Unit Tests (Backend · Chatbot · Crawler)
-
+### 1. Chạy kiểm thử tự động (Unit Tests)
 ```bash
-# 1. Backend (26 unit tests thuộc 8 suites)
-npm test
-
-# 2. Chatbot AI (5 unit tests)
-python3 -m unittest discover -s chatbot/tests -v
-
-# 3. Web Crawler & TF-IDF Analytics (4 unit tests)
-python3 -m unittest discover -s crawler/tests -v
+npm test                                              # 26 unit tests Backend (8 suites)
+python3 -m unittest discover -s chatbot/tests -v      # 5 unit tests Chatbot
+python3 -m unittest discover -s crawler/tests -v      # 4 unit tests Crawler & TF-IDF
 ```
 
-### Build & Chạy bản Production cục bộ
+### 2. Chạy Web Crawler & Tổng hợp dữ liệu thị trường
+```bash
+cd crawler
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+scrapy crawl public_jobs           # (Điền START_URLS trong .env nếu muốn cào nguồn ngoài)
+python -m analytics.aggregate
+deactivate
+cd ..
+```
 
+### 3. Build & Chạy chế độ Production
 ```bash
 npm run build
 npm --prefix backend run start:prod
 npm --prefix frontend run start
 ```
 
-### Triển khai trọn gói bằng Docker Compose (`--profile app`)
-
+### 4. Chạy trọn gói bằng Docker Compose (`--profile app`)
 ```bash
-cp -n .env.example .env
 cd infra
 docker compose --env-file ../.env --profile app up -d --build
 ```
-
-- Xem trạng thái & log: `docker compose ps` · `docker compose logs -f backend`
-- Dừng dịch vụ (giữ dữ liệu): `docker compose down`
-- Dừng và xóa toàn bộ dữ liệu volume: `docker compose down -v`
+*(Dừng dịch vụ: `docker compose down` · Xóa cả dữ liệu volume: `docker compose down -v`.)*
 
 ---
 
-## 7. Cơ chế Fallback an toàn khi Dev (Không cần đủ khóa API vẫn chạy được)
+## Xử lý nhanh lỗi thường gặp của người mới
 
-| Thành phần | Biến môi trường trong `.env` | Hành vi mặc định khi để trống hoặc dịch vụ tắt |
-|---|---|---|
-| **Elasticsearch** | `ELASTICSEARCH_NODE` | Tự động chuyển sang tìm kiếm & gợi ý trực tiếp trên MongoDB (`engine: mongodb-fallback`) |
-| **MinIO (S3)** | `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | Tự động lưu và phục vụ tệp tải lên tại `backend/uploads/` |
-| **Email SMTP** | `MAIL_HOST`, `MAIL_USER`, `MAIL_PASS` | Không gây lỗi, in nội dung email ra log console (`DEV MAIL MOCK`) |
-| **VNPay** | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` | Sinh URL thanh toán giả lập nội bộ (`mode: mock`) để test trọn luồng mua gói |
-| **Chatbot LLM** | `GEMINI_API_KEY`, `GROQ_API_KEY` | Ưu tiên Gemini (`gemini-2.5-flash`) → dự phòng Groq (`openai/gpt-oss-120b`) → dự phòng rule-based & MongoDB |
-
----
-
-## 8. Xử lý nhanh các sự cố thường gặp
-
-1. **Lỗi không kết nối được MongoDB (`ECONNREFUSED 27017` hoặc lỗi auth):**
-   - Kiểm tra Docker Desktop / dịch vụ MongoDB đã bật chưa.
-   - Đối chiếu `MONGO_URI` trong `.env`: dùng Docker thì cần `admin:change_me@...authSource=admin`; dùng MongoDB cài chay không mật khẩu thì dùng `mongodb://localhost:27017/jobnet`.
-2. **Lỗi cổng `3000` / `4000` / `8000` đang bị chiếm (`EADDRINUSE`):**
-   - Chạy bằng `npm run dev` ở thư mục gốc — script `scripts/dev.mjs` đã tích hợp tự động giải phóng cổng bận trước khi khởi chạy.
-3. **Chatbot báo `Chưa thấy chatbot/.venv`:**
-   - Thực hiện lại **Bước 5** để tạo môi trường ảo `chatbot/.venv` và cài `requirements.txt`.
-4. **Cài lại sạch từ đầu khi dữ liệu test bị rối:**
-   - Chạy lại `npm run seed` (script seed an toàn theo cơ chế upsert/khởi tạo dữ liệu chuẩn).
+| Triệu chứng / Lỗi | Nguyên nhân & Cách xử lý |
+|---|---|
+| `MongoServerSelectionError` / `ECONNREFUSED 27017` | MongoDB chưa bật hoặc `MONGO_URI` trong `.env` sai tài khoản. Bật lại Docker (`Bước 3`) hoặc kiểm tra lại `MONGO_URI`. |
+| `Thiếu node_modules ở: backend, frontend` | Chưa cài thư viện Node.js. Chạy lại `npm run install:all` ở thư mục gốc. |
+| `Chưa thấy chatbot/.venv` | Chưa tạo môi trường ảo Python cho Chatbot. Làm lại `Bước 4.2`. |
+| `EADDRINUSE: address already in use :::3000` | Luôn khởi chạy bằng `npm run dev` ở thư mục gốc — script sẽ tự động dọn tiến trình chiếm cổng `3000 / 4000 / 8000`. |
+| Giao diện báo *Không thể kết nối tới máy chủ* | Kiểm tra file `frontend/.env.local` đã có `NEXT_PUBLIC_API_URL=http://localhost:4000/api` và Backend đã chạy ở cổng `4000` chưa. |
 
 ---
 
-## 9. Tài liệu nội bộ
+## Cấu trúc thư mục & Tài liệu tham khảo
 
-- Thiết kế CSDL MongoDB: [`docs/SCHEMA.md`](docs/SCHEMA.md)
-- Danh mục Endpoint chính: [`docs/API.md`](docs/API.md) *(xem đầy đủ và thử trực tiếp tại Swagger `/api/docs`)*
-- Phân công thành viên: [`docs/OWNERSHIP.md`](docs/OWNERSHIP.md)
-- Quy ước nhánh Git & Pull Request: [`docs/WORKFLOW.md`](docs/WORKFLOW.md)
+- `frontend/` – Giao diện Next.js 14 (App Router, TypeScript, Ant Design 5)
+- `backend/` – API trung tâm NestJS 10 (Mongoose, JWT, Swagger, VNPay, Puppeteer)
+- `chatbot/` – Dịch vụ Trợ lý AI Flask (Gemini / Groq LLM + PyMongo)
+- `crawler/` – Web Crawler Scrapy & phân tích thị trường TF-IDF
+- `infra/` – Cấu hình Docker Compose (MongoDB, Elasticsearch, Kibana, MinIO)
+- `docs/` – Thiết kế CSDL ([`docs/SCHEMA.md`](docs/SCHEMA.md)), API ([`docs/API.md`](docs/API.md)), quy ước Git ([`docs/WORKFLOW.md`](docs/WORKFLOW.md))
