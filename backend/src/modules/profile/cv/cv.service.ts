@@ -180,16 +180,17 @@ export class CvService {
     return this.getCandidateCv(String(user._id));
   }
 
-  private resolveBrowserExecutable(): string | undefined {
+  private async resolveBrowserExecutable(): Promise<string | undefined> {
+    let puppeteerExec: string | undefined;
+    try {
+      puppeteerExec = await puppeteer.executablePath();
+    } catch {
+      puppeteerExec = undefined;
+    }
+
     const candidates: Array<string | undefined> = [
       this.cfg.get<string>('PUPPETEER_EXECUTABLE_PATH'),
-      (() => {
-        try {
-          return puppeteer.executablePath();
-        } catch {
-          return undefined;
-        }
-      })(),
+      puppeteerExec,
       '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       '/usr/bin/chromium',
       '/usr/bin/chromium-browser',
@@ -201,7 +202,7 @@ export class CvService {
 
   async renderPdfBuffer(cv: CandidateCvData, template?: CvTemplateType): Promise<Buffer> {
     const html = renderCvHtml(cv, template);
-    const executablePath = this.resolveBrowserExecutable();
+    const executablePath = await this.resolveBrowserExecutable();
 
     let browser: puppeteer.Browser | null = null;
     try {

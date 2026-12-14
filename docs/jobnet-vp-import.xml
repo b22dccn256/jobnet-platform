@@ -1,0 +1,430 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Name="JobNet" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <Class Id="CLS_0001" Name="User" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0002" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0003" Name="email" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0004" Name="password" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0005" Name="role" Type="Role" Visibility="private"/>
+        <Attribute Id="ATTR_0006" Name="fullName" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0007" Name="phone" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0008" Name="avatar" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0009" Name="coverImage" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0010" Name="gender" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0011" Name="dateOfBirth" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0012" Name="nationality" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0013" Name="address" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0014" Name="website" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0015" Name="isActive" Type="Boolean" Visibility="private"/>
+        <Attribute Id="ATTR_0016" Name="isVerified" Type="Boolean" Visibility="private"/>
+        <Attribute Id="ATTR_0017" Name="resetPasswordToken" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0018" Name="resetPasswordExpires" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0019" Name="bio" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0020" Name="skills" Type="Array&lt;String&gt;" Visibility="private"/>
+        <Attribute Id="ATTR_0021" Name="desiredTitle" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0022" Name="desiredLevel" Type="Level" Visibility="private"/>
+        <Attribute Id="ATTR_0023" Name="desiredSalaryMin" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0024" Name="desiredLocation" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0025" Name="cvUrl" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0026" Name="cvTemplate" Type="CvTemplate" Visibility="private"/>
+        <Attribute Id="ATTR_0027" Name="isCvPublic" Type="Boolean" Visibility="private"/>
+        <Attribute Id="ATTR_0028" Name="cvShareToken" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0029" Name="Company" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0030" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0031" Name="name" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0032" Name="logo" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0033" Name="description" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0034" Name="address" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0035" Name="website" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0036" Name="size" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0037" Name="industry" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0038" Name="Category" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0039" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0040" Name="name" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0041" Name="slug" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0042" Name="description" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0043" Name="Job" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0044" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0045" Name="title" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0046" Name="description" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0047" Name="benefits" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0048" Name="requirements" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0049" Name="skills" Type="Array&lt;String&gt;" Visibility="private"/>
+        <Attribute Id="ATTR_0050" Name="location" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0051" Name="workMode" Type="WorkMode" Visibility="private"/>
+        <Attribute Id="ATTR_0052" Name="level" Type="Level" Visibility="private"/>
+        <Attribute Id="ATTR_0053" Name="education" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0054" Name="salaryMin" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0055" Name="salaryMax" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0056" Name="deadline" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0057" Name="status" Type="JobStatus" Visibility="private"/>
+        <Attribute Id="ATTR_0058" Name="rejectReason" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0059" Name="Application" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0060" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0061" Name="cvUrl" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0062" Name="coverLetter" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0063" Name="status" Type="ApplicationStatus" Visibility="private"/>
+        <Attribute Id="ATTR_0064" Name="appliedAt" Type="Date" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0065" Name="JobLike" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0066" Name="id" Type="ObjectId" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0067" Name="CompanyFollow" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0068" Name="id" Type="ObjectId" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0069" Name="Education" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0070" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0071" Name="school" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0072" Name="major" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0073" Name="degree" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0074" Name="startDate" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0075" Name="endDate" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0076" Name="description" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0077" Name="WorkExperience" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0078" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0079" Name="position" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0080" Name="company" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0081" Name="startDate" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0082" Name="endDate" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0083" Name="description" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0084" Name="Project" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0085" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0086" Name="name" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0087" Name="description" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0088" Name="technologies" Type="Array&lt;String&gt;" Visibility="private"/>
+        <Attribute Id="ATTR_0089" Name="url" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0090" Name="Course" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0091" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0092" Name="name" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0093" Name="organization" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0094" Name="date" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0095" Name="description" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0096" Name="Language" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0097" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0098" Name="name" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0099" Name="level" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0100" Name="Health" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0101" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0102" Name="height" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0103" Name="weight" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0104" Name="note" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0105" Name="OtherInfo" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0106" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0107" Name="content" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0108" Name="religion" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0109" Name="hometown" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0110" Name="emergencyContact" Type="String" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0111" Name="PremiumPackage" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0112" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0113" Name="name" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0114" Name="price" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0115" Name="durationDays" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0116" Name="postLimit" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0117" Name="features" Type="Array&lt;String&gt;" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0118" Name="RecruiterPremium" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0119" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0120" Name="startAt" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0121" Name="endAt" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0122" Name="remainingPosts" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0123" Name="paymentRef" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0124" Name="paymentStatus" Type="PaymentStatus" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0125" Name="ScrapedJob" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0126" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0127" Name="source" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0128" Name="sourceUrl" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0129" Name="title" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0130" Name="company" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0131" Name="location" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0132" Name="salaryMin" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0133" Name="salaryMax" Type="Number" Visibility="private"/>
+        <Attribute Id="ATTR_0134" Name="skills" Type="Array&lt;String&gt;" Visibility="private"/>
+        <Attribute Id="ATTR_0135" Name="category" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0136" Name="postedAt" Type="Date" Visibility="private"/>
+        <Attribute Id="ATTR_0137" Name="scrapedAt" Type="Date" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="CLS_0138" Name="MarketInsight" Visibility="public">
+      <ModelChildren>
+        <Attribute Id="ATTR_0139" Name="id" Type="ObjectId" Visibility="private"/>
+        <Attribute Id="ATTR_0140" Name="type" Type="InsightType" Visibility="private"/>
+        <Attribute Id="ATTR_0141" Name="period" Type="String" Visibility="private"/>
+        <Attribute Id="ATTR_0142" Name="data" Type="Json" Visibility="private"/>
+        <Attribute Id="ATTR_0143" Name="generatedAt" Type="Date" Visibility="private"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0144" Name="Role" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0145" Name="candidate"/>
+        <EnumerationLiteral Id="LIT_0146" Name="employer"/>
+        <EnumerationLiteral Id="LIT_0147" Name="admin"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0148" Name="Level" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0149" Name="intern"/>
+        <EnumerationLiteral Id="LIT_0150" Name="junior"/>
+        <EnumerationLiteral Id="LIT_0151" Name="middle"/>
+        <EnumerationLiteral Id="LIT_0152" Name="senior"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0153" Name="CvTemplate" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0154" Name="modern"/>
+        <EnumerationLiteral Id="LIT_0155" Name="classic"/>
+        <EnumerationLiteral Id="LIT_0156" Name="minimal"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0157" Name="WorkMode" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0158" Name="onsite"/>
+        <EnumerationLiteral Id="LIT_0159" Name="remote"/>
+        <EnumerationLiteral Id="LIT_0160" Name="hybrid"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0161" Name="JobStatus" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0162" Name="pending"/>
+        <EnumerationLiteral Id="LIT_0163" Name="approved"/>
+        <EnumerationLiteral Id="LIT_0164" Name="rejected"/>
+        <EnumerationLiteral Id="LIT_0165" Name="closed"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0166" Name="ApplicationStatus" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0167" Name="applied"/>
+        <EnumerationLiteral Id="LIT_0168" Name="contacted"/>
+        <EnumerationLiteral Id="LIT_0169" Name="interview"/>
+        <EnumerationLiteral Id="LIT_0170" Name="hired"/>
+        <EnumerationLiteral Id="LIT_0171" Name="rejected"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0172" Name="PaymentStatus" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0173" Name="pending"/>
+        <EnumerationLiteral Id="LIT_0174" Name="success"/>
+        <EnumerationLiteral Id="LIT_0175" Name="failed"/>
+      </ModelChildren>
+    </Class>
+    <Class Id="ENUM_0176" Name="InsightType" Visibility="public">
+      <Stereotypes>
+        <Stereotype Name="enumeration"/>
+      </Stereotypes>
+      <ModelChildren>
+        <EnumerationLiteral Id="LIT_0177" Name="salary_by_category"/>
+        <EnumerationLiteral Id="LIT_0178" Name="hot_skills"/>
+        <EnumerationLiteral Id="LIT_0179" Name="demand_trend"/>
+      </ModelChildren>
+    </Class>
+    <Association Id="ASSOC_0180" Name="sở hữu">
+      <FromEnd>
+        <AssociationEnd Id="END_0181" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0182" EndModelElement="CLS_0029" Multiplicity="0..1" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0183" Name="đăng">
+      <FromEnd>
+        <AssociationEnd Id="END_0184" EndModelElement="CLS_0029" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0185" EndModelElement="CLS_0043" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0186" Name="phân loại">
+      <FromEnd>
+        <AssociationEnd Id="END_0187" EndModelElement="CLS_0038" Multiplicity="0..1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0188" EndModelElement="CLS_0043" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0189" Name="nộp">
+      <FromEnd>
+        <AssociationEnd Id="END_0190" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0191" EndModelElement="CLS_0059" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0192" Name="nhận">
+      <FromEnd>
+        <AssociationEnd Id="END_0193" EndModelElement="CLS_0043" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0194" EndModelElement="CLS_0059" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0195" Name="lưu">
+      <FromEnd>
+        <AssociationEnd Id="END_0196" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0197" EndModelElement="CLS_0065" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0198" Name="được lưu">
+      <FromEnd>
+        <AssociationEnd Id="END_0199" EndModelElement="CLS_0043" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0200" EndModelElement="CLS_0065" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0201" Name="theo dõi">
+      <FromEnd>
+        <AssociationEnd Id="END_0202" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0203" EndModelElement="CLS_0067" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0204" Name="được theo dõi">
+      <FromEnd>
+        <AssociationEnd Id="END_0205" EndModelElement="CLS_0029" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0206" EndModelElement="CLS_0067" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0207" Name="mua">
+      <FromEnd>
+        <AssociationEnd Id="END_0208" EndModelElement="CLS_0029" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0209" EndModelElement="CLS_0118" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0210" Name="được mua">
+      <FromEnd>
+        <AssociationEnd Id="END_0211" EndModelElement="CLS_0111" Multiplicity="1" AggregationKind="none"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0212" EndModelElement="CLS_0118" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0213" Name="có">
+      <FromEnd>
+        <AssociationEnd Id="END_0214" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="composited"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0215" EndModelElement="CLS_0069" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0216" Name="có">
+      <FromEnd>
+        <AssociationEnd Id="END_0217" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="composited"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0218" EndModelElement="CLS_0077" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0219" Name="có">
+      <FromEnd>
+        <AssociationEnd Id="END_0220" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="composited"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0221" EndModelElement="CLS_0084" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0222" Name="có">
+      <FromEnd>
+        <AssociationEnd Id="END_0223" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="composited"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0224" EndModelElement="CLS_0090" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0225" Name="có">
+      <FromEnd>
+        <AssociationEnd Id="END_0226" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="composited"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0227" EndModelElement="CLS_0096" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0228" Name="có">
+      <FromEnd>
+        <AssociationEnd Id="END_0229" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="composited"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0230" EndModelElement="CLS_0100" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+    <Association Id="ASSOC_0231" Name="có">
+      <FromEnd>
+        <AssociationEnd Id="END_0232" EndModelElement="CLS_0001" Multiplicity="1" AggregationKind="composited"/>
+      </FromEnd>
+      <ToEnd>
+        <AssociationEnd Id="END_0233" EndModelElement="CLS_0105" Multiplicity="0..*" AggregationKind="none"/>
+      </ToEnd>
+    </Association>
+  </Models>
+</Project>
