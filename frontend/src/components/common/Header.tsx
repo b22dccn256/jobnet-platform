@@ -81,6 +81,7 @@ export default function AppHeader() {
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordForm] = Form.useForm();
   const [mounted, setMounted] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   const changePasswordMutation = useMutation({
     mutationFn: (v: { oldPassword: string; newPassword: string }) =>
@@ -96,6 +97,10 @@ export default function AppHeader() {
 
   useEffect(() => {
     setMounted(true);
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {
@@ -157,7 +162,7 @@ export default function AppHeader() {
     : [];
 
   return (
-    <header className="site-header">
+    <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
       <div className="container site-header__inner">
         <Link href="/" className="site-logo" aria-label={tr('JobNet – Trang chủ', 'JobNet – Home')}>
           JobNet<span>.</span>
@@ -203,6 +208,35 @@ export default function AppHeader() {
             <span className="site-header__placeholder" aria-hidden />
           ) : isLoggedIn && user ? (
             <>
+              <span className="site-header__employer">
+                {user.role === 'employer' ? (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<DashboardOutlined />}
+                    onClick={() => go('/employer/dashboard')}
+                  >
+                    {tr('Kênh Tuyển dụng', 'Employer Hub')}
+                  </Button>
+                ) : user.role === 'admin' ? (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<DashboardOutlined />}
+                    onClick={() => go('/admin/reports')}
+                  >
+                    {tr('Trang Quản trị', 'Admin Portal')}
+                  </Button>
+                ) : (
+                  <Button
+                    size="small"
+                    icon={<FileTextOutlined />}
+                    onClick={() => go('/cv')}
+                  >
+                    {tr('Hồ sơ CV', 'My CV')}
+                  </Button>
+                )}
+              </span>
               <NotificationBell enabled={isLoggedIn} />
               <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
                 <button

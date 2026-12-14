@@ -39,6 +39,7 @@ import {
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CvPaperPreview from '@/components/candidate/CvPaperPreview';
+import RoleGuard from '@/components/common/RoleGuard';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
 import {
@@ -84,7 +85,7 @@ const toDateInput = (val?: string) => {
   return d.toISOString().slice(0, 10);
 };
 
-export default function CandidateCvPage() {
+function CandidateCvContent() {
   const { lang, tr } = useLanguage();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('sec-personal');
@@ -1612,5 +1613,13 @@ export default function CandidateCvPage() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+export default function CandidateCvPage() {
+  return (
+    <RoleGuard allowedRoles={['candidate']}>
+      <CandidateCvContent />
+    </RoleGuard>
   );
 }

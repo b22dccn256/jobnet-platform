@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Divider, Form, Input, message } from 'antd';
+import { Button, Form, Input, message } from 'antd';
 import { LockOutlined, MailOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useDispatch } from 'react-redux';
 import AuthShell from '@/components/common/AuthShell';
@@ -87,7 +87,11 @@ export default function LoginPage() {
             { type: 'email', message: tr('Email không hợp lệ', 'Invalid email address') },
           ]}
         >
-          <Input prefix={<MailOutlined style={{ color: '#94a3b8' }} />} placeholder="name@example.com" />
+          <Input
+            prefix={<MailOutlined style={{ color: '#94a3b8' }} />}
+            placeholder="name@example.com"
+            autoComplete="email"
+          />
         </Form.Item>
 
         <Form.Item
@@ -95,7 +99,11 @@ export default function LoginPage() {
           label={tr('Mật khẩu', 'Password')}
           rules={[{ required: true, message: tr('Vui lòng nhập mật khẩu', 'Please enter your password') }]}
         >
-          <Input.Password prefix={<LockOutlined style={{ color: '#94a3b8' }} />} placeholder="••••••••" />
+          <Input.Password
+            prefix={<LockOutlined style={{ color: '#94a3b8' }} />}
+            placeholder="••••••••"
+            autoComplete="current-password"
+          />
         </Form.Item>
 
         <div className="auth-form__forgot">
@@ -107,9 +115,7 @@ export default function LoginPage() {
         </Button>
       </Form>
 
-      <Divider plain>{tr('hoặc', 'or')}</Divider>
-
-      <p className="auth-card__footer">
+      <p className="auth-card__footer" style={{ marginTop: 20 }}>
         {tr('Chưa có tài khoản?', "Don't have an account?")}{' '}
         <Link href="/register">{tr('Tạo tài khoản mới', 'Create an account')}</Link>
       </p>

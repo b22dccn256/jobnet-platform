@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Input, Popconfirm, Space, Tag, message, type InputRef } from 'antd';
-import { DeleteOutlined, RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
 import JobCardItem from '@/components/common/JobCardItem';
 import ChatFormattedText from '@/components/common/ChatFormattedText';
@@ -20,8 +20,8 @@ export default function ChatbotPage() {
   const { lang, tr } = useLanguage();
   const samplePrompts = [
     tr(
-      'Phân tích hồ sơ CV của tôi và gợi ý cách tăng điểm trên thang 105đ',
-      'Analyze my CV profile and suggest how to boost my 105pt match score',
+      'Phân tích hồ sơ CV của tôi và gợi ý cách tăng tỷ lệ phù hợp với việc làm',
+      'Analyze my CV profile and suggest how to boost my job match rate',
     ),
     tr(
       'Tìm việc Junior NestJS hoặc TypeScript tại Hà Nội lương từ 15 triệu',
@@ -71,8 +71,8 @@ export default function ChatbotPage() {
   const greetingMessage: MessageBlock = {
     role: 'assistant',
     content: tr(
-      'Xin chào! Tôi là Chuyên gia Tư vấn AI của JobNet. Tôi có thể phân tích hồ sơ CV & điểm phù hợp 105đ của bạn, tìm việc theo ngữ cảnh nhiều lượt, tư vấn mức lương thị trường và hướng dẫn phỏng vấn!',
-      'Hello! I am JobNet AI Career Advisor. I can analyze your CV & 105-point match score, search jobs across multi-turn chats, benchmark market salaries, and help you prepare for interviews!',
+      'Xin chào! Tôi là Chuyên gia Tư vấn AI của JobNet. Tôi có thể phân tích hồ sơ CV, gợi ý việc làm phù hợp với bạn, tư vấn mức lương thị trường và hướng dẫn phỏng vấn!',
+      'Hello! I am JobNet AI Career Advisor. I can analyze your CV, recommend matching jobs across multi-turn chats, benchmark market salaries, and help you prepare for interviews!',
     ),
   };
 
@@ -129,25 +129,39 @@ export default function ChatbotPage() {
           </h1>
           <p className="section__subtitle">
             {tr(
-              'Kết hợp phân tích quy tắc tiếng Việt và mô hình LLaMA 3.3 70B trên dữ liệu việc làm thực tế',
-              'Combining rule-based parsing and LLaMA 3.3 70B over live job listings',
+              'Tư vấn nghề nghiệp, phân tích hồ sơ CV và tìm việc phù hợp bằng hội thoại tiếng Việt tự nhiên',
+              'Career guidance, CV analysis, and conversational job search over live listings',
             )}
           </p>
         </div>
-        {accessToken && messages.length > 0 && (
-          <Popconfirm
-            title={tr('Xóa toàn bộ lịch sử trò chuyện?', 'Clear chat history?')}
-            onConfirm={async () => {
-              await chatbotService.clearHistory();
-              setMessages([]);
-              message.success(tr('Đã xóa lịch sử trò chuyện', 'Chat history cleared'));
-            }}
-          >
-            <Button icon={<DeleteOutlined />} size="small">
-              {tr('Xóa lịch sử', 'Clear history')}
+        <Space size={8}>
+          {messages.length > 0 && (
+            <Button
+              icon={<PlusOutlined />}
+              size="small"
+              onClick={() => {
+                setMessages([]);
+                message.info(tr('Đã bắt đầu cuộc trò chuyện mới', 'Started a new conversation'));
+              }}
+            >
+              {tr('Cuộc trò chuyện mới', 'New chat')}
             </Button>
-          </Popconfirm>
-        )}
+          )}
+          {accessToken && messages.length > 0 && (
+            <Popconfirm
+              title={tr('Xóa toàn bộ lịch sử trò chuyện?', 'Clear chat history?')}
+              onConfirm={async () => {
+                await chatbotService.clearHistory();
+                setMessages([]);
+                message.success(tr('Đã xóa lịch sử trò chuyện', 'Chat history cleared'));
+              }}
+            >
+              <Button icon={<DeleteOutlined />} size="small" danger>
+                {tr('Xóa lịch sử', 'Clear history')}
+              </Button>
+            </Popconfirm>
+          )}
+        </Space>
       </div>
 
       <Card style={{ borderRadius: 16 }}>
@@ -195,7 +209,7 @@ export default function ChatbotPage() {
               key={idx}
               style={{
                 alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-                maxWidth: '100%',
+                maxWidth: m.role === 'assistant' && m.jobs?.length ? '100%' : 'min(76%, 680px)',
                 width: m.role === 'assistant' && m.jobs?.length ? '100%' : 'fit-content',
               }}
             >

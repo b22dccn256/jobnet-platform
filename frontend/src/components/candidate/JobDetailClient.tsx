@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Button,
   Card,
@@ -38,6 +39,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import SmartAvatar from '@/components/common/SmartAvatar';
+import JobCardItem from '@/components/common/JobCardItem';
+import { Reveal } from '@/components/common/MotionPrimitives';
 
 const CvPaperPreview = dynamic(() => import('@/components/candidate/CvPaperPreview'), {
   ssr: false,
@@ -73,6 +76,14 @@ export default function JobDetailClient({
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [uploading, setUploading] = useState(false);
   const [coverLetter, setCoverLetter] = useState('');
+  const [showStickyBar, setShowStickyBar] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowStickyBar(window.scrollY > 340);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const { data: job } = useQuery({
     queryKey: ['job', jobId],
@@ -95,6 +106,24 @@ export default function JobDetailClient({
     queryFn: () => cvService.getMyCv(),
     enabled: isCandidate && (applyOpen || previewCvOpen),
   });
+
+  const relatedCategoryId =
+    typeof job?.category === 'object' && job?.category !== null
+      ? (job.category as Category)._id
+      : typeof job?.category === 'string'
+        ? job.category
+        : undefined;
+
+  const { data: relatedJobsData } = useQuery({
+    queryKey: ['relatedJobs', jobId, relatedCategoryId],
+    queryFn: () => jobsService.getJobs({ category: relatedCategoryId, limit: 6 }),
+    enabled: Boolean(job),
+    staleTime: 60_000,
+  });
+
+  const relatedJobs = (relatedJobsData?.items || [])
+    .filter((item) => item._id !== jobId)
+    .slice(0, 4);
 
   const toggleLikeMutation = useMutation({
     mutationFn: () =>
@@ -156,6 +185,61 @@ export default function JobDetailClient({
 
   return (
     <div className="container section">
+      <AnimatePresence>
+        {showStickyBar && (
+          <motion.div
+            className="sticky-apply-bar"
+            initial={{ opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -16 }}
+            transition={{ duration: 0.2 }}
+          >
+            <div className="container sticky-apply-bar__inner">
+              <div className="sticky-apply-bar__info">
+                <strong className="sticky-apply-bar__title">{job.title}</strong>
+                <span className="sticky-apply-bar__meta">
+                  {companyName} · {formatSalary(job.salaryMin, job.salaryMax, lang)}
+                </span>
+              </div>
+              <Space size={8}>
+                <Button
+                  icon={
+                    likeState?.liked ? (
+                      <HeartFilled style={{ color: '#ef4444' }} />
+                    ) : (
+                      <HeartOutlined />
+                    )
+                  }
+                  onClick={() => {
+                    if (!isCandidate) return router.push('/login');
+                    toggleLikeMutation.mutate();
+                  }}
+                >
+                  {likeState?.liked ? tr('Đã lưu', 'Saved') : tr('Lưu', 'Save')}
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<SendOutlined />}
+                  disabled={isExpired}
+                  onClick={() => {
+                    if (!accessToken) return router.push('/login');
+                    if (user?.role !== 'candidate') {
+                      message.info(
+                        tr('Chỉ tài khoản ứng viên mới có thể ứng tuyển', 'Only candidate accounts can apply'),
+                      );
+                      return;
+                    }
+                    setApplyOpen(true);
+                  }}
+                >
+                  {isExpired ? tr('Đã hết hạn', 'Expired') : tr('Ứng tuyển ngay', 'Apply Now')}
+                </Button>
+              </Space>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Breadcrumb bar matching Hình 3.4 */}
       <div className="job-detail-topbar">
         <button type="button" className="job-detail-back" onClick={() => router.back()}>
@@ -434,6 +518,30 @@ export default function JobDetailClient({
           )}
         </aside>
       </div>
+
+      {/* Related Jobs */}
+      {relatedJobs.length > 0 && (
+        <Reveal className="related-jobs-section">
+          <div className="section__head" style={{ marginTop: 40 }}>
+            <div>
+              <h2 className="section__title" style={{ fontSize: 22 }}>
+                {tr('Việc làm tương tự dành cho bạn', 'Similar Jobs You Might Like')}
+              </h2>
+              <p className="section__subtitle">
+                {tr('Các vị trí cùng nhóm chuyên môn đang mở tuyển', 'Open positions in a similar field')}
+              </p>
+            </div>
+            <Link href="/jobs" className="section__link">
+              {tr('Xem thêm việc làm', 'Browse more')}
+            </Link>
+          </div>
+          <div className="job-grid">
+            {relatedJobs.map((item) => (
+              <JobCardItem key={item._id} job={item} />
+            ))}
+          </div>
+        </Reveal>
+      )}
 
       {/* Apply Modal matching Hình 3.5 */}
       <Modal

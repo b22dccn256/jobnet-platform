@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { motion } from 'framer-motion';
 import AuthShell from '@/components/common/AuthShell';
 
 const shouldLogUi =
@@ -212,7 +213,7 @@ function DestinationPageSkeleton({ targetPath }: { targetPath: string }) {
   const META_BY_PATH: Record<string, { title: string; subtitle: string }> = {
     '/jobs': {
       title: 'Tìm kiếm việc làm',
-      subtitle: 'Tra cứu nhanh qua chỉ mục Elasticsearch (hỗ trợ tiếng Việt có dấu & không dấu)',
+      subtitle: 'Khám phá hàng trăm cơ hội nghề nghiệp đã kiểm duyệt — hỗ trợ tìm kiếm tiếng Việt tức thì',
     },
     '/companies': {
       title: 'Danh sách doanh nghiệp tuyển dụng',
@@ -220,7 +221,7 @@ function DestinationPageSkeleton({ targetPath }: { targetPath: string }) {
     },
     '/chatbot': {
       title: 'Trợ lý AI hỗ trợ tìm việc',
-      subtitle: 'Kết hợp phân tích quy tắc tiếng Việt và mô hình LLaMA 3.3 70B trên dữ liệu việc làm thực tế',
+      subtitle: 'Tư vấn nghề nghiệp, phân tích CV và tìm việc phù hợp bằng hội thoại tiếng Việt tự nhiên',
     },
     '/market-insights': {
       title: 'Phân tích & Xu hướng thị trường việc làm',
@@ -306,9 +307,23 @@ export function RouteMainShell({ children }: { children: ReactNode }) {
   return (
     <main className="site-main">
       {showDestinationSkeleton && pendingPath ? (
-        <DestinationPageSkeleton targetPath={pendingPath} />
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16 }}
+        >
+          <DestinationPageSkeleton targetPath={pendingPath} />
+        </motion.div>
       ) : null}
-      <div style={showDestinationSkeleton ? { display: 'none' } : undefined}>{children}</div>
+      <motion.div
+        key={pathname}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        style={showDestinationSkeleton ? { display: 'none' } : undefined}
+      >
+        {children}
+      </motion.div>
     </main>
   );
 }

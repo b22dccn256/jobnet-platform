@@ -18,6 +18,8 @@ import {
   StarFilled,
 } from '@ant-design/icons';
 import { useLanguage } from '@/providers/LanguageProvider';
+import SmartAvatar from '@/components/common/SmartAvatar';
+import { Reveal } from '@/components/common/MotionPrimitives';
 
 export interface SampleJobItem {
   id: string;
@@ -339,8 +341,8 @@ export function LandingAiAndMarketSections() {
     if (!q) return;
     setCustomReply(
       tr(
-        `Hệ thống đã phân tích yêu cầu "${q}". Để tìm chính xác trên dữ liệu thực tế từ MongoDB & Elasticsearch, hãy mở Trợ lý AI đầy đủ tại /chatbot.`,
-        `Analyzed "${q}". To search live jobs in MongoDB & Elasticsearch, open the full AI Assistant at /chatbot.`,
+        `Hệ thống đã phân tích yêu cầu "${q}". Mở Trợ lý AI đầy đủ để nhận danh sách việc làm thực tế và tư vấn chi tiết hơn.`,
+        `Analyzed "${q}". Open the full AI Assistant to get live matching jobs and tailored advice.`,
       ),
     );
     setCustomQuestion('');
@@ -358,8 +360,8 @@ export function LandingAiAndMarketSections() {
               </span>
               <h2 className="section__title" style={{ marginTop: 8 }}>
                 {tr(
-                  'Trải nghiệm Chấm điểm 105đ & Trợ lý AI LLaMA 3.3',
-                  '105-pt CV Scoring & LLaMA 3.3 AI Assistant',
+                  'Trải nghiệm Chấm điểm 105đ & Trợ lý AI thông minh',
+                  '105-pt CV Scoring & Smart AI Assistant',
                 )}
               </h2>
               <p className="section__subtitle">
@@ -378,12 +380,12 @@ export function LandingAiAndMarketSections() {
                 <div>
                   <h3 className="landing-studio-card__title">
                     <SafetyCertificateOutlined style={{ color: '#059669' }} />{' '}
-                    {tr('Chấm điểm CV thang 105đ', '105-pt CV Scoring')}
+                    {tr('Chấm điểm ứng viên 105đ (Dành cho NTD)', '105-pt Candidate Scoring (For Employers)')}
                   </h3>
                   <p className="landing-studio-card__sub">
                     {tr(
-                      'Chọn hồ sơ mẫu để xem phân rã 9 tiêu chí đánh giá',
-                      'Pick a sample profile to inspect the 9-criteria breakdown',
+                      'Mô phỏng công cụ sàng lọc 9 tiêu chí dành cho Nhà tuyển dụng SME',
+                      'Preview the 9-criteria screening engine built for SME Employers',
                     )}
                   </p>
                 </div>
@@ -435,7 +437,7 @@ export function LandingAiAndMarketSections() {
                 <div>
                   <h3 className="landing-studio-card__title">
                     <RobotOutlined style={{ color: '#2563eb' }} />{' '}
-                    {tr('Trợ lý AI LLaMA 3.3 tìm việc', 'LLaMA 3.3 AI Job Assistant')}
+                    {tr('Trợ lý AI tìm việc', 'AI Job Assistant')}
                   </h3>
                   <p className="landing-studio-card__sub">
                     {tr(
@@ -514,29 +516,33 @@ export function LandingAiAndMarketSections() {
                 </Link>
               </div>
 
-              <div className="landing-company-grid">
-                {FEATURED_COMPANIES.map((comp) => (
-                  <Link
-                    key={comp.name}
-                    href={`/companies`}
-                    className="landing-company-card"
-                  >
-                    <div className="landing-company-card__icon">
-                      <BankOutlined />
-                    </div>
-                    <div>
-                      <h3 className="landing-company-card__name">{comp.name}</h3>
-                      <p className="landing-company-card__field">{comp.field}</p>
-                      <div className="landing-company-card__meta">
-                        <Tag color="blue">
-                          {comp.openJobs} {tr('vị trí đang tuyển', 'open positions')}
-                        </Tag>
-                        <span>{comp.location}</span>
+              <Reveal>
+                <div className="landing-company-grid">
+                  {FEATURED_COMPANIES.map((comp) => (
+                    <Link
+                      key={comp.name}
+                      href="/companies"
+                      className="landing-company-card"
+                    >
+                      <SmartAvatar
+                        name={comp.name}
+                        className="job-card__logo"
+                        style={{ width: 44, height: 44, fontSize: 15, flexShrink: 0 }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <h3 className="landing-company-card__name">{comp.name}</h3>
+                        <p className="landing-company-card__field">{comp.field}</p>
+                        <div className="landing-company-card__meta">
+                          <Tag color="blue" style={{ margin: 0 }}>
+                            {comp.openJobs} {tr('vị trí', 'roles')}
+                          </Tag>
+                          <span style={{ whiteSpace: 'nowrap' }}>{comp.location}</span>
+                        </div>
                       </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
+                    </Link>
+                  ))}
+                </div>
+              </Reveal>
             </div>
 
             {/* Thống kê thị trường lương */}

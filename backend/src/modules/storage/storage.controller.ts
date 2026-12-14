@@ -57,8 +57,24 @@ export class StorageController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const { buffer, filename } = await this.service.getFileBuffer(query.key);
+    const ext = filename.toLowerCase().split('.').pop() || '';
+    const mimeMap: Record<string, string> = {
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+      webp: 'image/webp',
+      gif: 'image/gif',
+      svg: 'image/svg+xml',
+      pdf: 'application/pdf',
+      doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    };
+    const contentType = mimeMap[ext] || 'application/octet-stream';
     res.set({
+      'Content-Type': contentType,
       'Content-Disposition': `inline; filename="${filename}"`,
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Cache-Control': 'public, max-age=86400',
     });
     return new StreamableFile(buffer);
   }

@@ -336,6 +336,107 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
   },
 ];
 
+const BULK_COMPANIES: Array<{
+  name: string;
+  description: string;
+  address: string;
+  website: string;
+  size: string;
+  industry: string;
+}> = [
+  { name: 'VinaCloud Digital Solutions', description: 'Cung cấp nền tảng SaaS quản trị doanh nghiệp và hạ tầng điện toán đám mây cho SME Việt Nam.', address: 'Hồ Chí Minh', website: 'https://vinacloud.example.com', size: '50-150 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'VietPay FinTech Group', description: 'Phát triển hạ tầng thanh toán QR, ví doanh nghiệp và đối soát tài chính tự động.', address: 'Hà Nội', website: 'https://vietpay.example.com', size: '100-250 nhân viên', industry: 'Tài chính / Fintech' },
+  { name: 'NovaAI Research Vietnam', description: 'Nghiên cứu ứng dụng AI tạo sinh, xử lý ngôn ngữ tiếng Việt và thị giác máy tính.', address: 'Hà Nội', website: 'https://novaai.example.com', size: '20-50 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'Sáng Tạo Pixel Studio', description: 'Thiết kế nhận diện thương hiệu, sản phẩm số và trải nghiệm người dùng cho startup.', address: 'Đà Nẵng', website: 'https://pixelstudio.example.com', size: '10-30 nhân viên', industry: 'Thiết kế & Sáng tạo' },
+  { name: 'EduSpark EdTech', description: 'Nền tảng học trực tuyến tương tác và luyện thi chứng chỉ công nghệ cho sinh viên.', address: 'Hà Nội', website: 'https://eduspark.example.com', size: '50-100 nhân viên', industry: 'Giáo dục / EdTech' },
+  { name: 'Harbor Logistics Tech', description: 'Số hóa chuỗi cung ứng, quản lý đội xe và theo dõi vận đơn thời gian thực.', address: 'Hồ Chí Minh', website: 'https://harborlog.example.com', size: '100-300 nhân viên', industry: 'Thương mại điện tử' },
+  { name: 'GreenCart Commerce', description: 'Hệ sinh thái bán lẻ đa kênh và nền tảng thương mại điện tử nông sản sạch.', address: 'Hồ Chí Minh', website: 'https://greencart.example.com', size: '50-150 nhân viên', industry: 'Thương mại điện tử' },
+  { name: 'SkyBridge Software', description: 'Gia công phần mềm xuất khẩu sang thị trường Nhật Bản, Singapore và châu Âu.', address: 'Đà Nẵng', website: 'https://skybridge.example.com', size: '150-300 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'HealthPlus Digital Care', description: 'Ứng dụng đặt lịch khám, hồ sơ sức khỏe điện tử và tư vấn bác sĩ từ xa.', address: 'Hồ Chí Minh', website: 'https://healthplus.example.com', size: '50-100 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'GrowthLab Performance', description: 'Agency tăng trưởng số chuyên sâu SEO, Performance Ads và dữ liệu khách hàng.', address: 'Hà Nội', website: 'https://growthlab.example.com', size: '20-50 nhân viên', industry: 'Marketing & Truyền thông' },
+  { name: 'Kinetix Game & Interactive', description: 'Studio phát triển game mobile đa nền tảng và trải nghiệm tương tác 3D.', address: 'Hồ Chí Minh', website: 'https://kinetix.example.com', size: '30-80 nhân viên', industry: 'Thiết kế & Sáng tạo' },
+  { name: 'DataPulse Analytics', description: 'Xây dựng kho dữ liệu BI, dự báo doanh số và phân tích hành vi người dùng.', address: 'Hà Nội', website: 'https://datapulse.example.com', size: '20-50 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'SmartRetail POS', description: 'Phần mềm quản lý bán hàng POS, hóa đơn điện tử và chăm sóc khách hàng cho chuỗi bán lẻ.', address: 'Hồ Chí Minh', website: 'https://smartretail.example.com', size: '100-200 nhân viên', industry: 'Thương mại điện tử' },
+  { name: 'SecureNet Cyber Defense', description: 'Dịch vụ kiểm thử xâm nhập (Pentest), SOC 24/7 và bảo mật hệ thống đám mây.', address: 'Hà Nội', website: 'https://securenet.example.com', size: '30-70 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'Orion Mobile Labs', description: 'Phát triển ứng dụng iOS/Android hiệu năng cao cho khách hàng toàn cầu.', address: 'Đà Nẵng', website: 'https://orionlabs.example.com', size: '30-60 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'BrandCraft Media', description: 'Chiến lược nội dung đa kênh, truyền thông thương hiệu và sản xuất video số.', address: 'Hồ Chí Minh', website: 'https://brandcraft.example.com', size: '20-50 nhân viên', industry: 'Marketing & Truyền thông' },
+  { name: 'NextStep HR Tech', description: 'Giải pháp quản trị nhân sự, chấm công thông minh và tính lương tự động.', address: 'Hà Nội', website: 'https://nextstephr.example.com', size: '50-100 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'BlueWave IoT Systems', description: 'Thiết kế phần mềm nhúng và nền tảng giám sát thiết bị IoT cho nhà máy thông minh.', address: 'Đà Nẵng', website: 'https://bluewave.example.com', size: '40-90 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'FinBridge Capital Tech', description: 'Nền tảng kết nối vốn lưu động và chấm điểm tín dụng cho doanh nghiệp vừa và nhỏ.', address: 'Hồ Chí Minh', website: 'https://finbridge.example.com', size: '50-120 nhân viên', industry: 'Tài chính / Fintech' },
+  { name: 'UrbanStay PropTech', description: 'Nền tảng quản lý căn hộ dịch vụ, đặt phòng trực tuyến và tự động hóa vận hành.', address: 'Hồ Chí Minh', website: 'https://urbanstay.example.com', size: '30-80 nhân viên', industry: 'Thương mại điện tử' },
+  { name: 'Lumina Design Collective', description: 'Tư vấn UX Research, Design System và thiết kế giao diện ứng dụng tài chính.', address: 'Hà Nội', website: 'https://lumina.example.com', size: '15-40 nhân viên', industry: 'Thiết kế & Sáng tạo' },
+  { name: 'SwiftScale Cloud Ops', description: 'Tối ưu chi phí hạ tầng AWS/GCP, Kubernetes và tự động hóa triển khai DevSecOps.', address: 'Hà Nội', website: 'https://swiftscale.example.com', size: '20-50 nhân viên', industry: 'Công nghệ thông tin' },
+  { name: 'Apex B2B Solutions', description: 'Tư vấn chuyển đổi số, triển khai CRM/ERP và giải pháp tăng trưởng doanh số B2B.', address: 'Hồ Chí Minh', website: 'https://apexb2b.example.com', size: '60-150 nhân viên', industry: 'Kinh doanh / Bán hàng' },
+  { name: 'CentralHub Co-Tech', description: 'Trung tâm phát triển sản phẩm công nghệ và ươm tạo đội ngũ kỹ sư trẻ tại miền Trung.', address: 'Đà Nẵng', website: 'https://centralhub.example.com', size: '40-100 nhân viên', industry: 'Giáo dục / EdTech' },
+];
+
+const BULK_JOB_ROLES: Array<{
+  categorySlug: string;
+  title: string;
+  description: string;
+  requirements: string;
+  benefits: string;
+  skills: string[];
+  workMode: 'onsite' | 'remote' | 'hybrid';
+  level: 'intern' | 'junior' | 'middle' | 'senior';
+  education: string;
+  salaryMin: number;
+  salaryMax: number;
+}> = [
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Frontend Engineer (React / Next.js)', description: 'Phát triển giao diện web hiện đại, tối ưu Core Web Vitals và xây dựng thư viện UI dùng chung.', requirements: 'Thành thạo React, Next.js, TypeScript và tối ưu hiệu năng trình duyệt.', benefits: 'Lương tháng 13, thưởng dự án, làm việc hybrid linh hoạt.', skills: ['React', 'Next.js', 'TypeScript', 'CSS'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 20000000, salaryMax: 32000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Backend Developer (NestJS / TypeScript)', description: 'Thiết kế REST/GraphQL API, tối ưu truy vấn cơ sở dữ liệu và đảm bảo độ ổn định dịch vụ.', requirements: 'Từ 1.5 năm kinh nghiệm Node.js/NestJS, hiểu rõ MongoDB hoặc PostgreSQL.', benefits: 'Bảo hiểm sức khỏe cao cấp, hỗ trợ thiết bị làm việc.', skills: ['NestJS', 'TypeScript', 'Node.js', 'MongoDB'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 22000000, salaryMax: 34000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Senior Fullstack TypeScript Engineer', description: 'Dẫn dắt kiến trúc sản phẩm từ Frontend Next.js tới Backend Microservices chịu tải cao.', requirements: 'Trên 3 năm kinh nghiệm Fullstack TypeScript, Docker và CI/CD.', benefits: 'Gói ESOP, thưởng quý hấp dẫn, review lương 2 lần/năm.', skills: ['TypeScript', 'Next.js', 'NestJS', 'Docker', 'AWS'], workMode: 'remote', level: 'senior', education: 'Đại học', salaryMin: 35000000, salaryMax: 52000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Junior React / TypeScript Developer', description: 'Tham gia phát triển các tính năng giao diện khách hàng và bảng điều khiển quản trị.', requirements: 'Có nền tảng vững JavaScript/TypeScript, React và Git.', benefits: 'Mentor 1-1 cùng Senior, lộ trình tăng lương rõ ràng mỗi 6 tháng.', skills: ['React', 'TypeScript', 'Ant Design', 'Git'], workMode: 'onsite', level: 'junior', education: 'Đại học', salaryMin: 12000000, salaryMax: 18000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Python Data & AI Engineer', description: 'Xây dựng pipeline thu thập dữ liệu, hệ thống gợi ý và tích hợp mô hình AI vào sản phẩm.', requirements: 'Thành thạo Python, FastAPI/Flask, SQL và xử lý dữ liệu lớn.', benefits: 'Ngân sách học tập & chứng chỉ AI hàng năm, làm việc remote.', skills: ['Python', 'FastAPI', 'MongoDB', 'LLM', 'Docker'], workMode: 'remote', level: 'middle', education: 'Đại học', salaryMin: 24000000, salaryMax: 38000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Mobile Developer (Flutter)', description: 'Xây dựng và phát hành ứng dụng di động mượt mà trên cả iOS và Android.', requirements: 'Kinh nghiệm từ 1.5 năm với Flutter, Dart và quản lý state.', benefits: 'Cấp MacBook Pro, thưởng app release, du lịch công ty hàng năm.', skills: ['Flutter', 'Dart', 'Firebase', 'REST API'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 18000000, salaryMax: 30000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Mobile Developer (React Native)', description: 'Phát triển ứng dụng thương mại và thanh toán cho hàng trăm nghìn người dùng.', requirements: 'Kinh nghiệm React Native, TypeScript, tối ưu hiệu năng animation.', benefits: 'BHXH full lương, phụ cấp ăn trưa, thưởng lễ Tết.', skills: ['React Native', 'TypeScript', 'Redux', 'iOS'], workMode: 'hybrid', level: 'junior', education: 'Đại học', salaryMin: 15000000, salaryMax: 24000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'DevOps & Cloud Infrastructure Engineer', description: 'Tự động hóa triển khai Kubernetes, Terraform và giám sát hiệu năng hệ thống 24/7.', requirements: 'Kinh nghiệm AWS/GCP, Docker, Kubernetes và Linux.', benefits: 'Tài trợ thi chứng chỉ AWS/CKA, thưởng hiệu suất quý.', skills: ['AWS', 'Kubernetes', 'Docker', 'Terraform', 'Linux'], workMode: 'remote', level: 'senior', education: 'Đại học', salaryMin: 30000000, salaryMax: 48000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Golang Backend Engineer', description: 'Phát triển dịch vụ xử lý đồng thời cao, hàng đợi sự kiện Kafka và API đối tác.', requirements: 'Từ 2 năm kinh nghiệm Golang, PostgreSQL, Redis.', benefits: 'Thưởng tháng 13-14, chế độ chăm sóc sức khỏe toàn diện.', skills: ['Golang', 'PostgreSQL', 'Redis', 'Kafka', 'Docker'], workMode: 'hybrid', level: 'senior', education: 'Đại học', salaryMin: 32000000, salaryMax: 50000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'QA Automation Engineer (Playwright / Cypress)', description: 'Xây dựng bộ kiểm thử tự động E2E, kiểm thử API và tích hợp vào quy trình CI/CD.', requirements: 'Biết TypeScript/JavaScript, Playwright hoặc Cypress, tư duy kiểm thử tốt.', benefits: 'Môi trường chuyên nghiệp, giờ làm việc linh hoạt.', skills: ['Playwright', 'Cypress', 'TypeScript', 'QA', 'Postman'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 16000000, salaryMax: 26000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Thực tập sinh Frontend (React / Next.js)', description: 'Tham gia dự án thật cùng đội ngũ kỹ sư, học quy trình code review và Git workflow.', requirements: 'Sinh viên năm 3-4 CNTT, nắm cơ bản HTML/CSS, JavaScript và React.', benefits: 'Trợ cấp 5-7 triệu/tháng, xét lên nhân viên chính thức sau 3 tháng.', skills: ['React', 'Next.js', 'HTML/CSS', 'TypeScript'], workMode: 'onsite', level: 'intern', education: 'Đại học', salaryMin: 5000000, salaryMax: 7000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Thực tập sinh Backend Node.js', description: 'Hỗ trợ xây dựng API, viết unit test và làm việc với cơ sở dữ liệu MongoDB.', requirements: 'Sinh viên CNTT yêu thích Backend, biết cơ bản Node.js và REST API.', benefits: 'Trợ cấp thực tập, hỗ trợ dấu mộc và đề tài tốt nghiệp.', skills: ['Node.js', 'TypeScript', 'MongoDB', 'Express'], workMode: 'onsite', level: 'intern', education: 'Đại học', salaryMin: 4500000, salaryMax: 7000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Business Analyst (IT / Product BA)', description: 'Thu thập yêu cầu khách hàng, viết đặc tả SRS/User Story và phối hợp chặt với Dev/QA.', requirements: 'Từ 1.5 năm kinh nghiệm IT BA, sử dụng tốt Figma, Jira và SQL cơ bản.', benefits: 'Thưởng theo dự án, đào tạo kỹ năng Product Management.', skills: ['Business Analysis', 'Jira', 'SQL', 'Wireframe'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 18000000, salaryMax: 28000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Data Analyst (SQL / Power BI)', description: 'Xây dựng dashboard theo dõi tăng trưởng, phân tích phễu chuyển đổi và báo cáo ban lãnh đạo.', requirements: 'Thành thạo SQL, Power BI hoặc Looker Studio, có tư duy thống kê.', benefits: 'Môi trường dữ liệu lớn, thưởng KPI quý.', skills: ['SQL', 'Power BI', 'Python', 'Excel'], workMode: 'hybrid', level: 'junior', education: 'Đại học', salaryMin: 14000000, salaryMax: 22000000 },
+  { categorySlug: 'thiet-ke-ui-ux', title: 'Senior Product Designer (UI/UX)', description: 'Dẫn dắt trải nghiệm sản phẩm SaaS, xây dựng Design System và tối ưu tỷ lệ chuyển đổi.', requirements: 'Từ 3 năm kinh nghiệm Product Design, portfolio thể hiện rõ tư duy giải quyết vấn đề.', benefits: 'MacBook Pro + màn hình 4K, làm việc linh hoạt, thưởng cuối năm.', skills: ['Figma', 'Design System', 'UX Research', 'Prototyping'], workMode: 'hybrid', level: 'senior', education: 'Đại học', salaryMin: 26000000, salaryMax: 40000000 },
+  { categorySlug: 'thiet-ke-ui-ux', title: 'UI/UX Designer (Mobile & SaaS)', description: 'Thiết kế giao diện thân thiện cho ứng dụng di động và nền tảng quản trị web.', requirements: 'Thành thạo Figma, hiểu nguyên tắc thiết kế responsive và micro-interaction.', benefits: 'Môi trường sáng tạo, hỗ trợ chi phí khóa học thiết kế.', skills: ['Figma', 'UI/UX', 'Mobile Design', 'Prototype'], workMode: 'hybrid', level: 'middle', education: 'Cao đẳng / Đại học', salaryMin: 16000000, salaryMax: 26000000 },
+  { categorySlug: 'thiet-ke-ui-ux', title: 'Junior UI Designer', description: 'Thiết kế landing page, banner chiến dịch và cập nhật component giao diện web.', requirements: 'Gu thẩm mỹ hiện đại, sử dụng tốt Figma và Adobe Illustrator.', benefits: 'Được hướng dẫn trực tiếp bởi Lead Designer, review lương 6 tháng/lần.', skills: ['Figma', 'UI Design', 'Illustrator', 'Landing Page'], workMode: 'onsite', level: 'junior', education: 'Cao đẳng / Đại học', salaryMin: 11000000, salaryMax: 16000000 },
+  { categorySlug: 'marketing-truyen-thong', title: 'Performance Marketing Specialist', description: 'Triển khai và tối ưu ngân sách quảng cáo Meta Ads, Google Ads và TikTok Ads.', requirements: 'Từ 1.5 năm kinh nghiệm chạy Performance Ads, đọc hiểu chỉ số ROAS/CPA.', benefits: 'Lương cứng + thưởng doanh số chiến dịch, môi trường năng động.', skills: ['Google Ads', 'Meta Ads', 'Google Analytics', 'Performance'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 16000000, salaryMax: 26000000 },
+  { categorySlug: 'marketing-truyen-thong', title: 'Content Marketing & SEO Executive', description: 'Lên kế hoạch nội dung blog, tối ưu SEO Onpage và xây dựng thông điệp thương hiệu.', requirements: 'Kỹ năng viết sắc bén, hiểu biết SEO cơ bản và các công cụ Ahrefs/SEMrush.', benefits: 'Thưởng KPI bài viết, môi trường trẻ trung cởi mở.', skills: ['SEO', 'Content Marketing', 'Copywriting', 'Ahrefs'], workMode: 'onsite', level: 'junior', education: 'Đại học', salaryMin: 11000000, salaryMax: 17000000 },
+  { categorySlug: 'marketing-truyen-thong', title: 'Growth Marketing Lead', description: 'Xây dựng chiến lược tăng trưởng người dùng toàn phễu (Acquisition, Activation, Retention).', requirements: 'Trên 3 năm kinh nghiệm Growth/Digital Marketing cho sản phẩm công nghệ.', benefits: 'Lương cạnh tranh + thưởng cổ phần/KPI năm.', skills: ['Growth Marketing', 'CRM', 'Analytics', 'SEO'], workMode: 'hybrid', level: 'senior', education: 'Đại học', salaryMin: 28000000, salaryMax: 42000000 },
+  { categorySlug: 'kinh-doanh-ban-hang', title: 'Account Executive (SaaS B2B)', description: 'Tìm kiếm khách hàng doanh nghiệp SME, demo giải pháp phần mềm và chốt hợp đồng.', requirements: 'Giao tiếp tự tin, có kinh nghiệm kinh doanh B2B hoặc phần mềm là điểm cộng lớn.', benefits: 'Lương cứng hấp dẫn + hoa hồng không giới hạn + thưởng nóng.', skills: ['Sales B2B', 'CRM', 'Demo sản phẩm', 'Đàm phán'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 15000000, salaryMax: 32000000 },
+  { categorySlug: 'kinh-doanh-ban-hang', title: 'Customer Success Specialist', description: 'Đồng hành onboarding khách hàng doanh nghiệp, hỗ trợ vận hành và gia hạn gói dịch vụ.', requirements: 'Tận tâm, xử lý tình huống khéo léo, quen thuộc với các phần mềm SaaS.', benefits: 'Thưởng giữ chân khách hàng, bảo hiểm sức khỏe đầy đủ.', skills: ['Customer Success', 'CRM', 'Giao tiếp', 'Onboarding'], workMode: 'onsite', level: 'junior', education: 'Cao đẳng / Đại học', salaryMin: 12000000, salaryMax: 19000000 },
+  { categorySlug: 'kinh-doanh-ban-hang', title: 'Trưởng nhóm Kinh doanh B2B', description: 'Xây dựng kế hoạch doanh số quý, đào tạo đội ngũ 5-8 chuyên viên kinh doanh.', requirements: 'Từ 3 năm kinh nghiệm Sales B2B, tối thiểu 1 năm vị trí quản lý nhóm.', benefits: 'Thu nhập 30-50 triệu gồm thưởng doanh số đội nhóm.', skills: ['Quản lý đội nhóm', 'Sales B2B', 'Chiến lược', 'CRM'], workMode: 'onsite', level: 'senior', education: 'Đại học', salaryMin: 25000000, salaryMax: 45000000 },
+  { categorySlug: 'cong-nghe-thong-tin', title: 'Cybersecurity / Pentest Engineer', description: 'Đánh giá lỗ hổng bảo mật Web/API, tư vấn khắc phục và giám sát an toàn hệ thống.', requirements: 'Hiểu sâu OWASP Top 10, mạng máy tính và các công cụ Burp Suite.', benefits: 'Hỗ trợ thi chứng chỉ OSCP/CEH, lương thưởng hấp dẫn.', skills: ['Security', 'Pentest', 'Linux', 'OWASP', 'Networking'], workMode: 'hybrid', level: 'middle', education: 'Đại học', salaryMin: 24000000, salaryMax: 38000000 },
+];
+
+function buildInfiniteScrollEmployers(): SeedEmployerSpec[] {
+  return BULK_COMPANIES.map((comp, idx) => {
+    const roleA = BULK_JOB_ROLES[idx % BULK_JOB_ROLES.length];
+    const roleB = BULK_JOB_ROLES[(idx + 7) % BULK_JOB_ROLES.length];
+    const roleC = idx % 2 === 0 ? BULK_JOB_ROLES[(idx + 13) % BULK_JOB_ROLES.length] : null;
+    const picked = [roleA, roleB, ...(roleC ? [roleC] : [])];
+
+    return {
+      email: `employer${idx + 6}@jobnet.local`,
+      fullName: `Quản lý Tuyển dụng ${comp.name.split(' ')[0]}`,
+      phone: `0907${String(100000 + idx).slice(-6)}`,
+      hasPremium: idx % 3 === 0,
+      company: comp,
+      jobs: picked.map((r, jIdx) => ({
+        ...r,
+        title: jIdx === 0 ? r.title : `${r.title} – ${comp.address}`,
+        location: comp.address,
+        status: JobStatus.Approved,
+      })),
+    };
+  });
+}
+
+const ALL_EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
+  ...EXTRA_EMPLOYERS,
+  ...buildInfiniteScrollEmployers(),
+];
+
 const EXTRA_CANDIDATES: SeedCandidateSpec[] = [
   {
     email: 'candidate1@jobnet.local',
@@ -923,10 +1024,10 @@ async function seed() {
     { upsert: true, new: true },
   );
 
-  // 5. Thêm 5 Nhà tuyển dụng mẫu (employer1 -> employer5) + Công ty + Tin tuyển dụng
+  // 5. Thêm Nhà tuyển dụng mẫu (employer1 -> employer29) + Công ty + Tin tuyển dụng
   const allCompanies: mongoose.Types.ObjectId[] = [mainCompany._id];
-  for (let idx = 0; idx < EXTRA_EMPLOYERS.length; idx += 1) {
-    const spec = EXTRA_EMPLOYERS[idx];
+  for (let idx = 0; idx < ALL_EXTRA_EMPLOYERS.length; idx += 1) {
+    const spec = ALL_EXTRA_EMPLOYERS[idx];
     const empUser = await UserModel.findOneAndUpdate(
       { email: spec.email },
       {
@@ -969,7 +1070,11 @@ async function seed() {
       );
     }
 
-    for (const j of spec.jobs) {
+    for (let jIdx = 0; jIdx < spec.jobs.length; jIdx += 1) {
+      const j = spec.jobs[jIdx];
+      const variedDeadline = new Date(
+        Date.now() + (5 + ((idx * 3 + jIdx * 7) % 40)) * 24 * 60 * 60 * 1000,
+      );
       const jobDoc = await JobModel.findOneAndUpdate(
         { company: compDoc._id, title: j.title },
         {
@@ -987,7 +1092,7 @@ async function seed() {
             education: j.education,
             salaryMin: j.salaryMin,
             salaryMax: j.salaryMax,
-            deadline,
+            deadline: variedDeadline,
             status: j.status,
           },
         },
@@ -1192,7 +1297,7 @@ async function seed() {
 
   console.log('Seed completed:', {
     admin: adminUser.email,
-    employers: 1 + EXTRA_EMPLOYERS.length,
+    employers: 1 + ALL_EXTRA_EMPLOYERS.length,
     companies: allCompanies.length,
     jobs: allSeededJobs.length,
     candidates: seededCandidates.length,

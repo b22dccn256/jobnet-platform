@@ -7,11 +7,12 @@ import { BankOutlined, CheckOutlined, DeleteOutlined, EnvironmentOutlined } from
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import JobCardItem from '@/components/common/JobCardItem';
 import SmartAvatar from '@/components/common/SmartAvatar';
+import RoleGuard from '@/components/common/RoleGuard';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 
-export default function SavedJobsPage() {
+function SavedJobsContent() {
   const { tr } = useLanguage();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'jobs' | 'companies'>('jobs');
@@ -207,5 +208,13 @@ export default function SavedJobsPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+export default function SavedJobsPage() {
+  return (
+    <RoleGuard allowedRoles={['candidate']}>
+      <SavedJobsContent />
+    </RoleGuard>
   );
 }

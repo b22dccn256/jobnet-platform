@@ -5,6 +5,7 @@ import { Button, Card, Empty, Popconfirm, Skeleton, Tag, message } from 'antd';
 import { CalendarOutlined, DollarCircleOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import SmartAvatar from '@/components/common/SmartAvatar';
+import RoleGuard from '@/components/common/RoleGuard';
 import { getErrorMessage } from '@/lib/error';
 import { formatSalary } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
@@ -19,7 +20,7 @@ const STATUS_COLOR: Record<ApplicationStatus, string> = {
   rejected: 'error',
 };
 
-export default function AppliedJobsPage() {
+function AppliedJobsContent() {
   const { lang, tr } = useLanguage();
   const statusLabels: Record<ApplicationStatus, string> = {
     applied: tr('Đã nộp hồ sơ', 'Applied'),
@@ -135,5 +136,13 @@ export default function AppliedJobsPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+export default function AppliedJobsPage() {
+  return (
+    <RoleGuard allowedRoles={['candidate']}>
+      <AppliedJobsContent />
+    </RoleGuard>
   );
 }

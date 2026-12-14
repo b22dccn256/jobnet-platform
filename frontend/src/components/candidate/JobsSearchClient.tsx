@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { AutoComplete, Button, Card, Empty, Pagination, Select, Skeleton, Tag } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { AutoComplete, Badge, Button, Card, Drawer, Empty, Select, Skeleton, Space } from 'antd';
+import { ClearOutlined, FilterOutlined, SearchOutlined, SortAscendingOutlined } from '@ant-design/icons';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import JobCardItem from '@/components/common/JobCardItem';
+import { InfiniteScrollSentinel } from '@/components/common/MotionPrimitives';
 import { localizeCategoryName } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { searchService } from '@/services/search.service';
 import type { Category, Job, PaginatedResponse } from '@/types';
+
+const PAGE_SIZE = 20;
 
 interface Props {
   initialJobs: PaginatedResponse<Job>;
@@ -30,13 +33,14 @@ export default function JobsSearchClient({ initialJobs, categories, initialFilte
   const [location, setLocation] = useState<string | undefined>(initialFilters.location);
   const [workMode, setWorkMode] = useState<string | undefined>(initialFilters.workMode);
   const [level, setLevel] = useState<string | undefined>(initialFilters.level);
-  const [page, setPage] = useState(1);
+  const [salaryMin, setSalaryMin] = useState<number | undefined>(undefined);
+  const [sortBy, setSortBy] = useState<'newest' | 'salary_desc'>('newest');
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQ(q);
-      setPage(1);
     }, 350);
     return () => clearTimeout(timer);
   }, [q]);
@@ -64,24 +68,152 @@ export default function JobsSearchClient({ initialJobs, categories, initialFilte
     };
   }, [q]);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['searchJobs', debouncedQ, category, location, workMode, level, page],
-    queryFn: () =>
-      searchService.searchJobs({ q: debouncedQ, category, location, workMode, level, page, limit: 10 }),
-    initialData:
-      page === 1 &&
-      debouncedQ === (initialFilters.q || '') &&
-      category === initialFilters.category &&
-      location === initialFilters.location &&
-      !workMode &&
-      !level
-        ? { q: debouncedQ, ...initialJobs }
-        : undefined,
+  const isInitialState =
+    debouncedQ === (initialFilters.q || '') &&
+    category === initialFilters.category &&
+    location === initialFilters.location &&
+    workMode === initialFilters.workMode &&
+    level === initialFilters.level &&
+    salaryMin === undefined;
+
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['searchJobsInfinite', debouncedQ, category, location, workMode, level, salaryMin],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      searchService.searchJobs({
+        q: debouncedQ,
+        category,
+        location,
+        workMode,
+        level,
+        salaryMin,
+        page: pageParam,
+        limit: PAGE_SIZE,
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((sum, p) => sum + (p.items?.length || 0), 0);
+      if (loaded >= (lastPage.total || 0) || !lastPage.items?.length) {
+        return undefined;
+      }
+      return allPages.length + 1;
+    },
+    initialData: isInitialState
+      ? {
+          pages: [{ q: debouncedQ, ...initialJobs }],
+          pageParams: [1],
+        }
+      : undefined,
   });
 
-  const handleSuggest = (val: string) => {
-    setQ(val);
+  const allJobs = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Job[] = [];
+    for (const page of data?.pages || []) {
+      for (const item of page.items || []) {
+        if (!seen.has(item._id)) {
+          seen.add(item._id);
+          list.push(item);
+        }
+      }
+    }
+    if (sortBy === 'salary_desc') {
+      return [...list].sort(
+        (a, b) => (b.salaryMax || b.salaryMin || 0) - (a.salaryMax || a.salaryMin || 0),
+      );
+    }
+    return list;
+  }, [data, sortBy]);
+
+  const totalJobs = data?.pages?.[0]?.total ?? allJobs.length;
+  const activeFilterCount = [category, location, workMode, level, salaryMin].filter(Boolean).length;
+  const hasAnyFilter = Boolean(debouncedQ.trim() || activeFilterCount > 0);
+
+  const resetAllFilters = () => {
+    setQ('');
+    setDebouncedQ('');
+    setCategory(undefined);
+    setLocation(undefined);
+    setWorkMode(undefined);
+    setLevel(undefined);
+    setSalaryMin(undefined);
+    setSortBy('newest');
   };
+
+  const filterSelects = (
+    <>
+      <Select
+        size="large"
+        allowClear
+        placeholder={tr('Ngành nghề', 'Industry')}
+        value={category}
+        onChange={(v) => setCategory(v)}
+        options={categories.map((c) => ({
+          value: c._id,
+          label: localizeCategoryName(c.name, lang),
+        }))}
+      />
+
+      <Select
+        size="large"
+        allowClear
+        placeholder={tr('Địa điểm', 'Location')}
+        value={location}
+        onChange={(v) => setLocation(v)}
+        options={[
+          { value: 'Hà Nội', label: tr('Hà Nội', 'Hanoi') },
+          { value: 'Hồ Chí Minh', label: tr('TP. Hồ Chí Minh', 'Ho Chi Minh City') },
+          { value: 'Đà Nẵng', label: tr('Đà Nẵng', 'Da Nang') },
+        ]}
+      />
+
+      <Select
+        size="large"
+        allowClear
+        placeholder={tr('Hình thức', 'Work Mode')}
+        value={workMode}
+        onChange={(v) => setWorkMode(v)}
+        options={[
+          { value: 'onsite', label: tr('Tại văn phòng', 'Onsite') },
+          { value: 'remote', label: tr('Từ xa (Remote)', 'Remote') },
+          { value: 'hybrid', label: tr('Linh hoạt (Hybrid)', 'Hybrid') },
+        ]}
+      />
+
+      <Select
+        size="large"
+        allowClear
+        placeholder={tr('Cấp bậc', 'Level')}
+        value={level}
+        onChange={(v) => setLevel(v)}
+        options={[
+          { value: 'intern', label: tr('Thực tập (Intern)', 'Intern') },
+          { value: 'junior', label: 'Junior' },
+          { value: 'middle', label: 'Middle' },
+          { value: 'senior', label: 'Senior' },
+        ]}
+      />
+
+      <Select
+        size="large"
+        allowClear
+        placeholder={tr('Mức lương tối thiểu', 'Min Salary')}
+        value={salaryMin}
+        onChange={(v) => setSalaryMin(v)}
+        options={[
+          { value: 10_000_000, label: tr('Từ 10 triệu+', 'From 10M+ VND') },
+          { value: 15_000_000, label: tr('Từ 15 triệu+', 'From 15M+ VND') },
+          { value: 20_000_000, label: tr('Từ 20 triệu+', 'From 20M+ VND') },
+          { value: 30_000_000, label: tr('Từ 30 triệu+', 'From 30M+ VND') },
+        ]}
+      />
+    </>
+  );
 
   return (
     <div className="container section">
@@ -90,142 +222,158 @@ export default function JobsSearchClient({ initialJobs, categories, initialFilte
           <h1 className="section__title">{tr('Tìm kiếm việc làm', 'Search Jobs')}</h1>
           <p className="section__subtitle">
             {tr(
-              'Tra cứu nhanh qua chỉ mục Elasticsearch (hỗ trợ tiếng Việt có dấu & không dấu)',
-              'Fast search powered by Elasticsearch index (diacritics-aware)',
+              'Khám phá cơ hội nghề nghiệp đã kiểm duyệt — hỗ trợ tìm kiếm tiếng Việt tức thì',
+              'Explore verified career opportunities with instant search & smart filters',
             )}
           </p>
         </div>
-        {data?.engine && <Tag color="blue">Engine: {data.engine}</Tag>}
       </div>
 
-      <Card style={{ marginBottom: 24, borderRadius: 12 }}>
-        <div className="jobs-filter-grid">
+      {/* Desktop Filter Card */}
+      <Card className="jobs-filter-card" style={{ marginBottom: 20, borderRadius: 14 }}>
+        <div className="jobs-filter-bar-top">
           <AutoComplete
             value={q}
             options={suggestions.map((s) => ({ value: s }))}
-            onSearch={handleSuggest}
+            onSearch={(val) => setQ(val)}
             onSelect={(val) => {
               setQ(val);
               setDebouncedQ(val);
-              setPage(1);
             }}
-            placeholder={tr('Từ khóa, kỹ năng, vị trí...', 'Keywords, skills, job title...')}
+            placeholder={tr('Từ khóa, kỹ năng, vị trí (React, NestJS, Python...)', 'Keywords, skills, job title...')}
             size="large"
+            className="jobs-filter-search-input"
           />
-
-          <Select
-            size="large"
-            allowClear
-            placeholder={tr('Ngành nghề', 'Industry')}
-            value={category}
-            onChange={(v) => {
-              setCategory(v);
-              setPage(1);
-            }}
-            options={categories.map((c) => ({
-              value: c._id,
-              label: localizeCategoryName(c.name, lang),
-            }))}
-          />
-
-          <Select
-            size="large"
-            allowClear
-            placeholder={tr('Địa điểm', 'Location')}
-            value={location}
-            onChange={(v) => {
-              setLocation(v);
-              setPage(1);
-            }}
-            options={[
-              { value: 'Hà Nội', label: tr('Hà Nội', 'Hanoi') },
-              { value: 'Hồ Chí Minh', label: tr('TP. Hồ Chí Minh', 'Ho Chi Minh City') },
-              { value: 'Đà Nẵng', label: tr('Đà Nẵng', 'Da Nang') },
-            ]}
-          />
-
-          <Select
-            size="large"
-            allowClear
-            placeholder={tr('Hình thức', 'Work Mode')}
-            value={workMode}
-            onChange={(v) => {
-              setWorkMode(v);
-              setPage(1);
-            }}
-            options={[
-              { value: 'onsite', label: tr('Tại văn phòng', 'Onsite') },
-              { value: 'remote', label: tr('Từ xa (Remote)', 'Remote') },
-              { value: 'hybrid', label: tr('Linh hoạt (Hybrid)', 'Hybrid') },
-            ]}
-          />
-
-          <Select
-            size="large"
-            allowClear
-            placeholder={tr('Cấp bậc', 'Level')}
-            value={level}
-            onChange={(v) => {
-              setLevel(v);
-              setPage(1);
-            }}
-            options={[
-              { value: 'intern', label: tr('Thực tập (Intern)', 'Intern') },
-              { value: 'junior', label: 'Junior' },
-              { value: 'middle', label: 'Middle' },
-              { value: 'senior', label: 'Senior' },
-            ]}
-          />
-
+          <div className="jobs-filter-mobile-trigger">
+            <Badge count={activeFilterCount} size="small">
+              <Button
+                size="large"
+                icon={<FilterOutlined />}
+                onClick={() => setMobileFilterOpen(true)}
+              >
+                {tr('Bộ lọc', 'Filters')}
+              </Button>
+            </Badge>
+          </div>
           <Button
             type="primary"
             size="large"
             icon={<SearchOutlined />}
-            onClick={() => {
-              setDebouncedQ(q);
-              setPage(1);
-            }}
+            onClick={() => setDebouncedQ(q)}
           >
-            {tr('Lọc kết quả', 'Filter')}
+            {tr('Tìm kiếm', 'Search')}
           </Button>
+        </div>
+
+        <div className="jobs-filter-desktop-row">
+          {filterSelects}
         </div>
       </Card>
 
+      {/* Mobile Filter Drawer */}
+      <Drawer
+        title={tr('Bộ lọc việc làm', 'Job Filters')}
+        placement="bottom"
+        height={420}
+        open={mobileFilterOpen}
+        onClose={() => setMobileFilterOpen(false)}
+        footer={
+          <div style={{ display: 'flex', gap: 10 }}>
+            <Button
+              block
+              size="large"
+              icon={<ClearOutlined />}
+              onClick={() => {
+                resetAllFilters();
+                setMobileFilterOpen(false);
+              }}
+            >
+              {tr('Xóa bộ lọc', 'Reset')}
+            </Button>
+            <Button type="primary" block size="large" onClick={() => setMobileFilterOpen(false)}>
+              {tr(`Xem ${totalJobs} việc làm`, `Show ${totalJobs} jobs`)}
+            </Button>
+          </div>
+        }
+      >
+        <div style={{ display: 'grid', gap: 12 }}>{filterSelects}</div>
+      </Drawer>
+
+      {/* Results toolbar */}
+      <div className="jobs-results-toolbar">
+        <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>
+          {tr('Tìm thấy', 'Found')} <strong style={{ color: '#0f172a' }}>{totalJobs}</strong>{' '}
+          {tr('công việc phù hợp', 'matching jobs')}
+          {allJobs.length > 0 && totalJobs > allJobs.length && (
+            <span style={{ color: '#64748b' }}>
+              {' '}
+              · {tr(`đang xem ${allJobs.length}`, `showing ${allJobs.length}`)}
+            </span>
+          )}
+        </p>
+
+        <Space wrap size={8}>
+          {hasAnyFilter && (
+            <Button size="small" icon={<ClearOutlined />} onClick={resetAllFilters}>
+              {tr('Xóa bộ lọc', 'Clear filters')}
+            </Button>
+          )}
+          <Select
+            size="small"
+            value={sortBy}
+            onChange={(v) => setSortBy(v)}
+            style={{ minWidth: 155 }}
+            suffixIcon={<SortAscendingOutlined />}
+            options={[
+              { value: 'newest', label: tr('Sắp xếp: Mới nhất', 'Sort: Newest') },
+              { value: 'salary_desc', label: tr('Sắp xếp: Lương cao nhất', 'Sort: Highest salary') },
+            ]}
+          />
+        </Space>
+      </div>
+
       {isLoading ? (
         <div className="job-grid">
-          {[1, 2, 3, 4].map((i) => (
+          {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="job-card job-card--skeleton">
               <Skeleton active avatar paragraph={{ rows: 2 }} />
             </div>
           ))}
         </div>
-      ) : data?.items && data.items.length > 0 ? (
+      ) : allJobs.length > 0 ? (
         <>
-          <p style={{ margin: '0 0 14px', color: '#64748b', fontSize: 14 }}>
-            {tr('Tìm thấy', 'Found')} <strong>{data.total}</strong> {tr('công việc phù hợp', 'matching jobs')}
-          </p>
           <div className="job-grid">
-            {data.items.map((job) => (
+            {allJobs.map((job) => (
               <JobCardItem key={job._id} job={job} />
             ))}
           </div>
-          <div style={{ marginTop: 28, display: 'flex', justifyContent: 'center' }}>
-            <Pagination
-              current={page}
-              pageSize={10}
-              total={data.total}
-              onChange={(p) => setPage(p)}
-              showSizeChanger={false}
-            />
-          </div>
+
+          <InfiniteScrollSentinel
+            loadedCount={allJobs.length}
+            totalCount={totalJobs}
+            batchSize={PAGE_SIZE}
+            hasNextPage={Boolean(hasNextPage)}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={() => fetchNextPage()}
+            itemLabelVi="việc làm"
+            itemLabelEn="jobs"
+          />
         </>
       ) : (
-        <Empty
-          description={tr(
-            'Không tìm thấy việc làm phù hợp với bộ lọc hiện tại',
-            'No jobs match your current filters',
-          )}
-        />
+        <Card style={{ borderRadius: 14, textAlign: 'center', padding: '24px 16px' }}>
+          <Empty
+            description={tr(
+              'Không tìm thấy việc làm phù hợp với bộ lọc hiện tại',
+              'No jobs match your current filters',
+            )}
+          >
+            {hasAnyFilter && (
+              <Button type="primary" onClick={resetAllFilters}>
+                {tr('Xóa bộ lọc và xem tất cả', 'Reset filters')}
+              </Button>
+            )}
+          </Empty>
+        </Card>
       )}
     </div>
   );

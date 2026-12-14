@@ -11,7 +11,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
       <div className="container auth-shell__inner">
         <aside className="auth-aside">
           <span className="auth-aside__badge">
-            <ThunderboltOutlined /> {tr('Nền tảng tuyển dụng SME & Niche Market', 'SME & Niche Market Hiring Platform')}
+            <ThunderboltOutlined /> {tr('Nền tảng tuyển dụng thông minh cho SME', 'Smart Hiring Platform for SMEs')}
           </span>
           <h1 className="auth-aside__title">
             {tr('Kết nối đúng người, đúng việc cùng', 'Match the right talent & roles with')}{' '}
@@ -19,10 +19,18 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
           </h1>
           <p className="auth-aside__desc">
             {tr(
-              'Tối ưu quy trình tìm việc và sàng lọc hồ sơ bằng tìm kiếm Elasticsearch, trợ lý AI LLaMA 3.3 và dữ liệu thống kê thị trường trực quan.',
-              'Streamline job search and candidate screening with Elasticsearch, LLaMA 3.3 AI assistant, and live market analytics.',
+              'Tối ưu hành trình tìm việc và sàng lọc hồ sơ bằng tìm kiếm thông minh, trợ lý AI tiếng Việt và dữ liệu lương thị trường trực quan.',
+              'Streamline job search and candidate screening with smart search, AI career assistant, and live market salary analytics.',
             )}
           </p>
+
+          <div className="auth-aside__visual">
+            <img
+              src="/images/auth-workspace.jpg"
+              alt={tr('Không gian kết nối nghề nghiệp JobNet', 'JobNet AI career workspace')}
+            />
+          </div>
+
           <ul className="auth-benefits">
             <li className="auth-benefit">
               <span className="auth-benefit__icon">
@@ -30,12 +38,12 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
               </span>
               <div>
                 <p className="auth-benefit__title">
-                  {tr('Chatbot AI hỗ trợ ngôn ngữ tự nhiên', 'Natural-Language AI Job Chatbot')}
+                  {tr('Trợ lý AI tìm việc theo ngôn ngữ tự nhiên', 'Natural-Language AI Job Assistant')}
                 </p>
                 <p className="auth-benefit__desc">
                   {tr(
-                    'Mô tả công việc mong muốn bằng câu hội thoại ngắn gọn, không cần lọc thủ công.',
-                    'Describe your ideal role conversationally without manual filter juggling.',
+                    'Mô tả công việc mong muốn bằng câu hội thoại ngắn gọn, nhận gợi ý ngay lập tức.',
+                    'Describe your ideal role conversationally and get instant recommendations.',
                   )}
                 </p>
               </div>
@@ -46,12 +54,12 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
               </span>
               <div>
                 <p className="auth-benefit__title">
-                  {tr('Tin đăng kiểm duyệt & Gợi ý 105 điểm', 'Verified Jobs & 105-pt Scoring')}
+                  {tr('Tin đăng kiểm duyệt & Chấm điểm 105đ', 'Verified Jobs & 105-pt Scoring')}
                 </p>
                 <p className="auth-benefit__desc">
                   {tr(
-                    'Mọi tin tuyển dụng đều được Admin xét duyệt; gợi ý ứng viên minh bạch theo 9 tiêu chí.',
-                    'All job posts are Admin-reviewed; transparent candidate ranking across 9 criteria.',
+                    'Mọi tin tuyển dụng đều được xét duyệt kỹ lưỡng; gợi ý hồ sơ minh bạch theo 9 tiêu chí.',
+                    'All job posts are verified; transparent candidate ranking across 9 criteria.',
                   )}
                 </p>
               </div>

@@ -179,8 +179,8 @@ export default function MarketInsightsCharts({ data }: { data: MarketOverview })
               <BarChartOutlined style={{ color: '#2563eb' }} />
               <span>
                 {tr(
-                  'Số lượng & Xu hướng tuyển dụng theo Ngành nghề (Chuẩn hóa TF-IDF)',
-                  'Job Demand & Industry Trends (TF-IDF Standardized)',
+                  'Số lượng & Xu hướng tuyển dụng theo Ngành nghề',
+                  'Job Demand & Industry Trends',
                 )}
               </span>
             </Space>
@@ -246,9 +246,9 @@ export default function MarketInsightsCharts({ data }: { data: MarketOverview })
                 <YAxis
                   type="category"
                   dataKey="category"
-                  width={140}
-                  tick={{ fontSize: 11.5 }}
-                  tickFormatter={(val: string) => (val.length > 20 ? `${val.slice(0, 19)}…` : val)}
+                  width={168}
+                  tick={{ fontSize: 12 }}
+                  tickFormatter={(val: string) => (val.length > 24 ? `${val.slice(0, 23)}…` : val)}
                 />
                 <Tooltip
                   formatter={(value: number, name: string) =>
@@ -257,7 +257,12 @@ export default function MarketInsightsCharts({ data }: { data: MarketOverview })
                       : [value, name]
                   }
                 />
-                <Bar dataKey="count" name={tr('Số tin tuyển dụng', 'Job count')} radius={[0, 6, 6, 0]}>
+                <Bar
+                  dataKey="count"
+                  name={tr('Số tin tuyển dụng', 'Job count')}
+                  radius={[0, 6, 6, 0]}
+                  isAnimationActive={false}
+                >
                   {categoryTrends.map((entry, idx) => (
                     <Cell
                       key={entry.category}
@@ -526,12 +531,14 @@ export default function MarketInsightsCharts({ data }: { data: MarketOverview })
                   name={tr('Lương TB (Triệu)', 'Avg Salary (M)')}
                   fill="#2563eb"
                   radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="medianSalary"
                   name={tr('Trung vị (Triệu)', 'Median (M)')}
                   fill="#10b981"
                   radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -592,6 +599,7 @@ export default function MarketInsightsCharts({ data }: { data: MarketOverview })
                     name={tr('Số tin yêu cầu', 'Job mentions')}
                     fill="#f59e0b"
                     radius={[0, 6, 6, 0]}
+                    isAnimationActive={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -619,6 +627,9 @@ export default function MarketInsightsCharts({ data }: { data: MarketOverview })
                     name={tr('Số tin đăng', 'Job postings')}
                     stroke="#2563eb"
                     strokeWidth={2.5}
+                    dot={{ r: 4, fill: '#2563eb' }}
+                    activeDot={{ r: 6 }}
+                    isAnimationActive={false}
                   />
                 </LineChart>
               </ResponsiveContainer>

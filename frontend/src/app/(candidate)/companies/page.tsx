@@ -1,23 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Button, Card, Empty, Input, Pagination, Segmented, Skeleton, Tag, Tooltip, message } from 'antd';
+import { Button, Card, Empty, Input, Segmented, Select, Skeleton, Tag, Tooltip, message } from 'antd';
 import {
-  BankOutlined,
   CheckOutlined,
+  ClearOutlined,
   EnvironmentOutlined,
   SearchOutlined,
+  TeamOutlined,
 } from '@ant-design/icons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import SmartAvatar from '@/components/common/SmartAvatar';
+import { InfiniteScrollSentinel } from '@/components/common/MotionPrimitives';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { applicationsService } from '@/services/applications.service';
 import { employerService } from '@/services/employer.service';
 import type { RootState } from '@/store';
 import type { Company } from '@/types';
+
+const PAGE_SIZE = 20;
 
 function CompanyCard({
   comp,
@@ -29,14 +33,13 @@ function CompanyCard({
   emptyDesc: string;
 }) {
   return (
-    <Link href={`/companies/${comp._id}`} className="category-card">
+    <Link href={`/companies/${comp._id}`} className="category-card company-directory-card">
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 10 }}>
         <SmartAvatar
           src={comp.logo}
           name={comp.name}
-          fallbackIcon={<BankOutlined />}
           className="job-card__logo"
-          style={{ width: 44, height: 44, fontSize: 18 }}
+          style={{ width: 46, height: 46, fontSize: 16 }}
         />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
@@ -48,11 +51,14 @@ function CompanyCard({
           {comp.industry && (
             <Tag
               color="blue"
+              title={comp.industry}
               style={{
                 maxWidth: '100%',
-                whiteSpace: 'normal',
-                height: 'auto',
-                lineHeight: 1.35,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                display: 'inline-block',
+                verticalAlign: 'top',
                 marginInlineEnd: 0,
               }}
             >
@@ -62,11 +68,18 @@ function CompanyCard({
         </div>
       </div>
       <p className="category-card__desc">{comp.description || emptyDesc}</p>
-      {comp.address && (
-        <p style={{ margin: '8px 0 0', fontSize: 12, color: '#64748b' }}>
-          <EnvironmentOutlined /> {comp.address}
-        </p>
-      )}
+      <div className="company-directory-card__foot">
+        {comp.address && (
+          <span className="company-directory-card__meta-item" title={comp.address}>
+            <EnvironmentOutlined /> {comp.address}
+          </span>
+        )}
+        {comp.size && (
+          <span className="company-directory-card__meta-item">
+            <TeamOutlined /> {comp.size}
+          </span>
+        )}
+      </div>
     </Link>
   );
 }
@@ -79,7 +92,7 @@ export default function CompaniesPage() {
   const [tab, setTab] = useState<'all' | 'following'>('all');
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
-  const [page, setPage] = useState(1);
+  const [industry, setIndustry] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     setMounted(true);
@@ -90,15 +103,45 @@ export default function CompaniesPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQ(q);
-      setPage(1);
     }, 300);
     return () => clearTimeout(timer);
   }, [q]);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['companies', debouncedQ, page],
-    queryFn: () => employerService.getCompanies({ q: debouncedQ, page, limit: 12 }),
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['companiesInfinite', debouncedQ, industry],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      employerService.getCompanies({ q: debouncedQ, industry, page: pageParam, limit: PAGE_SIZE }),
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((sum, p) => sum + (p.items?.length || 0), 0);
+      if (loaded >= (lastPage.total || 0) || !lastPage.items?.length) {
+        return undefined;
+      }
+      return allPages.length + 1;
+    },
   });
+
+  const allCompanies = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Company[] = [];
+    for (const page of data?.pages || []) {
+      for (const comp of page.items || []) {
+        if (!seen.has(comp._id)) {
+          seen.add(comp._id);
+          list.push(comp);
+        }
+      }
+    }
+    return list;
+  }, [data]);
+
+  const totalCompanies = data?.pages?.[0]?.total ?? allCompanies.length;
 
   const { data: followedData, isLoading: followedLoading } = useQuery({
     queryKey: ['followedCompanies'],
@@ -153,13 +196,7 @@ export default function CompaniesPage() {
             ))}
           </div>
         ) : followedCompanies.length > 0 ? (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))',
-              gap: 16,
-            }}
-          >
+          <div className="company-directory-grid">
             {followedCompanies.map((row) => (
               <CompanyCard
                 key={row._id}
@@ -195,17 +232,44 @@ export default function CompaniesPage() {
         )
       ) : (
         <>
-          <Input
-            size="large"
-            placeholder={tr('Tìm theo tên công ty, lĩnh vực hoặc địa chỉ...', 'Search by name, industry, or location...')}
-            prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
-            style={{ maxWidth: 480, marginBottom: 24 }}
-          />
+          <div className="companies-filter-bar">
+            <Input
+              size="large"
+              placeholder={tr('Tìm theo tên công ty, lĩnh vực hoặc địa chỉ...', 'Search by name, industry, or location...')}
+              prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              style={{ flex: 1, minWidth: 220 }}
+            />
+            <Select
+              size="large"
+              allowClear
+              placeholder={tr('Lọc theo lĩnh vực', 'Filter by industry')}
+              value={industry}
+              onChange={(v) => setIndustry(v)}
+              style={{ minWidth: 220 }}
+              options={[
+                { value: 'Công nghệ', label: tr('Công nghệ thông tin', 'Information Technology') },
+                { value: 'Tài chính', label: tr('Tài chính / Fintech', 'Finance / Fintech') },
+                { value: 'Thương mại', label: tr('Thương mại điện tử', 'E-commerce') },
+                { value: 'Thiết kế', label: tr('Thiết kế & Sáng tạo', 'Design & Creative') },
+                { value: 'Giáo dục', label: tr('Giáo dục / EdTech', 'Education / EdTech') },
+              ]}
+            />
+            {(q || industry) && (
+              <Button
+                size="large"
+                icon={<ClearOutlined />}
+                onClick={() => {
+                  setQ('');
+                  setDebouncedQ('');
+                  setIndustry(undefined);
+                }}
+              >
+                {tr('Xóa lọc', 'Reset')}
+              </Button>
+            )}
+          </div>
 
           {isLoading ? (
             <div className="category-grid">
@@ -215,16 +279,10 @@ export default function CompaniesPage() {
                 </Card>
               ))}
             </div>
-          ) : data?.items && data.items.length > 0 ? (
+          ) : allCompanies.length > 0 ? (
             <>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))',
-                  gap: 16,
-                }}
-              >
-                {data.items.map((comp) => (
+              <div className="company-directory-grid">
+                {allCompanies.map((comp) => (
                   <CompanyCard
                     key={comp._id}
                     comp={comp}
@@ -232,15 +290,16 @@ export default function CompaniesPage() {
                   />
                 ))}
               </div>
-              <div style={{ marginTop: 28, display: 'flex', justifyContent: 'center' }}>
-                <Pagination
-                  current={page}
-                  pageSize={12}
-                  total={data.total}
-                  onChange={(p) => setPage(p)}
-                  showSizeChanger={false}
-                />
-              </div>
+              <InfiniteScrollSentinel
+                loadedCount={allCompanies.length}
+                totalCount={totalCompanies}
+                batchSize={PAGE_SIZE}
+                hasNextPage={Boolean(hasNextPage)}
+                isFetchingNextPage={isFetchingNextPage}
+                onLoadMore={() => fetchNextPage()}
+                itemLabelVi="doanh nghiệp"
+                itemLabelEn="companies"
+              />
             </>
           ) : (
             <Empty description={tr('Không tìm thấy công ty phù hợp', 'No matching companies found')} />

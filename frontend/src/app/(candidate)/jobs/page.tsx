@@ -14,7 +14,7 @@ async function fetchInitialJobs(searchParams: Record<string, string | undefined>
   for (const key of ['q', 'category', 'location', 'workMode', 'level']) {
     if (searchParams[key]) qs.set(key, searchParams[key]!);
   }
-  qs.set('limit', '10');
+  qs.set('limit', '20');
 
   const start = Date.now();
   if (process.env.NODE_ENV !== 'production') {
@@ -34,7 +34,7 @@ async function fetchInitialJobs(searchParams: Record<string, string | undefined>
     ]);
     const initialJobs: PaginatedResponse<Job> = jobsRes.ok
       ? await jobsRes.json()
-      : { items: [], total: 0, page: 1, limit: 10 };
+      : { items: [], total: 0, page: 1, limit: 20 };
     const catsJson: PaginatedResponse<Category> = catsRes.ok
       ? await catsRes.json()
       : { items: [], total: 0, page: 1, limit: 100 };
@@ -49,7 +49,7 @@ async function fetchInitialJobs(searchParams: Record<string, string | undefined>
       console.error(`[SSR ERR] /jobs (${Date.now() - start}ms):`, (err as Error).message);
     }
     return {
-      initialJobs: { items: [], total: 0, page: 1, limit: 10 },
+      initialJobs: { items: [], total: 0, page: 1, limit: 20 },
       categories: [],
     };
   }
