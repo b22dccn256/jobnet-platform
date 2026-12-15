@@ -40,3 +40,8 @@ export class RecruiterPremium {
 }
 
 export const RecruiterPremiumSchema = SchemaFactory.createForClass(RecruiterPremium);
+
+RecruiterPremiumSchema.index({ company: 1, paymentStatus: 1, endAt: 1 });
+RecruiterPremiumSchema.index({ company: 1, createdAt: -1 });
+RecruiterPremiumSchema.index({ paymentStatus: 1, endAt: 1, remainingPosts: 1 });
+RecruiterPremiumSchema.index({ paymentRef: 1 }, { unique: true, sparse: true });

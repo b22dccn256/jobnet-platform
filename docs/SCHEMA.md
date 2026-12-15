@@ -19,7 +19,7 @@ Tên collection theo danh mục trong đề cương. Mọi collection có `creat
 | `projects` | Dự án | name, description, technologies[], url | user |
 | `work_experience` | Kinh nghiệm | position, company, startDate, endDate, description | user |
 | `premium_packages` | Gói đăng tin | name, price, durationDays, postLimit, features[] | – |
-| `recruiter_premium` | Gói đã mua | startAt, endAt, remainingPosts, paymentRef, paymentStatus | company, package |
+| `recruiter_premium` | Gói đã mua | startAt, endAt, remainingPosts, expiredUnusedPosts, expiredAt, amount, paymentRef(unique, sparse), paymentStatus | company, package |
 | `scraped_jobs` | **Mới** – tin cào được | source, sourceUrl(unique), title, company, location, salaryMin, salaryMax, skills[], category, postedAt, scrapedAt | – |
 | `market_insights` | **Mới** – thống kê thị trường | type(`salary_by_category`\|`hot_skills`\|`demand_trend`), period, data(Mixed), generatedAt | – |
 
