@@ -45,7 +45,12 @@ def aggregate_market_insights(db) -> dict:
     if has_scraped:
         source_col = db.scraped_jobs
         salary_pipeline = [
-            {"$match": {"salaryMin": {"$gt": 0}, "salaryMax": {"$gt": 0}}},
+            {
+                "$match": {
+                    "salaryMin": {"$gte": 3_000_000, "$lte": 200_000_000},
+                    "salaryMax": {"$gte": 3_000_000, "$lte": 200_000_000},
+                }
+            },
             {
                 "$group": {
                     "_id": {"$ifNull": ["$category", "Ngành nghề khác"]},
@@ -79,7 +84,13 @@ def aggregate_market_insights(db) -> dict:
     else:
         source_col = db.jobs
         salary_pipeline = [
-            {"$match": {"status": "approved", "salaryMin": {"$gt": 0}, "salaryMax": {"$gt": 0}}},
+            {
+                "$match": {
+                    "status": "approved",
+                    "salaryMin": {"$gte": 3_000_000, "$lte": 200_000_000},
+                    "salaryMax": {"$gte": 3_000_000, "$lte": 200_000_000},
+                }
+            },
             {
                 "$lookup": {
                     "from": "categories",
