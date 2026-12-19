@@ -3,7 +3,7 @@ import { Types, HydratedDocument } from 'mongoose';
 
 export type WorkExperienceDocument = HydratedDocument<WorkExperience>;
 
-@Schema({ timestamps: true, collection: 'work_experience' })
+@Schema({ timestamps: true, collection: 'work_experiences' })
 export class WorkExperience {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   user: Types.ObjectId;

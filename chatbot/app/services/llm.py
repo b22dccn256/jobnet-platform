@@ -4,33 +4,34 @@ import os
 import re
 from pathlib import Path
 
-import httpx
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from ..config import GEMINI_API_KEY, GEMINI_MODEL, GROQ_API_KEY, GROQ_BASE_URL, GROQ_MODEL
+from ..config import GROQ_API_KEY, GROQ_BASE_URL, GROQ_MODEL
 
 logger = logging.getLogger(__name__)
 _ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
 _SERVICE_ENV = Path(__file__).resolve().parents[2] / ".env"
 
-_GROQ_FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-_GEMINI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
+# Ưu tiên mô hình LLaMA 3.3 70B theo cấu hình báo cáo, kèm model Groq dự phòng nếu tài khoản bị giới hạn quyền.
+_GROQ_FALLBACK_MODELS = [
+    "llama-3.3-70b-versatile",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+]
 _UNAVAILABLE_MODELS: set[str] = set()
 
 SYSTEM_PROMPT = (
-    "Bạn là Chuyên gia Tư vấn Nghề nghiệp & Tuyển dụng AI (JobNet Career Mentor).\n"
-    "QUY TẮC ĐỘ DÀI & ĐỊNH DẠNG CHAT (BẮT BUỘC TUÂN THỦ):\n"
-    "- NGẮN GỌN, ĐÚNG TRỌNG TÂM: Mỗi tin nhắn chỉ khoảng 80–150 từ (tối đa 3–5 ý gạch đầu dòng ngắn). "
-    "Người dùng hỏi gì trả lời đúng ý đó trước; TUYỆT ĐỐI KHÔNG đổ dồn cả bài báo cáo dài (vừa chấm toàn bộ CV, vừa phân tích JD, vừa ra đề phỏng vấn, vừa lập lộ trình 6 tuần) vào 1 tin nhắn.\n"
-    "- ĐỊNH DẠNG KHUNG CHAT: KHÔNG dùng bảng Markdown (|...|), KHÔNG dùng tiêu đề (#, ##, ###), KHÔNG dùng đường kẻ ngang (---) hay emoji số (1️⃣, 2️⃣). "
-    "Chỉ dùng câu văn tự nhiên, gạch đầu dòng '-' và in đậm **từ khóa quan trọng**.\n"
-    "- KHÔNG LẶP LẠI THẺ VIỆC LÀM: Giao diện bên dưới tin nhắn ĐÃ tự động hiện thẻ công việc (lương, địa điểm, nút Xem chi tiết), nên trong lời chat chỉ nêu tên 1–2 việc phù hợp nhất kèm nhận xét ngắn gọn vì sao hợp/thiếu gì.\n\n"
-    "NGUYÊN TẮC CHUYÊN MÔN:\n"
-    "1. Cá nhân hóa (khi có Hồ sơ & Điểm 105đ): Nêu ngắn gọn tổng điểm phù hợp, 1–2 điểm mạnh sẵn có và 1–2 khoảng trống kỹ năng (Skill Gap) quan trọng nhất cần bổ sung vào CV để tăng điểm.\n"
-    "2. Dữ liệu thật 100%: CHỈ nhắc tới công việc và mức lương có trong dữ liệu CSDL được cung cấp, tuyệt đối không tự bịa công ty hay tin tuyển dụng.\n"
-    "3. Dẫn dắt hội thoại từng bước: Kết thúc bằng ĐÚNG 1 câu hỏi ngắn (1 dòng) để người dùng chọn bước tiếp theo (ví dụ: muốn sửa CV tăng điểm 105đ, hỏi sâu về lương/quyền lợi, hay luyện phỏng vấn vị trí đó).\n"
-    "4. Ngôn ngữ trong sáng: Trả lời thuần Tiếng Việt tự nhiên (hoặc thuần Tiếng Anh nếu người dùng chat tiếng Anh), tuyệt đối không lẫn từ tiếng Trung hay ký tự lạ."
+    "Bạn là Trợ lý AI Tìm việc & Cố vấn Nghề nghiệp thông minh của nền tảng tuyển dụng JobNet.\n"
+    "Phong cách trả lời: tự nhiên, thực tế, chủ động và ngắn gọn (khoảng 75–135 từ).\n"
+    "Quy tắc bắt buộc:\n"
+    "1. CHỈ giới thiệu các công việc có thật trong danh sách dữ liệu được cung cấp; tuyệt đối không tự bịa tên công ty hay tin tuyển dụng.\n"
+    "2. Khi có việc phù hợp: nêu nhanh 1–2 vị trí nổi bật nhất kèm **lý do khớp** (kỹ năng trùng, địa điểm/remote, mức lương); không lặp lại nguyên văn cả thẻ việc làm vì giao diện đã hiển thị thẻ ngay bên dưới.\n"
+    "3. Khi người dùng yêu cầu dịch, giải thích lại, tóm tắt hoặc nói tiếp về câu trả lời trước đó (ví dụ 'giải thích bằng tiếng Việt đi'): HÃY DỰA TRỰC TIẾP VÀO LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ để trả lời đúng yêu cầu, tuyệt đối không báo 'không tìm thấy việc làm'.\n"
+    "4. Khi người dùng hỏi chi tiết JD, so sánh vị trí, hỏi lương hay cách chuẩn bị phỏng vấn: dựa trực tiếp vào mục Yêu cầu, Quyền lợi và Số liệu thị trường được cung cấp để tư vấn sát thực tế.\n"
+    "5. Định dạng gọn đẹp cho khung chat: dùng câu ngắn, gạch đầu dòng '-' và in đậm **từ khóa**; KHÔNG dùng bảng Markdown (|...|), KHÔNG dùng tiêu đề lớn (#, ##) hay ký tự ngoại ngữ lạ.\n"
+    "6. Kết thúc bằng ĐÚNG 1 câu hỏi gợi mở ngắn (1 dòng) để dẫn dắt bước tiếp theo.\n"
+    "7. Trả lời đúng ngôn ngữ người dùng đang yêu cầu hoặc sử dụng (ưu tiên yêu cầu rõ ràng trong tin nhắn như 'tiếng Việt' / 'English')."
 )
 
 EXTRACT_PROMPT = (
@@ -41,71 +42,19 @@ EXTRACT_PROMPT = (
 )
 
 
-def _resolve_runtime_keys() -> tuple[str, str, str, str]:
-    """Luôn đồng bộ .env mới nhất để cập nhật GEMINI_API_KEY / GROQ_API_KEY tức thì không cần restart."""
+def _resolve_groq_config() -> tuple[str, str]:
+    """Đọc lại biến môi trường Groq để nhận cập nhật mới nếu người dùng chỉnh .env."""
     if _ROOT_ENV.exists():
         load_dotenv(_ROOT_ENV, override=True)
     if _SERVICE_ENV.exists():
         load_dotenv(_SERVICE_ENV, override=True)
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip() or GEMINI_API_KEY.strip()
-    gemini_model = os.getenv("GEMINI_MODEL", "").strip() or GEMINI_MODEL or "gemini-2.5-flash"
     groq_key = os.getenv("GROQ_API_KEY", "").strip() or GROQ_API_KEY.strip()
-    groq_model = os.getenv("GROQ_MODEL", "").strip() or GROQ_MODEL or "openai/gpt-oss-120b"
-    return gemini_key, gemini_model, groq_key, groq_model
-
-
-def _call_gemini(system_instruction: str, messages: list[dict], temperature: float, timeout: float) -> str:
-    gemini_key, gemini_model, _, _ = _resolve_runtime_keys()
-    if not gemini_key:
-        raise RuntimeError("GEMINI_API_KEY is not configured")
-
-    contents = []
-    for msg in messages:
-        role = "model" if msg.get("role") == "assistant" else "user"
-        text = str(msg.get("content") or "").strip()
-        if text:
-            contents.append({"role": role, "parts": [{"text": text}]})
-
-    payload = {
-        "systemInstruction": {"parts": [{"text": system_instruction}]},
-        "contents": contents,
-        "generationConfig": {"temperature": temperature, "maxOutputTokens": 1200},
-    }
-
-    is_vertex_express = gemini_key.startswith("AQ.")
-    candidates = [gemini_model] + [m for m in _GEMINI_FALLBACK_MODELS if m != gemini_model]
-    last_err = None
-    for model_id in candidates:
-        cache_tag = f"gemini:{gemini_key[:8]}:{model_id}"
-        if cache_tag in _UNAVAILABLE_MODELS:
-            continue
-        if is_vertex_express:
-            url = f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model_id}:generateContent"
-        else:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
-        try:
-            with httpx.Client(timeout=timeout) as client:
-                resp = client.post(url, params={"key": gemini_key}, json=payload)
-                if resp.status_code in (400, 401, 403, 404):
-                    _UNAVAILABLE_MODELS.add(cache_tag)
-                resp.raise_for_status()
-                data = resp.json()
-                parts = (
-                    data.get("candidates", [{}])[0]
-                    .get("content", {})
-                    .get("parts", [])
-                )
-                text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-                if text:
-                    return text
-        except Exception as exc:
-            last_err = exc
-            logger.warning("Gemini model %s failed: %s", model_id, exc)
-    raise last_err if last_err else RuntimeError("Gemini models unavailable")
+    groq_model = os.getenv("GROQ_MODEL", "").strip() or GROQ_MODEL or "llama-3.3-70b-versatile"
+    return groq_key, groq_model
 
 
 def _call_groq(system_instruction: str, messages: list[dict], temperature: float, timeout: float) -> str:
-    _, _, groq_key, groq_model = _resolve_runtime_keys()
+    groq_key, groq_model = _resolve_groq_config()
     if not groq_key:
         raise RuntimeError("GROQ_API_KEY is not configured")
 
@@ -136,24 +85,9 @@ def _call_groq(system_instruction: str, messages: list[dict], temperature: float
     raise last_err if last_err else RuntimeError("No Groq model succeeded")
 
 
-def _smart_completion(system_instruction: str, messages: list[dict], temperature: float = 0.35, timeout: float = 14.0) -> tuple[str, str]:
-    """Ưu tiên gọi Google Gemini (tiếng Việt & tư vấn sâu), tự động fallback sang Groq nếu chưa có key hoặc lỗi."""
-    gemini_key, _, groq_key, _ = _resolve_runtime_keys()
-    if gemini_key:
-        try:
-            return _call_gemini(system_instruction, messages, temperature, timeout), "gemini"
-        except Exception as exc:
-            logger.warning("Falling back from Gemini to Groq: %s", exc)
-
-    if groq_key:
-        return _call_groq(system_instruction, messages, temperature, timeout), "groq"
-
-    raise RuntimeError("Neither GEMINI_API_KEY nor GROQ_API_KEY is configured")
-
-
-def _format_jobs_summary(jobs: list[dict]) -> str:
+def _format_jobs_summary(jobs: list[dict], detailed: bool = False) -> str:
     if not jobs:
-        return "Không tìm thấy việc làm khớp trực tiếp với bộ lọc hiện tại trong cơ sở dữ liệu."
+        return "Không tìm thấy việc làm khớp với tiêu chí hiện tại trong cơ sở dữ liệu."
     lines = []
     for idx, j in enumerate(jobs[:5], start=1):
         sal_min = j.get("salaryMin")
@@ -170,21 +104,27 @@ def _format_jobs_summary(jobs: list[dict]) -> str:
         skills = ", ".join(j.get("skills") or [])
         company = j.get("companyName") or ""
         comp_part = f" tại {company}" if company else ""
-        detail = f"{idx}. {j.get('title', 'Việc làm')}{comp_part} ({loc}{f', {mode}' if mode else ''}{f', level {lvl}' if lvl else ''}, lương {sal_str}) | Kỹ năng: [{skills}]"
-        if j.get("requirements"):
-            detail += f" | Yêu cầu: {j['requirements']}"
-        if j.get("benefits"):
-            detail += f" | Quyền lợi: {j['benefits']}"
-        lines.append(detail)
+        meta = loc
+        if mode:
+            meta += f", {mode}"
+        if lvl:
+            meta += f", {lvl}"
+        line = f"{idx}. {j.get('title', 'Việc làm')}{comp_part} ({meta}, lương {sal_str}) | Kỹ năng: {skills}"
+        if detailed:
+            if j.get("requirements"):
+                line += f" | Yêu cầu: {j['requirements']}"
+            if j.get("benefits"):
+                line += f" | Quyền lợi: {j['benefits']}"
+        lines.append(line)
     return "\n".join(lines)
 
 
 def _offline_fallback_reply(jobs: list[dict], intent: str, market_summary: str, is_en: bool) -> str:
     if intent == "career_advice":
         return (
-            "To boost your CV score on JobNet's 105-point scale, focus on matching JD skills (35pt), quantifying real work experience (25pt), and adding hands-on project tech stacks (10pt)."
+            "To boost your CV score on JobNet's 105-point scale, focus on matching JD skills (35pt), quantifying work experience (25pt), and adding project tech stacks (10pt)."
             if is_en
-            else "Để tối ưu CV vượt mốc 90/105đ trên JobNet, bạn nên ưu tiên: (1) Bổ sung từ khóa kỹ năng khớp JD (35đ), (2) Ghi rõ thời gian & thành tích kinh nghiệm (25đ), và (3) Liệt kê công nghệ trong các dự án thực tế (10đ)."
+            else "Để tối ưu CV vượt mốc 90/105đ trên JobNet, bạn nên ưu tiên: (1) Bổ sung từ khóa kỹ năng khớp JD (35đ), (2) Ghi rõ thời gian & kinh nghiệm thực tế (25đ), và (3) Liệt kê công nghệ trong các dự án cá nhân (10đ)."
         )
     if intent == "market_salary" and market_summary:
         return market_summary
@@ -205,57 +145,65 @@ def generate_reply(
     intent: str = "job_search",
     market_summary: str = "",
     lang: str | None = None,
-    user_context: str = "",
+    is_meta_conversation: bool = False,
 ) -> str:
-    is_en = str(lang or "").upper() == "EN"
-    gemini_key, _, groq_key, _ = _resolve_runtime_keys()
+    msg_lower = message.lower()
+    if any(k in msg_lower for k in ("tiếng việt", "tieng viet", "vietnamese")):
+        is_en = False
+        lang_hint = "BẮT BUỘC trả lời hoàn toàn bằng Tiếng Việt"
+    elif any(k in msg_lower for k in ("tiếng anh", "tieng anh", "in english")):
+        is_en = True
+        lang_hint = "MUST reply completely in English"
+    else:
+        is_en = str(lang or "").upper() == "EN"
+        lang_hint = "English" if is_en else "Tiếng Việt (hoặc theo ngôn ngữ của câu hỏi)"
 
-    if not gemini_key and not groq_key:
+    groq_key, _ = _resolve_groq_config()
+
+    if not groq_key:
         return _offline_fallback_reply(jobs, intent, market_summary, is_en)
 
     try:
         safe_history = [
             {
                 "role": m.get("role", "user"),
-                "content": (
-                    str(m.get("content", ""))[:450] + "…"
-                    if m.get("role") == "assistant" and len(str(m.get("content", ""))) > 450
-                    else str(m.get("content", ""))
-                ),
+                "content": str(m.get("content", ""))[:1500 if m.get("role") == "assistant" else 500],
             }
             for m in (history or [])[-6:]
             if m.get("role") in ("user", "assistant")
         ]
-        context_parts = [
-            f"Ngôn ngữ ưu tiên phản hồi: {'English' if is_en else 'Theo ngôn ngữ câu hỏi của người dùng (mặc định Tiếng Việt)'}",
-            f"Nhóm ý định câu hỏi: {intent}",
-        ]
-        if user_context:
-            context_parts.append(f"Hồ sơ ứng viên đang đăng nhập & Điểm chấm 105đ:\n{user_context}")
-        context_parts.append(f"Danh sách việc làm liên quan tìm được từ CSDL:\n{_format_jobs_summary(jobs)}")
-        if market_summary:
-            context_parts.append(f"Số liệu tham chiếu thị trường thực tế:\n{market_summary}")
-        context_parts.append(
-            f"Tin nhắn hiện tại của người dùng: {message}\n"
-            "(Yêu cầu định dạng: Trả lời súc tích 80–150 từ, tối đa 3–5 ý ngắn đúng trọng tâm câu hỏi trên, KHÔNG kẻ bảng Markdown |...|, kết thúc bằng 1 câu hỏi gợi mở ngắn)."
-        )
+        if is_meta_conversation:
+            context_parts = [
+                f"Yêu cầu ngôn ngữ: {lang_hint}",
+                "Ngữ cảnh: Người dùng đang yêu cầu dịch, giải thích lại hoặc trao đổi tiếp về câu trả lời ngay trước đó trong lịch sử hội thoại (KHÔNG phải tìm kiếm việc làm mới).",
+                f"Tin nhắn hiện tại của người dùng: {message}",
+            ]
+        else:
+            context_parts = [
+                f"Yêu cầu ngôn ngữ: {lang_hint}",
+                f"Ý định câu hỏi: {intent}",
+                f"Danh sách việc làm thật (đã xếp hạng theo độ khớp) từ MongoDB:\n{_format_jobs_summary(jobs, detailed=True)}",
+            ]
+            if market_summary:
+                context_parts.append(f"Số liệu tham chiếu thị trường:\n{market_summary}")
+            context_parts.append(f"Câu hỏi của người dùng: {message}")
 
         turn_messages = [*safe_history, {"role": "user", "content": "\n\n".join(context_parts)}]
-        reply_text, _ = _smart_completion(SYSTEM_PROMPT, turn_messages, temperature=0.35, timeout=15.0)
+        reply_text = _call_groq(SYSTEM_PROMPT, turn_messages, temperature=0.3, timeout=14.0)
         return reply_text or _offline_fallback_reply(jobs, intent, market_summary, is_en)
     except Exception as exc:
-        logger.warning("Both Gemini and Groq failed in generate_reply: %s", exc)
+        logger.warning("Groq failed in generate_reply: %s", exc)
         return _offline_fallback_reply(jobs, intent, market_summary, is_en)
 
 
 def extract_with_llm(message: str) -> dict:
-    """Yêu cầu Gemini/Groq trích JSON {keyword, skills, location, salary_min, level}."""
-    gemini_key, _, groq_key, _ = _resolve_runtime_keys()
-    if (not gemini_key and not groq_key) or not message.strip():
+    """Cơ chế dự phòng: gọi Groq LLaMA 3.3 trích xuất JSON {keyword, skills, location, salary_min, level}."""
+    groq_key, _ = _resolve_groq_config()
+    if not groq_key or not message.strip():
         return {}
 
     try:
-        raw, _ = _smart_completion(
+        raw = _call_groq(
             EXTRACT_PROMPT,
             [{"role": "user", "content": message}],
             temperature=0.0,

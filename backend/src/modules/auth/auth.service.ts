@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -22,6 +23,8 @@ import {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly users: UserService,
     private readonly jwt: JwtService,
@@ -35,6 +38,14 @@ export class AuthService {
     if (await this.users.findByEmail(normalizedEmail)) throw new ConflictException('Email đã tồn tại');
     const password = await bcrypt.hash(dto.password, 10);
     const user = await this.users.create({ ...dto, email: normalizedEmail, password });
+    // Tự động gửi email xác thực ngay sau khi đăng ký (lỗi SMTP không làm gián đoạn đăng ký)
+    try {
+      await this.sendVerificationEmail(String(user._id));
+    } catch (error) {
+      this.logger.warn(
+        `Auto-send verification email failed for ${user.email}: ${(error as Error).message}`,
+      );
+    }
     const payload = { sub: String(user._id), email: user.email, role: user.role };
     return {
       id: user._id,
@@ -135,7 +146,7 @@ export class AuthService {
     }
     const rawToken = crypto.randomBytes(32).toString('hex');
     const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
-    const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expires = new Date(Date.now() + 15 * 60 * 1000);
     await this.users.setVerificationToken(String(user._id), hashedToken, expires);
 
     const frontendUrl = this.cfg.get<string>('FRONTEND_URL') || 'http://localhost:3000';
@@ -144,7 +155,7 @@ export class AuthService {
       user.email,
       'JobNet – Xác thực địa chỉ email tài khoản',
       `<p>Xin chào <strong>${user.fullName || user.email}</strong>,</p>
-       <p>Nhấn vào liên kết dưới đây để xác thực email tài khoản JobNet (hiệu lực 24 giờ):</p>
+       <p>Nhấn vào liên kết dưới đây để xác thực email tài khoản JobNet (hiệu lực 15 phút):</p>
        <p><a href="${verifyUrl}">${verifyUrl}</a></p>`,
     );
 

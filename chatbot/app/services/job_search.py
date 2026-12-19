@@ -70,8 +70,47 @@ def build_mongo_query(filters: dict, now: datetime | None = None) -> dict:
     return {"$and": and_clauses}
 
 
+def _score_job(doc: dict, filters: dict) -> float:
+    """Chấm điểm ưu tiên đơn giản để đưa các tin khớp sát nhất lên đầu top 5."""
+    score = 0.0
+    wanted_skills = {str(s).lower() for s in (filters.get("skills") or []) if s}
+    job_skills = {str(s).lower() for s in (doc.get("skills") or []) if s}
+    if wanted_skills and job_skills:
+        matched = len(wanted_skills & job_skills)
+        score += min(60.0, matched * 15.0)
+        if matched == len(wanted_skills):
+            score += 10.0
+
+    wanted_loc = str(filters.get("location") or "").lower()
+    job_loc = str(doc.get("location") or "").lower()
+    job_mode = str(doc.get("workMode") or "").lower()
+    if wanted_loc:
+        if wanted_loc == "remote" and (job_mode == "remote" or "remote" in job_loc):
+            score += 15.0
+        elif wanted_loc in job_loc:
+            score += 15.0
+
+    wanted_level = str(filters.get("level") or "").lower()
+    if wanted_level and str(doc.get("level") or "").lower() == wanted_level:
+        score += 10.0
+
+    wanted_sal = filters.get("salary_min")
+    sal_max = doc.get("salaryMax") or 0
+    sal_min = doc.get("salaryMin") or 0
+    if isinstance(wanted_sal, (int, float)) and wanted_sal > 0:
+        if sal_max >= wanted_sal or sal_min >= wanted_sal:
+            score += 10.0
+    if sal_min or sal_max:
+        score += 3.0
+
+    created = doc.get("createdAt")
+    if isinstance(created, datetime):
+        score += created.timestamp() / 1e12
+    return score
+
+
 def search_jobs(filters: dict, limit: int = 5, db=None) -> list[dict]:
-    """Truy vấn collection `jobs` (chỉ tin đã duyệt) kèm tên công ty."""
+    """Truy vấn collection `jobs` (chỉ tin đã duyệt, còn hạn), xếp hạng theo độ khớp kèm tên công ty."""
     target_db = db if db is not None else _db
     query = build_mongo_query(filters)
     projection = {
@@ -87,17 +126,22 @@ def search_jobs(filters: dict, limit: int = 5, db=None) -> list[dict]:
         "requirements": 1,
         "benefits": 1,
         "description": 1,
+        "createdAt": 1,
     }
+    fetch_cap = max(limit * 4, 20)
 
     try:
-        docs = list(target_db.jobs.find(query, projection).limit(limit))
+        docs = list(target_db.jobs.find(query, projection).limit(fetch_cap))
         # Nếu lọc quá chặt ra 0 tin, nới lỏng dần (bỏ lương/level) để vẫn gợi ý được cơ hội gần nhất
         if not docs and (filters.get("salary_min") or filters.get("level")):
             relaxed = {**filters, "salary_min": None, "level": None}
-            docs = list(target_db.jobs.find(build_mongo_query(relaxed), projection).limit(limit))
+            docs = list(target_db.jobs.find(build_mongo_query(relaxed), projection).limit(fetch_cap))
         if not docs and filters.get("skills"):
             relaxed_skills = {"skills": filters["skills"]}
-            docs = list(target_db.jobs.find(build_mongo_query(relaxed_skills), projection).limit(limit))
+            docs = list(target_db.jobs.find(build_mongo_query(relaxed_skills), projection).limit(fetch_cap))
+
+        docs.sort(key=lambda d: _score_job(d, filters), reverse=True)
+        docs = docs[:limit]
 
         company_ids = list({doc["company"] for doc in docs if doc.get("company")})
         company_map: dict[str, str] = {}

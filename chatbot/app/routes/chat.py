@@ -13,21 +13,18 @@ def chat():
     message = (body.get("message") or "").strip()
     history = body.get("history") or []
     lang = body.get("lang")
-    user_context = (body.get("userContext") or "").strip()
     if not message:
         return jsonify({"error": "message is required"}), 400
 
-    filters = extract_filters(message, history=history)  # 1) rule-based + multi-turn context + LLM
+    filters = extract_filters(message, history=history)
     intent = filters.get("intent", "job_search")
-    has_job_criteria = bool(
-        filters.get("skills")
-        or filters.get("location")
-        or filters.get("salary_min")
-        or filters.get("level")
+    is_meta = bool(filters.get("is_meta_conversation"))
+    jobs = [] if is_meta else search_jobs(filters)
+    market_summary = (
+        get_market_summary()
+        if (not is_meta and intent in ("market_salary", "career_advice"))
+        else ""
     )
-    jobs = search_jobs(filters)                          # 2) truy vấn MongoDB (có JD chi tiết + nới lỏng)
-    ui_jobs = jobs if (intent == "job_search" or has_job_criteria) else []
-    market_summary = get_market_summary()                # 3) số liệu thị trường thực tế để tư vấn lương/kỹ năng
     reply = generate_reply(
         message,
         jobs,
@@ -35,7 +32,7 @@ def chat():
         intent=intent,
         market_summary=market_summary,
         lang=lang,
-        user_context=user_context,
+        is_meta_conversation=is_meta,
     )
 
-    return jsonify({"reply": reply, "filters": filters, "jobs": ui_jobs})
+    return jsonify({"reply": reply, "filters": filters, "jobs": jobs})

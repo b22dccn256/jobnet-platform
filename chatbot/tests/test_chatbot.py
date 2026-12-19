@@ -46,11 +46,6 @@ if "pymongo" not in sys.modules:
     fake_pymongo.MongoClient = _DummyClient
     sys.modules["pymongo"] = fake_pymongo
 
-if "httpx" not in sys.modules:
-    fake_httpx = types.ModuleType("httpx")
-    fake_httpx.Client = lambda *args, **kwargs: None
-    sys.modules["httpx"] = fake_httpx
-
 from app.services.extractor import detect_intent, extract_filters  # noqa: E402
 from app.services.job_search import build_mongo_query  # noqa: E402
 from app.services.llm import generate_reply  # noqa: E402

@@ -18,27 +18,46 @@ KNOWN_SKILLS = [
     ("next.js", "Next.js"),
     ("nodejs", "NodeJS"),
     ("node.js", "NodeJS"),
+    ("react native", "React Native"),
     ("react", "React"),
+    ("vue", "Vue"),
+    ("angular", "Angular"),
+    ("flutter", "Flutter"),
     ("python", "Python"),
     ("flask", "Flask"),
     ("django", "Django"),
+    ("fastapi", "FastAPI"),
     ("scrapy", "Scrapy"),
     ("java", "Java"),
     ("spring", "Spring"),
     ("php", "PHP"),
     ("laravel", "Laravel"),
     ("golang", "Go"),
+    ("c#", "C#"),
+    (".net", ".NET"),
+    ("dotnet", ".NET"),
     ("mongodb", "MongoDB"),
     ("postgresql", "PostgreSQL"),
     ("mysql", "MySQL"),
     ("elasticsearch", "Elasticsearch"),
     ("docker", "Docker"),
+    ("kubernetes", "Kubernetes"),
     ("redis", "Redis"),
     ("aws", "AWS"),
+    ("devops", "DevOps"),
+    ("ci/cd", "CI/CD"),
     ("sql", "SQL"),
+    ("machine learning", "Machine Learning"),
+    ("data analyst", "Data"),
+    ("power bi", "Power BI"),
     ("excel", "Excel"),
+    ("tester", "Tester"),
+    ("qa", "QA"),
     ("marketing", "Marketing"),
     ("seo", "SEO"),
+    ("content", "Content Marketing"),
+    ("sales", "Sales"),
+    ("crm", "CRM"),
     ("figma", "Figma"),
     ("ui/ux", "UI/UX"),
 ]
@@ -46,28 +65,49 @@ KNOWN_SKILLS = [
 LOCATION_ALIASES = [
     ("ha noi", "Hà Nội"),
     ("hanoi", "Hà Nội"),
+    ("cau giay", "Hà Nội"),
+    ("thanh xuan", "Hà Nội"),
+    ("dong da", "Hà Nội"),
+    ("ba dinh", "Hà Nội"),
+    ("hoan kiem", "Hà Nội"),
+    ("nam tu liem", "Hà Nội"),
     ("ho chi minh", "Hồ Chí Minh"),
     ("tp hcm", "Hồ Chí Minh"),
     ("tphcm", "Hồ Chí Minh"),
     ("sai gon", "Hồ Chí Minh"),
+    ("thu duc", "Hồ Chí Minh"),
+    ("binh thanh", "Hồ Chí Minh"),
+    ("tan binh", "Hồ Chí Minh"),
+    ("quan 1", "Hồ Chí Minh"),
+    ("quan 7", "Hồ Chí Minh"),
     ("hcm", "Hồ Chí Minh"),
     ("da nang", "Đà Nẵng"),
     ("hai phong", "Hải Phòng"),
     ("can tho", "Cần Thơ"),
     ("remote", "Remote"),
     ("tu xa", "Remote"),
+    ("tai nha", "Remote"),
+    ("wfh", "Remote"),
+    ("work from home", "Remote"),
 ]
 
 LEVEL_ALIASES = [
     ("thuc tap", "intern"),
     ("intern", "intern"),
+    ("chua co kinh nghiem", "intern"),
+    ("sinh vien", "intern"),
     ("moi ra truong", "junior"),
     ("fresher", "junior"),
     ("junior", "junior"),
+    ("1 nam", "junior"),
     ("middle", "middle"),
     ("mid", "middle"),
+    ("2 nam", "middle"),
+    ("3 nam", "middle"),
     ("senior", "senior"),
     ("truong nhom", "senior"),
+    ("tech lead", "senior"),
+    ("5 nam", "senior"),
 ]
 
 
@@ -111,6 +151,30 @@ def _extract_rule_fields(norm_text: str) -> tuple[list[str], str | None, str | N
     return skills, location, level, salary_min
 
 
+META_CONVERSATION_HINTS = (
+    "tieng viet",
+    "tieng anh",
+    "dich sang",
+    "dich lai",
+    "dich giup",
+    "giai thich",
+    "tom tat",
+    "noi ro hon",
+    "ngan gon hon",
+    "noi lai",
+    "viet lai",
+    "translate",
+    "in vietnamese",
+    "in english",
+    "explain",
+    "summarize",
+    "cam on",
+    "thank",
+    "xin chao",
+    "hello",
+    "hi ",
+)
+
 CONVERSATIONAL_FOLLOWUP_HINTS = (
     "phan dau",
     "phan 1",
@@ -142,15 +206,26 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
     skills, location, level, salary_min = _extract_rule_fields(norm_text)
     intent = detect_intent(norm_text, skills=skills, location=location, salary_min=salary_min, level=level)
 
-    is_conversational_reply = bool(
-        history
-        and not skills
+    is_meta_conversation = bool(
+        not skills
         and not location
         and not salary_min
         and not level
-        and (
-            len(norm_text.split()) <= 5
-            or any(h in norm_text for h in CONVERSATIONAL_FOLLOWUP_HINTS)
+        and any(h in f"{norm_text} " for h in META_CONVERSATION_HINTS)
+    )
+
+    is_conversational_reply = bool(
+        is_meta_conversation
+        or (
+            history
+            and not skills
+            and not location
+            and not salary_min
+            and not level
+            and (
+                len(norm_text.split()) <= 5
+                or any(h in norm_text for h in CONVERSATIONAL_FOLLOWUP_HINTS)
+            )
         )
     )
     if is_conversational_reply and intent == "job_search":
@@ -209,6 +284,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
         "salary_min": salary_min,
         "level": level,
         "intent": intent,
+        "is_meta_conversation": is_meta_conversation,
     }
 
     # Nếu rule-based không trích được tiêu chí cụ thể nào và đang tìm việc mới thì nhờ LLM phân tích thêm

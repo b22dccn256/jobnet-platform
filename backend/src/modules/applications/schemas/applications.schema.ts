@@ -4,7 +4,7 @@ import { ApplicationStatus } from '../../../common/enums/application-status.enum
 
 export type ApplicationDocument = HydratedDocument<Application>;
 
-@Schema({ timestamps: true, collection: 'candidates' })
+@Schema({ timestamps: true, collection: 'applications' })
 export class Application {
   @Prop({ type: Types.ObjectId, ref: 'Job', required: true })
   job: Types.ObjectId;

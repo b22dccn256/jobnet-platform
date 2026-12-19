@@ -74,7 +74,7 @@ NEXT_PUBLIC_API_URL=http://localhost:4000/api
     ```
 
 - **Phần TÙY CHỌN (có thể để trống, hệ thống vẫn chạy bình thường nhờ cơ chế fallback):**
-  - **Chatbot AI thông minh:** Điền `GEMINI_API_KEY=...` (lấy miễn phí tại https://aistudio.google.com/apikey) hoặc `GROQ_API_KEY=...`. *(Để trống thì Chatbot vẫn chạy bằng rule-based + truy vấn MongoDB).*
+  - **Chatbot AI (Groq API – LLaMA 3.3):** Điền `GROQ_API_KEY=...` (lấy tại https://console.groq.com). *(Để trống thì Chatbot vẫn chạy bằng rule-based + truy vấn MongoDB).*
   - **Thanh toán VNPay Sandbox thật:** Điền `VNPAY_TMN_CODE=...` và `VNPAY_HASH_SECRET=...`. *(Để trống thì hệ thống tự chạy chế độ thanh toán mô phỏng nội bộ để test trọn luồng).*
   - **Gửi Email thật (SMTP Gmail):** Điền `MAIL_USER=...` và `MAIL_PASS=...` (App Password). *(Để trống thì email sẽ in ra log console, không gây lỗi).*
 
@@ -249,7 +249,7 @@ docker compose --env-file ../.env --profile app up -d --build
 
 - `frontend/` – Giao diện Next.js 14 (App Router, TypeScript, Ant Design 5)
 - `backend/` – API trung tâm NestJS 10 (Mongoose, JWT, Swagger, VNPay, Puppeteer)
-- `chatbot/` – Dịch vụ Trợ lý AI Flask (Gemini / Groq LLM + PyMongo)
+- `chatbot/` – Dịch vụ Trợ lý AI Flask (Groq LLM – LLaMA 3.3 + PyMongo)
 - `crawler/` – Web Crawler Scrapy & phân tích thị trường TF-IDF
 - `infra/` – Cấu hình Docker Compose (MongoDB, Elasticsearch, Kibana, MinIO)
 - `docs/` – Thiết kế CSDL ([`docs/SCHEMA.md`](docs/SCHEMA.md)), API ([`docs/API.md`](docs/API.md)), quy ước Git ([`docs/WORKFLOW.md`](docs/WORKFLOW.md))

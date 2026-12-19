@@ -20,18 +20,15 @@ export default function ChatbotPage() {
   const { lang, tr } = useLanguage();
   const samplePrompts = [
     tr(
-      'Phân tích hồ sơ CV của tôi và gợi ý cách tăng tỷ lệ phù hợp với việc làm',
-      'Analyze my CV profile and suggest how to boost my job match rate',
-    ),
-    tr(
       'Tìm việc Junior NestJS hoặc TypeScript tại Hà Nội lương từ 15 triệu',
       'Junior NestJS or TypeScript jobs in Hanoi from 15M VND',
     ),
-    tr(
-      'Tư vấn mặt bằng lương thị trường và kỹ năng IT đang được tuyển nhiều',
-      'Advise on market salary ranges and most in-demand IT skills',
-    ),
     tr('Có việc làm React / Next.js làm remote không?', 'Any remote React / Next.js positions?'),
+    tr('Tìm việc Python dữ liệu hoặc AI tại Hồ Chí Minh', 'Python data or AI jobs in Ho Chi Minh City'),
+    tr(
+      'Mức lương trung bình và kỹ năng IT nào đang được tuyển nhiều?',
+      'What are the average IT salaries and most in-demand skills?',
+    ),
   ];
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -71,8 +68,8 @@ export default function ChatbotPage() {
   const greetingMessage: MessageBlock = {
     role: 'assistant',
     content: tr(
-      'Xin chào! Tôi là Chuyên gia Tư vấn AI của JobNet. Tôi có thể phân tích hồ sơ CV, gợi ý việc làm phù hợp với bạn, tư vấn mức lương thị trường và hướng dẫn phỏng vấn!',
-      'Hello! I am JobNet AI Career Advisor. I can analyze your CV, recommend matching jobs across multi-turn chats, benchmark market salaries, and help you prepare for interviews!',
+      'Xin chào! Tôi là trợ lý AI của JobNet (LLaMA 3.3 – Groq). Bạn hãy mô tả công việc, kỹ năng, địa điểm hoặc mức lương mong muốn bằng câu tự nhiên nhé!',
+      'Hello! I am JobNet AI Assistant (LLaMA 3.3 – Groq). Describe the role, skills, location, or desired salary in natural language!',
     ),
   };
 
@@ -129,8 +126,8 @@ export default function ChatbotPage() {
           </h1>
           <p className="section__subtitle">
             {tr(
-              'Tư vấn nghề nghiệp, phân tích hồ sơ CV và tìm việc phù hợp bằng hội thoại tiếng Việt tự nhiên',
-              'Career guidance, CV analysis, and conversational job search over live listings',
+              'Kết hợp phân tích quy tắc tiếng Việt và mô hình LLaMA 3.3 70B qua Groq API trên dữ liệu việc làm thực tế',
+              'Combining Vietnamese rule extraction and LLaMA 3.3 70B via Groq API over live job listings',
             )}
           </p>
         </div>

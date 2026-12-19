@@ -22,6 +22,9 @@ export const adminService = {
   updateUserRole: (id: string, role: UserRole) =>
     api.patch<User>(`/admin/users/${id}/role`, { role }).then((res) => res.data),
 
+  deleteUser: (id: string) =>
+    api.delete<{ deleted: boolean; id: string }>(`/admin/users/${id}`).then((res) => res.data),
+
   getJobs: (params?: { q?: string; status?: JobStatus; page?: number; limit?: number }) =>
     api.get<PaginatedResponse<Job>>('/admin/jobs', { params }).then((res) => res.data),
 

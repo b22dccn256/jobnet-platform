@@ -1,18 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, Input, Select, Switch, Table, message } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
+import { Button, Card, Input, Popconfirm, Select, Switch, Table, message } from 'antd';
+import { DeleteOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import SmartAvatar from '@/components/common/SmartAvatar';
 import { getErrorMessage } from '@/lib/error';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { adminService } from '@/services/admin.service';
+import type { RootState } from '@/store';
 import type { User, UserRole } from '@/types';
 
 export default function AdminUsersPage() {
   const { tr } = useLanguage();
   const queryClient = useQueryClient();
+  const currentUser = useSelector((state: RootState) => state.auth.user);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [roleFilter, setRoleFilter] = useState<UserRole | undefined>(undefined);
@@ -45,6 +48,17 @@ export default function AdminUsersPage() {
       message.success(tr('Đã cập nhật phân quyền người dùng', 'User role updated'));
     },
     onError: (err) => message.error(getErrorMessage(err, tr('Không thể đổi quyền', 'Could not update role'))),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => adminService.deleteUser(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['adminReports'] });
+      message.success(tr('Đã xóa tài khoản người dùng', 'User account deleted'));
+    },
+    onError: (err) =>
+      message.error(getErrorMessage(err, tr('Không thể xóa tài khoản', 'Could not delete account'))),
   });
 
   return (
@@ -131,9 +145,40 @@ export default function AdminUsersPage() {
               render: (_, r) => (
                 <Switch
                   checked={r.isActive}
+                  disabled={r._id === currentUser?.id}
                   onChange={(checked) => statusMutation.mutate({ id: r._id, isActive: checked })}
                 />
               ),
+            },
+            {
+              title: tr('Thao tác', 'Actions'),
+              width: 110,
+              render: (_, r) => {
+                const isSelf = r._id === currentUser?.id;
+                return (
+                  <Popconfirm
+                    title={tr('Xóa tài khoản người dùng này?', 'Delete this user account?')}
+                    description={tr(
+                      'Hành động này sẽ xóa vĩnh viễn tài khoản cùng hồ sơ/tin đăng liên quan và không thể hoàn tác.',
+                      'This permanently deletes the account and its related profile/jobs and cannot be undone.',
+                    )}
+                    okText={tr('Xóa', 'Delete')}
+                    cancelText={tr('Hủy', 'Cancel')}
+                    okButtonProps={{ danger: true, loading: deleteMutation.isPending }}
+                    disabled={isSelf}
+                    onConfirm={() => deleteMutation.mutate(r._id)}
+                  >
+                    <Button
+                      size="small"
+                      danger
+                      icon={<DeleteOutlined />}
+                      disabled={isSelf}
+                    >
+                      {tr('Xóa', 'Delete')}
+                    </Button>
+                  </Popconfirm>
+                );
+              },
             },
           ]}
         />

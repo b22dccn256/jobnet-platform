@@ -89,6 +89,80 @@ export class AdminService {
     return doc;
   }
 
+  async deleteUser(id: string, actorId: string) {
+    if (id === actorId) {
+      throw new BadRequestException('Không thể tự xóa tài khoản của chính mình');
+    }
+    const user = await this.userModel.findById(id).exec();
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    // Dọn dữ liệu doanh nghiệp, tin tuyển dụng & chỉ mục Elasticsearch nếu là Nhà tuyển dụng
+    const companies = await this.companyModel.find({ user: user._id }).exec();
+    const companyIds = companies.map((c) => c._id);
+
+    if (companyIds.length > 0) {
+      const companyJobs = await this.jobModel.find({ company: { $in: companyIds } }).exec();
+      const jobIds = companyJobs.map((j) => j._id);
+
+      for (const job of companyJobs) {
+        try {
+          await this.searchService.removeJob(String(job._id));
+        } catch (error) {
+          this.logger.warn(
+            `Search index cleanup skipped for job ${job._id}: ${(error as Error).message}`,
+          );
+        }
+      }
+
+      if (jobIds.length > 0) {
+        await this.applicationModel.deleteMany({ job: { $in: jobIds } }).exec();
+        await this.jobModel.deleteMany({ _id: { $in: jobIds } }).exec();
+      }
+      await this.premiumOrderModel.deleteMany({ company: { $in: companyIds } }).exec();
+      await this.companyModel.deleteMany({ _id: { $in: companyIds } }).exec();
+    }
+
+    // Dọn đơn ứng tuyển của người dùng này
+    await this.applicationModel.deleteMany({ user: user._id }).exec();
+
+    // Dọn các collection phụ thuộc (hồ sơ CV, lưu tin, theo dõi, thông báo, lịch sử chat)
+    const db = this.userModel.db;
+    if (db) {
+      const userOwnedCollections = [
+        'educations',
+        'work_experiences',
+        'projects',
+        'courses',
+        'languages',
+        'health',
+        'other_info',
+        'job_likes',
+        'company_follows',
+        'notifications',
+        'chat_messages',
+      ];
+      await Promise.all(
+        userOwnedCollections.map((col) =>
+          db
+            .collection(col)
+            .deleteMany({ user: user._id })
+            .catch(() => undefined),
+        ),
+      );
+      if (companyIds.length > 0) {
+        await db
+          .collection('company_follows')
+          .deleteMany({ company: { $in: companyIds } })
+          .catch(() => undefined);
+      }
+    }
+
+    await this.userModel.findByIdAndDelete(id).exec();
+    return { deleted: true, id };
+  }
+
   async listJobs(query: AdminJobsQueryDto) {
     const page = query.page || 1;
     const limit = query.limit || 10;

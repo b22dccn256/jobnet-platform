@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -57,6 +58,15 @@ export class AdminController {
     @Body() dto: UpdateUserRoleDto,
   ) {
     return this.service.updateUserRole(id, actor.userId, dto);
+  }
+
+  @Delete('users/:id')
+  @ApiOperation({ summary: 'Xóa tài khoản người dùng và dữ liệu liên quan (Admin)' })
+  deleteUser(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() actor: AuthUserPayload,
+  ) {
+    return this.service.deleteUser(id, actor.userId);
   }
 
   @Get('jobs')
