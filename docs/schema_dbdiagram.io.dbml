@@ -1,0 +1,421 @@
+// JobNet - Lược đồ cơ sở dữ liệu (MongoDB / Mongoose) - 20 collection
+
+Enum Role {
+  candidate
+  employer
+  admin
+}
+
+Enum Level {
+  intern
+  junior
+  middle
+  senior
+}
+
+Enum CvTemplate {
+  modern
+  classic
+  minimal
+}
+
+Enum WorkMode {
+  onsite
+  remote
+  hybrid
+}
+
+Enum JobStatus {
+  pending
+  approved
+  rejected
+  closed
+}
+
+Enum ApplicationStatus {
+  applied
+  contacted
+  interview
+  hired
+  rejected
+}
+
+Enum PaymentStatus {
+  pending
+  success
+  failed
+}
+
+Enum InsightType {
+  salary_by_category
+  hot_skills
+  demand_trend
+}
+
+Enum NotificationType {
+  application_received
+  application_status
+  job_moderated
+  system
+}
+
+Enum ChatRole {
+  user
+  assistant
+}
+
+Table users {
+  _id ObjectId [pk]
+  email String [not null, unique, note: 'Email đăng nhập, chữ thường']
+  password String [not null, note: 'Mật khẩu băm bcrypt']
+  role Role [not null, default: 'candidate']
+  fullName String
+  phone String
+  avatar String
+  coverImage String
+  gender String
+  dateOfBirth String
+  nationality String
+  address String
+  website String
+  isActive Boolean [not null, default: true, note: 'false là bị khóa']
+  isVerified Boolean [not null, default: false, note: 'Đã xác thực email']
+  verificationToken String [note: 'Token xác thực email, đã băm SHA-256']
+  verificationExpires Date [note: 'Hết hạn sau 15 phút']
+  resetPasswordToken String [note: 'Đã băm SHA-256']
+  resetPasswordExpires Date
+  bio String
+  skills "String[]"
+  desiredTitle String
+  desiredLevel Level
+  desiredSalaryMin Number
+  desiredLocation String
+  cvUrl String
+  cvTemplate CvTemplate [default: 'modern']
+  isCvPublic Boolean [not null, default: false]
+  cvShareToken String [unique]
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table companies {
+  _id ObjectId [pk]
+  user ObjectId [not null, unique]
+  name String [not null]
+  logo String
+  description String
+  address String
+  website String
+  size String
+  industry String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table categories {
+  _id ObjectId [pk]
+  name String [not null, unique]
+  slug String [not null, unique]
+  description String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table jobs {
+  _id ObjectId [pk]
+  company ObjectId [not null]
+  category ObjectId
+  title String [not null]
+  description String
+  benefits String
+  requirements String
+  skills "String[]"
+  location String
+  workMode WorkMode
+  level Level
+  education String
+  salaryMin Number
+  salaryMax Number
+  deadline Date
+  status JobStatus [not null, default: 'pending']
+  rejectReason String
+  scoringWeights Json [note: 'Trọng số 9 tiêu chí chấm điểm ứng viên do NTD gói Pro tùy chỉnh; tổng 105']
+  createdAt Date [not null]
+  updatedAt Date [not null]
+
+  indexes {
+    (status, createdAt)
+    (company, status)
+    (category, status)
+  }
+}
+
+Table applications {
+  _id ObjectId [pk]
+  job ObjectId [not null]
+  user ObjectId [not null]
+  cvUrl String
+  coverLetter String
+  status ApplicationStatus [not null, default: 'applied']
+  appliedAt Date [not null]
+  createdAt Date [not null]
+  updatedAt Date [not null]
+
+  indexes {
+    (job, user) [unique]
+    (user, appliedAt)
+  }
+}
+
+Table job_likes {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  job ObjectId [not null]
+  createdAt Date [not null]
+  updatedAt Date [not null]
+
+  indexes {
+    (user, job) [unique]
+  }
+}
+
+Table company_follows {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  company ObjectId [not null]
+  createdAt Date [not null]
+  updatedAt Date [not null]
+
+  indexes {
+    (user, company) [unique]
+  }
+}
+
+Table educations {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  school String
+  major String
+  degree String
+  startDate Date
+  endDate Date
+  description String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table work_experiences {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  position String
+  company String
+  startDate Date
+  endDate Date
+  description String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table projects {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  name String
+  description String
+  technologies "String[]"
+  url String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table courses {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  name String
+  organization String
+  date Date
+  description String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table languages {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  name String
+  level String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table health {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  height Number
+  weight Number
+  note String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table other_info {
+  _id ObjectId [pk]
+  user ObjectId [not null]
+  content String
+  religion String
+  hometown String
+  emergencyContact String
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table premium_packages {
+  _id ObjectId [pk]
+  name String [not null]
+  price Number [not null, note: 'VND']
+  durationDays Number [not null]
+  postLimit Number [not null]
+  features "String[]"
+  allowCandidateSuggestion Boolean [not null, default: false, note: 'Quyền sử dụng tính năng gợi ý ứng viên theo gói']
+  allowCustomWeights Boolean [not null, default: false, note: 'Quyền tùy chỉnh trọng số chấm điểm ứng viên theo gói']
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table recruiter_premium {
+  _id ObjectId [pk]
+  company ObjectId [not null]
+  package ObjectId [not null]
+  startAt Date
+  endAt Date
+  remainingPosts Number
+  expiredUnusedPosts Number [default: 0, note: 'Số lượt đăng tin chưa dùng bị thu hồi khi gói hết hạn']
+  expiredAt Date [note: 'Thời điểm gói hết hạn / ghi nhận thu hồi lượt dư']
+  paymentRef String
+  amount Number [note: 'VND, chốt tại thời điểm tạo đơn']
+  paymentStatus PaymentStatus [not null, default: 'pending']
+  createdAt Date [not null]
+  updatedAt Date [not null]
+    
+  indexes {
+  (company, paymentStatus, endAt)
+  (company, createdAt)
+  (paymentStatus, endAt, remainingPosts)
+  paymentRef [unique, note: 'sparse trong MongoDB nếu cho phép null']
+  }
+}
+
+Table scraped_jobs {
+  _id ObjectId [pk]
+  source String
+  sourceUrl String [not null, unique, note: 'Chống trùng']
+  title String
+  company String
+  location String
+  salaryMin Number
+  salaryMax Number
+  skills "String[]"
+  category String [note: 'Ngành chuẩn hóa (8 nhóm), phân loại tự động']
+  rawCategory String [note: 'Nhãn ngành gốc từ trang nguồn']
+  postedAt Date
+  scrapedAt Date [not null]
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table market_insights {
+  _id ObjectId [pk]
+  type InsightType [not null]
+  period String [note: 'Ví dụ: 2026-11']
+  data Json
+  generatedAt Date [not null]
+  createdAt Date [not null]
+  updatedAt Date [not null]
+}
+
+Table notifications {
+  _id ObjectId [pk]
+  user ObjectId [not null, note: 'Người nhận thông báo']
+  type NotificationType [not null]
+  title String
+  titleEn String
+  message String
+  messageEn String
+  link String
+  isRead Boolean [not null, default: false]
+  createdAt Date [not null]
+  updatedAt Date [not null]
+
+  indexes {
+    (user, isRead, createdAt)
+  }
+}
+
+Table chat_messages {
+  _id ObjectId [pk]
+  user ObjectId [not null, note: 'Chủ của hội thoại']
+  role ChatRole [not null]
+  content String
+  jobs Json [note: 'Mảng việc làm chatbot gợi ý kèm câu trả lời']
+  createdAt Date [not null]
+  updatedAt Date [not null]
+
+  indexes {
+    (user, createdAt)
+  }
+}
+
+// ===== Quan hệ (20 tham chiếu) =====
+Ref: companies.user - users._id
+Ref: jobs.company > companies._id
+Ref: jobs.category > categories._id [delete: set null]
+Ref: applications.job > jobs._id
+Ref: applications.user > users._id
+Ref: job_likes.user > users._id
+Ref: job_likes.job > jobs._id
+Ref: company_follows.user > users._id
+Ref: company_follows.company > companies._id
+Ref: educations.user > users._id [delete: cascade]
+Ref: work_experiences.user > users._id [delete: cascade]
+Ref: projects.user > users._id [delete: cascade]
+Ref: courses.user > users._id [delete: cascade]
+Ref: languages.user > users._id [delete: cascade]
+Ref: health.user > users._id [delete: cascade]
+Ref: other_info.user > users._id [delete: cascade]
+Ref: recruiter_premium.company > companies._id
+Ref: recruiter_premium.package > premium_packages._id
+Ref: notifications.user > users._id
+Ref: chat_messages.user > users._id
+
+// ===== Nhóm bảng =====
+TableGroup tai_khoan {
+  users
+  companies
+}
+TableGroup tuyen_dung {
+  categories
+  jobs
+  applications
+  job_likes
+  company_follows
+}
+TableGroup ho_so_ung_vien {
+  educations
+  work_experiences
+  projects
+  courses
+  languages
+  health
+  other_info
+}
+TableGroup thanh_toan {
+  premium_packages
+  recruiter_premium
+}
+TableGroup thi_truong {
+  scraped_jobs
+  market_insights
+}
+TableGroup tuong_tac {
+  notifications
+  chat_messages
+}

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
@@ -54,6 +55,9 @@ export class PaymentService {
     const receivedHash = query.vnp_SecureHash || '';
 
     if (!secret) {
+      if (this.cfg.get<string>('NODE_ENV') === 'production') {
+        return false;
+      }
       return receivedHash === 'MOCK_VALID';
     }
     if (!receivedHash) return false;
@@ -96,6 +100,9 @@ export class PaymentService {
     const amount = String(Math.round(pkg.price * 100));
 
     if (!tmnCode || !hashSecret) {
+      if (this.cfg.get<string>('NODE_ENV') === 'production') {
+        throw new InternalServerErrorException('VNPay chưa được cấu hình cho môi trường production');
+      }
       this.logger.warn(
         `VNPay credentials not configured. Returning dev mock payment URL for ref ${paymentRef}`,
       );
