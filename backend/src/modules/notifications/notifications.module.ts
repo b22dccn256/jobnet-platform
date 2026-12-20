@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { CompanyFollowModule } from '../company-follows/company-follows.module';
 import { JobModule } from '../jobs/jobs.module';
@@ -14,7 +14,7 @@ import { Notification, NotificationSchema } from './schemas/notification.schema'
     UserModule,
     JobModule,
     CompanyFollowModule,
-    MailModule,
+    forwardRef(() => MailModule),
   ],
   controllers: [NotificationsController],
   providers: [NotificationsService],

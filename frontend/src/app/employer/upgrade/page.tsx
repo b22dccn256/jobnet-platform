@@ -104,45 +104,41 @@ export default function EmployerUpgradePage() {
               )}
 
               <div className="pricing-card__head">
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <h2 className="pricing-card__name" style={{ marginBottom: 0 }}>
-                    {pkg.name}
-                  </h2>
-                  <Space size={4} wrap>
-                    {isCurrentPlan && (
-                      <Tag color="success" style={{ margin: 0 }}>
-                        {tr('Đang sử dụng', 'Active')}
-                      </Tag>
-                    )}
-                    {hasCustomWeights ? (
-                      <Tag color="purple" icon={<SlidersOutlined />} style={{ margin: 0 }}>
-                        {tr('Custom 9 tiêu chí', 'Custom 9 criteria')}
-                      </Tag>
-                    ) : hasSuggestions ? (
-                      <Tag color="blue" icon={<ThunderboltOutlined />} style={{ margin: 0 }}>
-                        {tr('Gợi ý 105đ', '105pt Matching')}
-                      </Tag>
-                    ) : null}
-                  </Space>
-                </div>
-                <div className="pricing-card__price" style={{ marginTop: 8 }}>
-                  <strong>{pkg.price.toLocaleString('vi-VN')}</strong>
-                  <span>VND</span>
-                </div>
-                <p className="pricing-card__meta">
-                  {tr(
-                    `Hiệu lực ${pkg.durationDays} ngày · Tối đa ${pkg.postLimit} tin đăng`,
-                    `Valid ${pkg.durationDays} days · Up to ${pkg.postLimit} job posts`,
+                <div className="pricing-card__badges">
+                  {isCurrentPlan && (
+                    <Tag color="success" style={{ margin: 0 }}>
+                      {tr('Đang sử dụng', 'Active')}
+                    </Tag>
                   )}
-                </p>
+                  {hasCustomWeights ? (
+                    <Tag color="purple" icon={<SlidersOutlined />} style={{ margin: 0 }}>
+                      {tr('Custom 9 tiêu chí', 'Custom 9 criteria')}
+                    </Tag>
+                  ) : hasSuggestions ? (
+                    <Tag color="blue" icon={<ThunderboltOutlined />} style={{ margin: 0 }}>
+                      {tr('Gợi ý 105đ', '105pt Matching')}
+                    </Tag>
+                  ) : (
+                    <Tag style={{ margin: 0 }}>
+                      {tr('Gói khởi đầu', 'Starter')}
+                    </Tag>
+                  )}
+                </div>
+
+                <h2 className="pricing-card__name">{pkg.name}</h2>
+
+                <div className="pricing-card__price-block">
+                  <div className="pricing-card__price">
+                    <strong>{pkg.price.toLocaleString('vi-VN')}</strong>
+                    <span>VND</span>
+                  </div>
+                  <p className="pricing-card__meta">
+                    {tr(
+                      `Hiệu lực ${pkg.durationDays} ngày · Tối đa ${pkg.postLimit} tin`,
+                      `Valid ${pkg.durationDays} days · Up to ${pkg.postLimit} posts`,
+                    )}
+                  </p>
+                </div>
               </div>
 
               <ul className="pricing-card__features">

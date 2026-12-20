@@ -36,7 +36,7 @@ export class NotificationsService {
   ) {}
 
   async createInApp(payload: {
-    userId: string | Types.ObjectId;
+    userId: string | Types.ObjectId | { _id?: unknown };
     type: NotificationType;
     title: string;
     titleEn?: string;
@@ -46,8 +46,17 @@ export class NotificationsService {
   }) {
     if (!this.notificationModel) return null;
     try {
+      const rawUserId =
+        typeof payload.userId === 'object' &&
+        payload.userId !== null &&
+        !(payload.userId instanceof Types.ObjectId) &&
+        '_id' in payload.userId
+          ? payload.userId._id
+          : payload.userId;
+      if (!rawUserId) return null;
+
       return await this.notificationModel.create({
-        user: new Types.ObjectId(String(payload.userId)),
+        user: new Types.ObjectId(String(rawUserId)),
         type: payload.type,
         title: payload.title,
         titleEn: payload.titleEn,
@@ -58,6 +67,38 @@ export class NotificationsService {
       });
     } catch (error) {
       this.logger.warn(`Failed to create in-app notification: ${(error as Error).message}`);
+      return null;
+    }
+  }
+
+  async createInAppByEmail(
+    email: string,
+    payload: {
+      type: NotificationType;
+      title: string;
+      titleEn?: string;
+      message: string;
+      messageEn?: string;
+      link?: string;
+    },
+  ) {
+    if (!this.notificationModel || !email) return null;
+    try {
+      const normalizedEmail = email.trim().toLowerCase();
+      const user = await this.userModel
+        .findOne({ email: normalizedEmail })
+        .select('_id')
+        .lean()
+        .exec();
+      if (!user?._id) return null;
+      return await this.createInApp({
+        userId: user._id as Types.ObjectId,
+        ...payload,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to create in-app notification by email: ${(error as Error).message}`,
+      );
       return null;
     }
   }

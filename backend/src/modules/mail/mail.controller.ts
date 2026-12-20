@@ -1,9 +1,10 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Inject, Optional, Post, UseGuards, forwardRef } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { NotificationsService } from '../notifications/notifications.service';
 import { SendMailDto, TestMailDto } from './dto/mail.dto';
 import { MailService } from './mail.service';
 
@@ -13,7 +14,12 @@ import { MailService } from './mail.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('mail')
 export class MailController {
-  constructor(private readonly service: MailService) {}
+  constructor(
+    private readonly service: MailService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notificationsService?: NotificationsService,
+  ) {}
 
   @Post('test')
   @Roles(Role.Admin)
@@ -26,6 +32,17 @@ export class MailController {
   @Roles(Role.Employer, Role.Admin)
   @ApiOperation({ summary: 'Gửi email cho ứng viên (Nhà tuyển dụng / Admin)' })
   async send(@Body() dto: SendMailDto) {
-    return this.service.send(dto.to, dto.subject, dto.html);
+    const result = await this.service.send(dto.to, dto.subject, dto.html);
+    if (this.notificationsService) {
+      await this.notificationsService.createInAppByEmail(dto.to, {
+        type: 'system',
+        title: 'Nhà tuyển dụng đã gửi email cho bạn',
+        titleEn: 'An employer sent you an email',
+        message: dto.subject,
+        messageEn: dto.subject,
+        link: '/applied',
+      });
+    }
+    return result;
   }
 }

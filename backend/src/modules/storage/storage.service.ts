@@ -154,7 +154,11 @@ export class StorageService implements OnModuleInit {
 
   private async getLocalFileUrl(key: string): Promise<string> {
     const port = this.cfg.get<string>('PORT') || '4000';
-    return `http://localhost:${port}/api/storage/file?key=${encodeURIComponent(key)}`;
+    const publicBase = (this.cfg.get<string>('BACKEND_PUBLIC_URL') || `http://localhost:${port}`).replace(
+      /\/+$/,
+      '',
+    );
+    return `${publicBase}/api/storage/file?key=${encodeURIComponent(key)}`;
   }
 
   async getUrl(rawKey: string) {

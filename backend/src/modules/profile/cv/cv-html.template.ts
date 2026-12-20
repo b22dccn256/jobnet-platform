@@ -94,7 +94,11 @@ function resolveImageUrl(raw?: string): string {
   if (!raw) return '';
   if (/^(https?:\/\/|data:)/i.test(raw)) return raw;
   const port = process.env.PORT || '4000';
-  return `http://localhost:${port}/api/storage/file?key=${encodeURIComponent(raw)}`;
+  const publicBase = (process.env.BACKEND_PUBLIC_URL || `http://localhost:${port}`).replace(
+    /\/+$/,
+    '',
+  );
+  return `${publicBase}/api/storage/file?key=${encodeURIComponent(raw)}`;
 }
 
 const TEMPLATE_THEME: Record<

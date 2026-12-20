@@ -65,7 +65,12 @@ export class ApplicationService {
 
     if (this.notificationsService && job.company) {
       const company = await this.companyService.findOne(String(job.company)).catch(() => null);
-      const employerUserId = (company as { user?: Types.ObjectId } | null)?.user;
+      const rawUser = (company as { user?: Types.ObjectId | { _id?: Types.ObjectId } } | null)
+        ?.user;
+      const employerUserId =
+        rawUser && typeof rawUser === 'object' && !(rawUser instanceof Types.ObjectId) && '_id' in rawUser
+          ? rawUser._id
+          : rawUser;
       if (employerUserId) {
         await this.notificationsService.createInApp({
           userId: employerUserId,

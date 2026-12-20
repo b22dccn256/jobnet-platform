@@ -1,0 +1,67 @@
+# Triển khai Production 24/7 trên VPS Ubuntu với 1 tên miền thật + HTTPS tự động (Caddy)
+# Sử dụng MongoDB Atlas (khuyên dùng) thông qua biến MONGO_URI trong file ../.env
+# Chạy: cd infra && docker compose -f docker-compose.prod.yml --env-file ../.env up -d --build
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: jobnet-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: https://${DOMAIN}/api
+    container_name: jobnet-frontend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: https://${DOMAIN}/api
+    expose:
+      - "3000"
+    depends_on:
+      - backend
+
+  backend:
+    build: ../backend
+    container_name: jobnet-backend
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      FRONTEND_URL: https://${DOMAIN}
+      BACKEND_PUBLIC_URL: https://${DOMAIN}
+      VNPAY_RETURN_URL: https://${DOMAIN}/employer/payment/vnpay-return
+      CHATBOT_URL: http://chatbot:8000
+    expose:
+      - "4000"
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      - chatbot
+
+  chatbot:
+    build: ../chatbot
+    container_name: jobnet-chatbot
+    restart: unless-stopped
+    env_file: ../.env
+    expose:
+      - "8000"
+
+volumes:
+  caddy_data:
+  caddy_config:
+  backend_uploads:
