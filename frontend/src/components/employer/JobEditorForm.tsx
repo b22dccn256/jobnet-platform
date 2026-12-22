@@ -1,7 +1,10 @@
 'use client';
 
-import { Button, Card, Form, Input, InputNumber, Select } from 'antd';
+import { useState } from 'react';
+import { Alert, Button, Card, Form, Input, InputNumber, Select, Upload, message } from 'antd';
+import { FileTextOutlined, UploadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
+import { getErrorMessage } from '@/lib/error';
 import { localizeCategoryName } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { jobsService, type UpsertJobPayload } from '@/services/jobs.service';
@@ -16,10 +19,70 @@ interface Props {
 
 export default function JobEditorForm({ initialJob, submitting, disabled = false, onSubmit }: Props) {
   const { lang, tr } = useLanguage();
+  const [form] = Form.useForm();
+  const [parsingJd, setParsingJd] = useState(false);
   const { data: categories, isLoading: categoriesLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: () => jobsService.getCategories(),
   });
+
+  const handleImportJd = async (file: File) => {
+    setParsingJd(true);
+    try {
+      const res = await jobsService.parseJdFile(file);
+      const p = res.parsed || {};
+      const nextValues: Record<string, unknown> = {};
+
+      if (p.title) nextValues.title = p.title;
+      if (p.location) nextValues.location = p.location;
+      if (p.workMode) nextValues.workMode = p.workMode;
+      if (p.level) nextValues.level = p.level;
+      if (p.education) nextValues.education = p.education;
+      if (typeof p.salaryMin === 'number') nextValues.salaryMin = p.salaryMin;
+      if (typeof p.salaryMax === 'number') nextValues.salaryMax = p.salaryMax;
+      if (p.deadline) nextValues.deadline = p.deadline;
+      if (Array.isArray(p.skills) && p.skills.length > 0) {
+        nextValues.skillsText = p.skills.join(', ');
+      }
+      if (p.description) nextValues.description = p.description;
+      if (p.requirements) nextValues.requirements = p.requirements;
+      if (p.benefits) nextValues.benefits = p.benefits;
+
+      if (p.categoryHint && categories?.items?.length) {
+        const hint = p.categoryHint.toLowerCase();
+        const matchedCat = categories.items.find(
+          (c) =>
+            c.name.toLowerCase().includes(hint) ||
+            hint.includes(c.name.toLowerCase()),
+        );
+        if (matchedCat) {
+          nextValues.category = matchedCat._id;
+        }
+      }
+
+      form.setFieldsValue(nextValues);
+      message.success(
+        res.mode === 'llm'
+          ? tr(
+              `Đã bóc tách file "${res.filename}" bằng AI và điền sẵn vào form. Vui lòng kiểm tra lại trước khi đăng tin.`,
+              `Parsed "${res.filename}" with AI and pre-filled the form. Please review before publishing.`,
+            )
+          : tr(
+              `Đã đọc file "${res.filename}" (chế độ cơ bản). Vui lòng kiểm tra và bổ sung các trường còn thiếu.`,
+              `Read "${res.filename}" (basic mode). Please review and complete any missing fields.`,
+            ),
+      );
+    } catch (err) {
+      message.error(
+        getErrorMessage(
+          err,
+          tr('Không thể bóc tách nội dung từ file JD', 'Could not parse JD file'),
+        ),
+      );
+    } finally {
+      setParsingJd(false);
+    }
+  };
 
   const initialCategoryObj =
     initialJob?.category && typeof initialJob.category === 'object' ? initialJob.category : null;
@@ -44,7 +107,44 @@ export default function JobEditorForm({ initialJob, submitting, disabled = false
 
   return (
     <Card style={{ borderRadius: 14 }}>
+      {!initialJob && (
+        <Alert
+          type="info"
+          showIcon
+          icon={<FileTextOutlined />}
+          style={{ marginBottom: 20, borderRadius: 10 }}
+          message={tr(
+            'Đăng tin nhanh từ file mô tả công việc (JD)',
+            'Quick post from a Job Description (JD) file',
+          )}
+          description={tr(
+            'Hỗ trợ .pdf, .docx, .txt, .md (tối đa 5MB). Hệ thống sẽ tự bóc tách và điền sẵn vào form để bạn kiểm tra trước khi đăng.',
+            'Supports .pdf, .docx, .txt, .md (max 5MB). Fields will be extracted and pre-filled for your review before publishing.',
+          )}
+          action={
+            <Upload
+              accept=".pdf,.docx,.txt,.md"
+              showUploadList={false}
+              disabled={disabled || parsingJd}
+              beforeUpload={(file) => {
+                void handleImportJd(file as unknown as File);
+                return false;
+              }}
+            >
+              <Button
+                icon={<UploadOutlined />}
+                loading={parsingJd}
+                disabled={disabled}
+              >
+                {tr('Import file JD', 'Import JD file')}
+              </Button>
+            </Upload>
+          }
+        />
+      )}
+
       <Form
+        form={form}
         layout="vertical"
         disabled={disabled}
         initialValues={{

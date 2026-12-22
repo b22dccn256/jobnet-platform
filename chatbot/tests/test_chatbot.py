@@ -46,8 +46,8 @@ if "pymongo" not in sys.modules:
     fake_pymongo.MongoClient = _DummyClient
     sys.modules["pymongo"] = fake_pymongo
 
-from app.services.extractor import detect_intent, extract_filters  # noqa: E402
-from app.services.job_search import build_mongo_query  # noqa: E402
+from app.services.extractor import clean_keyword_tokens, detect_intent, extract_filters  # noqa: E402
+from app.services.job_search import build_mongo_query, has_meaningful_filters, search_jobs  # noqa: E402
 from app.services.llm import generate_reply  # noqa: E402
 
 
@@ -119,6 +119,33 @@ class ChatbotServicesTest(unittest.TestCase):
         self.assertIn("React", followup["skills"])
         self.assertEqual(followup["location"], "Hà Nội")
         self.assertEqual(followup["salary_min"], 20_000_000)
+
+    def test_extract_filters_understands_it_category_and_typo_salary(self):
+        filters = extract_filters("công việc IT lương 12 triêu, intern")
+        self.assertEqual(filters["category"], "it")
+        self.assertEqual(filters["level"], "intern")
+        self.assertEqual(filters["salary_min"], 12_000_000)
+        self.assertEqual(filters["intent"], "job_search")
+        self.assertFalse(filters["is_meta_conversation"])
+
+    def test_clean_keyword_tokens_strips_stopwords(self):
+        self.assertEqual(clean_keyword_tokens("cong viec it luong 12 trieu intern"), ["it"])
+        self.assertEqual(clean_keyword_tokens("tim viec luong 15 trieu"), [])
+
+    def test_empty_filters_return_no_jobs(self):
+        self.assertFalse(has_meaningful_filters({"keyword": "cong viec"}))
+        self.assertEqual(search_jobs({"keyword": "tim viec"}), [])
+
+    def test_build_mongo_query_filters_by_it_category(self):
+        query = build_mongo_query({"category": "it", "level": "intern", "salary_min": 12_000_000})
+        clauses = query["$and"]
+        self.assertIn({"level": "intern"}, clauses)
+        self.assertTrue(
+            any(
+                "$or" in c and any("title" in sub or "skills" in sub for sub in c["$or"])
+                for c in clauses
+            )
+        )
 
 
 if __name__ == "__main__":

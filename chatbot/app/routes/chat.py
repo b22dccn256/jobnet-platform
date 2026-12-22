@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from ..services.extractor import extract_filters
+from ..services.jd_parser import extract_text_from_jd_file, parse_jd_text
 from ..services.job_search import get_market_summary, search_jobs
 from ..services.llm import generate_reply
 
@@ -19,7 +20,8 @@ def chat():
     filters = extract_filters(message, history=history)
     intent = filters.get("intent", "job_search")
     is_meta = bool(filters.get("is_meta_conversation"))
-    jobs = [] if is_meta else search_jobs(filters)
+    should_search_jobs = not is_meta and intent == "job_search"
+    jobs = search_jobs(filters) if should_search_jobs else []
     market_summary = (
         get_market_summary()
         if (not is_meta and intent in ("market_salary", "career_advice"))
@@ -36,3 +38,37 @@ def chat():
     )
 
     return jsonify({"reply": reply, "filters": filters, "jobs": jobs})
+
+
+@bp.post("/parse-jd")
+def parse_jd():
+    """Nhận file JD (.pdf, .docx, .txt, .md) hoặc raw text và bóc tách sang JSON cho form đăng tin."""
+    raw_text = ""
+    filename = "jd.txt"
+
+    if "file" in request.files:
+        uploaded = request.files["file"]
+        filename = (uploaded.filename or "jd.txt").strip()
+        content = uploaded.read()
+        print(f"[PARSE-JD] received file={filename} size={len(content)}B", flush=True)
+        if len(content) > 5 * 1024 * 1024:
+            return jsonify({"error": "File JD vượt quá dung lượng tối đa 5MB"}), 400
+        try:
+            raw_text = extract_text_from_jd_file(filename, content)
+            print(f"[PARSE-JD] extracted text len={len(raw_text)}", flush=True)
+        except ValueError as exc:
+            print(f"[PARSE-JD] extract error: {exc}", flush=True)
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            print(f"[PARSE-JD] extract exception: {exc}", flush=True)
+            return jsonify({"error": f"Không thể đọc file JD: {exc}"}), 400
+    else:
+        body = request.get_json(silent=True) or {}
+        raw_text = (body.get("text") or "").strip()
+        filename = (body.get("filename") or "jd.txt").strip()
+        if len(raw_text) < 10:
+            return jsonify({"error": "Vui lòng tải lên file JD (.pdf, .docx, .txt) hoặc nhập nội dung JD"}), 400
+
+    parsed, mode = parse_jd_text(raw_text)
+    print(f"[PARSE-JD] done mode={mode} title={parsed.get('title')!r}", flush=True)
+    return jsonify({"filename": filename, "text": raw_text, "parsed": parsed, "mode": mode})

@@ -58,7 +58,7 @@ def _call_groq(system_instruction: str, messages: list[dict], temperature: float
     if not groq_key:
         raise RuntimeError("GROQ_API_KEY is not configured")
 
-    client = OpenAI(api_key=groq_key, base_url=GROQ_BASE_URL)
+    client = OpenAI(api_key=groq_key, base_url=GROQ_BASE_URL, max_retries=0)
     full_messages = [{"role": "system", "content": system_instruction}, *messages]
     candidates = [groq_model] + [m for m in _GROQ_FALLBACK_MODELS if m != groq_model]
     last_err = None

@@ -116,8 +116,22 @@ export default function CompaniesPage() {
   } = useInfiniteQuery({
     queryKey: ['companiesInfinite', debouncedQ, industry],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      employerService.getCompanies({ q: debouncedQ, industry, page: pageParam, limit: PAGE_SIZE }),
+    queryFn: async ({ pageParam }) => {
+      const request = employerService.getCompanies({
+        q: debouncedQ,
+        industry,
+        page: pageParam,
+        limit: PAGE_SIZE,
+      });
+      if (pageParam > 1) {
+        const [result] = await Promise.all([
+          request,
+          new Promise((resolve) => setTimeout(resolve, 1000)),
+        ]);
+        return result;
+      }
+      return request;
+    },
     getNextPageParam: (lastPage, allPages) => {
       const loaded = allPages.reduce((sum, p) => sum + (p.items?.length || 0), 0);
       if (loaded >= (lastPage.total || 0) || !lastPage.items?.length) {

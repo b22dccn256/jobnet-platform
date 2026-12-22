@@ -7,9 +7,12 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
@@ -31,6 +34,17 @@ import { JobService } from './jobs.service';
 @Controller('jobs')
 export class JobController {
   constructor(private readonly service: JobService) {}
+
+  @Post('parse-jd')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.Employer, Role.Admin)
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  @ApiOperation({ summary: 'Import file JD (.pdf, .docx, .txt) để tự động điền form đăng tin' })
+  parseJd(@UploadedFile() file: Express.Multer.File) {
+    return this.service.parseJdFile(file);
+  }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)

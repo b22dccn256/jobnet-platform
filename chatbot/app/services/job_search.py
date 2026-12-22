@@ -3,9 +3,80 @@ import re
 from pymongo import MongoClient
 
 from ..config import MONGO_URI
+from .extractor import clean_keyword_tokens
 
 _client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=3000)
 _db = _client.get_default_database()
+
+CATEGORY_TITLE_PATTERNS: dict[str, str] = {
+    "it": r"\b(?:it|dev|developer|engineer|backend|frontend|fullstack|full-stack|software|mobile|devops|qa|tester|data|ai|ml|cloud|sysadmin)\b|lập trình|phần mềm|công nghệ thông tin|cntt",
+    "design": r"\b(?:design|designer|ui|ux|graphic|figma)\b|thiết kế",
+    "accounting": r"\b(?:accountant|accounting|finance|audit)\b|kế toán|tài chính|kiểm toán",
+    "hr": r"\b(?:hr|human resource|recruiter|talent)\b|nhân sự|tuyển dụng",
+    "sales": r"\b(?:sales|business development|b2b|b2c)\b|kinh doanh|bán hàng",
+    "marketing": r"\b(?:marketing|seo|content|digital|social media)\b|truyền thông",
+}
+
+CATEGORY_SKILLS_MAP: dict[str, list[str]] = {
+    "it": [
+        "TypeScript",
+        "JavaScript",
+        "NestJS",
+        "Next.js",
+        "NodeJS",
+        "React",
+        "React Native",
+        "Vue",
+        "Angular",
+        "Flutter",
+        "Python",
+        "Flask",
+        "Django",
+        "FastAPI",
+        "Java",
+        "Spring",
+        "PHP",
+        "Laravel",
+        "Go",
+        "C#",
+        ".NET",
+        "MongoDB",
+        "PostgreSQL",
+        "MySQL",
+        "Elasticsearch",
+        "Docker",
+        "Kubernetes",
+        "Redis",
+        "AWS",
+        "DevOps",
+        "CI/CD",
+        "SQL",
+        "Machine Learning",
+        "Data",
+        "Tester",
+        "QA",
+    ],
+    "design": ["Figma", "UI/UX"],
+    "marketing": ["Marketing", "SEO", "Content Marketing"],
+    "sales": ["Sales", "CRM"],
+}
+
+
+def has_meaningful_filters(filters: dict) -> bool:
+    """Chỉ truy vấn việc làm khi có ít nhất 1 tiêu chí lọc rõ ràng."""
+    if filters.get("skills"):
+        return True
+    if filters.get("location"):
+        return True
+    if filters.get("level") in ("intern", "junior", "middle", "senior"):
+        return True
+    salary_min = filters.get("salary_min")
+    if isinstance(salary_min, (int, float)) and salary_min > 0:
+        return True
+    if filters.get("category"):
+        return True
+    keyword = (filters.get("keyword") or "").strip()
+    return bool(clean_keyword_tokens(keyword))
 
 
 def build_mongo_query(filters: dict, now: datetime | None = None) -> dict:
@@ -52,10 +123,21 @@ def build_mongo_query(filters: dict, now: datetime | None = None) -> dict:
             }
         )
 
-    # Nếu chưa có tiêu chí có cấu trúc thì tìm kiếm từ khóa trên title / skills
+    category = filters.get("category")
+    if category and category in CATEGORY_TITLE_PATTERNS:
+        pattern = re.compile(CATEGORY_TITLE_PATTERNS[category], re.IGNORECASE)
+        cat_or: list[dict] = [{"title": pattern}]
+        cat_skills = CATEGORY_SKILLS_MAP.get(category) or []
+        if cat_skills:
+            cat_or.append(
+                {"skills": {"$in": [re.compile(f"^{re.escape(s)}$", re.IGNORECASE) for s in cat_skills]}}
+            )
+        and_clauses.append({"$or": cat_or})
+
+    # Nếu chưa có tiêu chí có cấu trúc thì tìm kiếm từ khóa sạch (đã bỏ stopword) trên title / skills
     keyword = (filters.get("keyword") or "").strip()
-    if keyword and not skills and not location and not level and not salary_min:
-        tokens = [t for t in keyword.split() if len(t) >= 2][:4]
+    if keyword and not skills and not location and not level and not salary_min and not category:
+        tokens = clean_keyword_tokens(keyword)
         if tokens:
             regex_pattern = "|".join(re.escape(t) for t in tokens)
             and_clauses.append(
@@ -111,6 +193,8 @@ def _score_job(doc: dict, filters: dict) -> float:
 
 def search_jobs(filters: dict, limit: int = 5, db=None) -> list[dict]:
     """Truy vấn collection `jobs` (chỉ tin đã duyệt, còn hạn), xếp hạng theo độ khớp kèm tên công ty."""
+    if not has_meaningful_filters(filters):
+        return []
     target_db = db if db is not None else _db
     query = build_mongo_query(filters)
     projection = {
@@ -132,12 +216,17 @@ def search_jobs(filters: dict, limit: int = 5, db=None) -> list[dict]:
 
     try:
         docs = list(target_db.jobs.find(query, projection).limit(fetch_cap))
-        # Nếu lọc quá chặt ra 0 tin, nới lỏng dần (bỏ lương/level) để vẫn gợi ý được cơ hội gần nhất
-        if not docs and (filters.get("salary_min") or filters.get("level")):
-            relaxed = {**filters, "salary_min": None, "level": None}
-            docs = list(target_db.jobs.find(build_mongo_query(relaxed), projection).limit(fetch_cap))
+        # Nếu lọc quá chặt ra 0 tin, nới lỏng dần có kiểm soát (ưu tiên giữ category, skills, level)
+        if not docs and filters.get("salary_min"):
+            no_salary = {**filters, "salary_min": None}
+            docs = list(target_db.jobs.find(build_mongo_query(no_salary), projection).limit(fetch_cap))
+        if not docs and filters.get("level") and (filters.get("skills") or filters.get("category")):
+            no_level = {**filters, "salary_min": None, "level": None}
+            docs = list(target_db.jobs.find(build_mongo_query(no_level), projection).limit(fetch_cap))
         if not docs and filters.get("skills"):
             relaxed_skills = {"skills": filters["skills"]}
+            if filters.get("category"):
+                relaxed_skills["category"] = filters["category"]
             docs = list(target_db.jobs.find(build_mongo_query(relaxed_skills), projection).limit(fetch_cap))
 
         docs.sort(key=lambda d: _score_job(d, filters), reverse=True)

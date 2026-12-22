@@ -110,6 +110,104 @@ LEVEL_ALIASES = [
     ("5 nam", "senior"),
 ]
 
+CATEGORY_ALIASES = [
+    ("cong nghe thong tin", "it"),
+    ("cong nghe phan mem", "it"),
+    ("ky thuat phan mem", "it"),
+    ("phan mem", "it"),
+    ("lap trinh", "it"),
+    ("software", "it"),
+    ("developer", "it"),
+    ("cntt", "it"),
+    ("tech", "it"),
+    ("it", "it"),
+    ("thiet ke", "design"),
+    ("designer", "design"),
+    ("ke toan", "accounting"),
+    ("tai chinh", "accounting"),
+    ("kiem toan", "accounting"),
+    ("nhan su", "hr"),
+    ("tuyen dung", "hr"),
+    ("hr", "hr"),
+    ("kinh doanh", "sales"),
+    ("ban hang", "sales"),
+    ("marketing", "marketing"),
+    ("truyen thong", "marketing"),
+]
+
+KEYWORD_STOPWORDS = {
+    "cong",
+    "viec",
+    "tim",
+    "can",
+    "muon",
+    "kiem",
+    "luong",
+    "muc",
+    "trieu",
+    "tr",
+    "cu",
+    "nghin",
+    "ngan",
+    "tu",
+    "tren",
+    "duoi",
+    "khoang",
+    "tai",
+    "cho",
+    "va",
+    "voi",
+    "cua",
+    "mot",
+    "den",
+    "nhung",
+    "cac",
+    "nay",
+    "kia",
+    "khong",
+    "co",
+    "la",
+    "duoc",
+    "nhe",
+    "nha",
+    "giup",
+    "minh",
+    "toi",
+    "anh",
+    "em",
+    "ban",
+    "job",
+    "jobs",
+    "work",
+    "find",
+    "looking",
+    "for",
+    "salary",
+    "intern",
+    "internship",
+    "thuc",
+    "tap",
+    "fresher",
+    "junior",
+    "middle",
+    "senior",
+}
+
+
+def clean_keyword_tokens(norm_text: str) -> list[str]:
+    """Lọc bỏ stopword, số tiền và từ quá ngắn để dựng keyword tìm kiếm sạch hơn."""
+    tokens = []
+    for token in (norm_text or "").split():
+        if token.isdigit():
+            continue
+        if token in KEYWORD_STOPWORDS:
+            continue
+        if len(token) < 2:
+            continue
+        if token not in tokens:
+            tokens.append(token)
+    return tokens[:4]
+
 
 def _extract_salary_min(norm_text: str) -> int | None:
     # Bắt các mẫu: "15 trieu", "15tr", "15m", "luong 20 cu"
@@ -127,7 +225,9 @@ def _extract_salary_min(norm_text: str) -> int | None:
     return None
 
 
-def _extract_rule_fields(norm_text: str) -> tuple[list[str], str | None, str | None, int | None]:
+def _extract_rule_fields(
+    norm_text: str,
+) -> tuple[list[str], str | None, str | None, int | None, str | None]:
     padded = f" {norm_text} "
     skills: list[str] = []
     for key, canonical in KNOWN_SKILLS:
@@ -147,8 +247,14 @@ def _extract_rule_fields(norm_text: str) -> tuple[list[str], str | None, str | N
             level = canonical
             break
 
+    category = None
+    for alias, canonical in CATEGORY_ALIASES:
+        if f" {alias} " in padded:
+            category = canonical
+            break
+
     salary_min = _extract_salary_min(norm_text)
-    return skills, location, level, salary_min
+    return skills, location, level, salary_min, category
 
 
 META_CONVERSATION_HINTS = (
@@ -203,14 +309,22 @@ CONVERSATIONAL_FOLLOWUP_HINTS = (
 def extract_filters(message: str, history: list[dict] | None = None) -> dict:
     """Trích vị trí, kỹ năng, địa điểm, lương, cấp độ (hỗ trợ kế thừa ngữ cảnh hội thoại nhiều lượt)."""
     norm_text = normalize(message)
-    skills, location, level, salary_min = _extract_rule_fields(norm_text)
-    intent = detect_intent(norm_text, skills=skills, location=location, salary_min=salary_min, level=level)
+    skills, location, level, salary_min, category = _extract_rule_fields(norm_text)
+    intent = detect_intent(
+        norm_text,
+        skills=skills,
+        location=location,
+        salary_min=salary_min,
+        level=level,
+        category=category,
+    )
 
     is_meta_conversation = bool(
         not skills
         and not location
         and not salary_min
         and not level
+        and not category
         and any(h in f"{norm_text} " for h in META_CONVERSATION_HINTS)
     )
 
@@ -222,6 +336,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
             and not location
             and not salary_min
             and not level
+            and not category
             and (
                 len(norm_text.split()) <= 5
                 or any(h in norm_text for h in CONVERSATIONAL_FOLLOWUP_HINTS)
@@ -232,7 +347,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
         intent = "career_advice"
 
     # Kế thừa ngữ cảnh từ các câu hỏi gần nhất của user nếu câu hiện tại là câu hỏi nối tiếp
-    if history and (not skills or not location):
+    if history and (not skills or not location or not category):
         recent_user_msgs = [
             str(m.get("content") or "")
             for m in reversed(history[-6:])
@@ -262,27 +377,31 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
                     "what about",
                 )
             )
-            or (bool(salary_min or location or level) and not skills)
+            or (bool(salary_min or location or level) and not skills and not category)
         )
 
         if is_followup:
             for prev_msg in recent_user_msgs:
-                p_skills, p_loc, p_lvl, _ = _extract_rule_fields(normalize(prev_msg))
+                p_skills, p_loc, p_lvl, _, p_cat = _extract_rule_fields(normalize(prev_msg))
                 if not skills and p_skills:
                     skills = p_skills
                 if not location and p_loc:
                     location = p_loc
                 if not level and p_lvl:
                     level = p_lvl
+                if not category and p_cat:
+                    category = p_cat
                 if skills and location:
                     break
 
+    clean_tokens = [] if is_conversational_reply else clean_keyword_tokens(norm_text)
     result = {
-        "keyword": "" if is_conversational_reply else norm_text,
+        "keyword": " ".join(clean_tokens),
         "skills": skills,
         "location": location,
         "salary_min": salary_min,
         "level": level,
+        "category": category,
         "intent": intent,
         "is_meta_conversation": is_meta_conversation,
     }
@@ -294,6 +413,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
         and not location
         and not salary_min
         and not level
+        and not category
         and result["intent"] == "job_search"
     ):
         llm_data = extract_with_llm(message)
@@ -307,7 +427,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
             if llm_data.get("level") in ("intern", "junior", "middle", "senior"):
                 result["level"] = llm_data["level"]
             if llm_data.get("keyword"):
-                result["keyword"] = llm_data["keyword"]
+                result["keyword"] = " ".join(clean_keyword_tokens(normalize(str(llm_data["keyword"]))))
 
     return result
 
@@ -350,6 +470,7 @@ def detect_intent(
     location: str | None = None,
     salary_min: int | None = None,
     level: str | None = None,
+    category: str | None = None,
 ) -> str:
     """Phân loại ý định câu hỏi: job_search | market_salary | career_advice."""
     if any(h in norm_text for h in MARKET_INSIGHT_HINTS):
@@ -358,6 +479,6 @@ def detect_intent(
         # Nếu câu hỏi vừa nêu rõ tìm việc kèm địa điểm/lương thì vẫn ưu tiên job_search
         if not (location or salary_min) and not ("tim viec" in norm_text or "find job" in norm_text):
             return "career_advice"
-    if skills or location or salary_min or level:
+    if skills or location or salary_min or level or category:
         return "job_search"
     return "job_search"

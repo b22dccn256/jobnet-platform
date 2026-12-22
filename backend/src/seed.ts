@@ -124,31 +124,37 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
       {
         categorySlug: 'cong-nghe-thong-tin',
         title: 'Senior Backend Engineer (Node.js / NestJS)',
-        description: 'Thiết kế hệ thống xử lý giao dịch chịu tải cao bằng NestJS, MongoDB và Redis.',
-        requirements: 'Từ 3 năm kinh nghiệm Backend Node.js/NestJS, hiểu biết bảo mật thanh toán.',
-        benefits: 'Lương tháng 13, thưởng hiệu suất quý, bảo hiểm sức khỏe cao cấp.',
+        description:
+          '- Thiết kế, phát triển và tối ưu các dịch vụ RESTful API & microservice cho nền tảng thanh toán bằng Node.js (NestJS) và TypeScript.\n- Phối hợp cùng đội ngũ Product, Mobile và QA để phân tích nghiệp vụ, ước lượng effort và đảm bảo tiến độ sprint.\n- Tối ưu hiệu năng truy vấn MongoDB/Redis, xử lý concurrency và đảm bảo an toàn giao dịch tài chính.\n- Thực hiện code review, viết tài liệu kỹ thuật và hướng dẫn (mentor) các thành viên Junior/Middle.',
+        requirements:
+          '- Từ 4–5 năm kinh nghiệm phát triển Backend với Node.js/TypeScript (có kinh nghiệm thực tế NestJS là lợi thế lớn).\n- Thành thạo MongoDB hoặc PostgreSQL, hiểu rõ indexing, transaction và caching với Redis.\n- Có kinh nghiệm làm việc với Docker, message queue (RabbitMQ/Kafka) và triển khai CI/CD.\n- Nắm vững bảo mật API (JWT, OAuth2, rate limiting, phòng chống OWASP Top 10).\n- Điểm cộng: Đã từng tham gia hệ thống FinTech, ví điện tử hoặc đối soát thanh toán.',
+        benefits:
+          '- Mức lương cạnh tranh: 32 – 48 triệu VNĐ/tháng (thỏa thuận theo năng lực).\n- Thưởng tháng 13, thưởng hiệu suất quý và xét tăng lương 2 lần/năm.\n- Đóng BHXH đầy đủ theo lương hợp đồng + gói bảo hiểm sức khỏe cá nhân.\n- Làm việc Hybrid (3 ngày lên văn phòng, 2 ngày remote), giờ làm linh hoạt.\n- Thời gian làm việc: Thứ 2 – Thứ 6 (08:30 – 17:30).',
         skills: ['TypeScript', 'NestJS', 'MongoDB', 'Redis', 'Docker'],
         location: 'Hà Nội',
         workMode: 'hybrid',
         level: 'senior',
         education: 'Đại học',
-        salaryMin: 28000000,
-        salaryMax: 42000000,
+        salaryMin: 32000000,
+        salaryMax: 48000000,
         status: JobStatus.Approved,
       },
       {
         categorySlug: 'cong-nghe-thong-tin',
-        title: 'Java Spring Boot Developer',
-        description: 'Xây dựng các microservice kết nối đối tác ngân hàng và đối soát tự động.',
-        requirements: 'Thành thạo Java, Spring Boot, PostgreSQL và RESTful API.',
-        benefits: 'Làm việc hybrid 2 ngày/tuần, phụ cấp ăn trưa & gửi xe.',
+        title: 'Java Spring Boot Developer (Middle)',
+        description:
+          '- Phát triển và bảo trì các microservice tích hợp cổng thanh toán ngân hàng và đối soát tự động.\n- Xây dựng API hiệu năng cao, xử lý log, monitoring và fix bug phát sinh trên môi trường production.\n- Viết unit test, integration test và tham gia review code hàng tuần theo quy trình Agile/Scrum.\n- Phối hợp với DevOps tối ưu cấu hình triển khai trên Docker/Kubernetes.',
+        requirements:
+          '- Tối thiểu 2–3 năm kinh nghiệm lập trình Java (Java 17+) và Spring Boot.\n- Thành thạo cơ sở dữ liệu quan hệ (PostgreSQL/MySQL), JPA/Hibernate và thiết kế RESTful API.\n- Biết sử dụng Git, Docker và có tư duy tối ưu hiệu năng truy vấn SQL.\n- Điểm cộng: Có kinh nghiệm với Kafka/RabbitMQ, Redis hoặc hệ thống tài chính – ngân hàng.',
+        benefits:
+          '- Lương 20 – 32 triệu VNĐ/tháng (Gross) + thưởng dự án.\n- Lương tháng 13, phụ cấp ăn trưa 750.000đ/tháng và gửi xe miễn phí.\n- Môi trường product ổn định, team tech nhiệt tình, review lương định kỳ hàng năm.\n- Thời gian làm việc: Thứ 2 – Thứ 6 (08:30 – 18:00), nghỉ trưa 1.5 tiếng.',
         skills: ['Java', 'Spring', 'PostgreSQL', 'Docker'],
         location: 'Hà Nội',
         workMode: 'onsite',
         level: 'middle',
         education: 'Đại học',
-        salaryMin: 22000000,
-        salaryMax: 35000000,
+        salaryMin: 20000000,
+        salaryMax: 32000000,
         status: JobStatus.Approved,
       },
     ],
@@ -170,31 +176,37 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
       {
         categorySlug: 'thiet-ke-ui-ux',
         title: 'UI/UX Designer (Web & Mobile App)',
-        description: 'Thiết kế wireframe, prototype và Design System trên Figma cho các sản phẩm SaaS.',
-        requirements: 'Có portfolio sản phẩm thực tế, sử dụng thành thạo Figma.',
-        benefits: 'Môi trường sáng tạo, trang bị MacBook làm việc.',
+        description:
+          '- Nghiên cứu nhu cầu người dùng, xây dựng User Flow, Wireframe và Interactive Prototype cho các sản phẩm Web/Mobile App.\n- Thiết kế giao diện trực quan (UI) đảm bảo thẩm mỹ hiện đại, đồng nhất với Design System của khách hàng.\n- Phối hợp chặt chẽ với PM và Frontend Developer trong quá trình bàn giao thiết kế (handoff) và kiểm thử giao diện.\n- Tham gia cải tiến trải nghiệm người dùng dựa trên dữ liệu hành vi và phản hồi thực tế.',
+        requirements:
+          '- Từ 1–2 năm kinh nghiệm ở vị trí UI/UX Designer (chấp nhận ứng viên Fresher có portfolio ấn tượng).\n- Sử dụng thành thạo Figma (Auto Layout, Variants, Components, Prototyping).\n- Hiểu nguyên tắc thiết kế responsive Web và guidelines của iOS/Android.\n- Bắt buộc đính kèm Portfolio (Behance, Dribbble hoặc link Figma) thể hiện rõ quy trình giải quyết bài toán.',
+        benefits:
+          '- Thu nhập 11 – 18 triệu VNĐ/tháng tùy năng lực + thưởng dự án.\n- Cấp MacBook và màn hình thiết kế độ phân giải cao.\n- Làm việc Hybrid linh hoạt, hỗ trợ chi phí khóa học nâng cao chuyên môn.\n- Teambuilding 2 lần/năm, pantry trà – cà phê – snack miễn phí.',
         skills: ['Figma', 'UI/UX', 'Design System', 'Prototype'],
         location: 'Hồ Chí Minh',
         workMode: 'hybrid',
         level: 'junior',
         education: 'Cao đẳng / Đại học',
-        salaryMin: 14000000,
-        salaryMax: 22000000,
+        salaryMin: 11000000,
+        salaryMax: 18000000,
         status: JobStatus.Approved,
       },
       {
         categorySlug: 'marketing-truyen-thong',
         title: 'Chuyên viên Digital Marketing & SEO',
-        description: 'Lập kế hoạch SEO, chạy quảng cáo Google/Facebook Ads và tối ưu chuyển đổi.',
-        requirements: 'Từ 1 năm kinh nghiệm Digital Marketing, biết phân tích Google Analytics.',
-        benefits: 'Thưởng KPI hàng tháng theo doanh số chiến dịch.',
+        description:
+          '- Lập kế hoạch, triển khai và tối ưu các chiến dịch quảng cáo trên Google Ads, Facebook Ads và TikTok Ads.\n- Nghiên cứu từ khóa, tối ưu SEO Onpage/Offpage và phối hợp team Content sản xuất bài viết tăng organic traffic.\n- Theo dõi, phân tích chỉ số (CPA, ROAS, CTR, Conversion Rate) qua Google Analytics 4 và lập báo cáo tuần/tháng.\n- Cập nhật xu hướng thị trường và đề xuất ý tưởng tối ưu phễu chuyển đổi.',
+        requirements:
+          '- Từ 1 năm kinh nghiệm thực chiến chạy Digital Marketing (ưu tiên từng quản lý ngân sách từ 30 triệu/tháng trở lên).\n- Sử dụng tốt Google Analytics 4, Meta Business Suite, Google Search Console và công cụ SEO cơ bản.\n- Tư duy số liệu nhạy bén, chủ động và có trách nhiệm với KPI doanh số.\n- Tốt nghiệp Cao đẳng/Đại học chuyên ngành Marketing, Truyền thông hoặc Kinh tế.',
+        benefits:
+          '- Lương cứng 9 – 15 triệu VNĐ/tháng + thưởng KPI theo hiệu quả chiến dịch.\n- Thưởng tháng 13, nghỉ phép 12 ngày/năm, đóng đầy đủ BHXH/BHYT/BHTN.\n- Môi trường agency trẻ trung, cơ hội thực chiến nhiều dự án đa ngành.',
         skills: ['Marketing', 'SEO', 'Google Analytics', 'Content'],
         location: 'Hồ Chí Minh',
         workMode: 'onsite',
         level: 'junior',
         education: 'Đại học',
-        salaryMin: 12000000,
-        salaryMax: 18000000,
+        salaryMin: 9000000,
+        salaryMax: 15000000,
         status: JobStatus.Approved,
       },
     ],
@@ -215,9 +227,12 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
       {
         categorySlug: 'cong-nghe-thong-tin',
         title: 'AI / Python Backend Developer',
-        description: 'Xây dựng pipeline RAG, trích xuất dữ liệu và tích hợp LLM bằng Python Flask/FastAPI.',
-        requirements: 'Nắm vững Python, Flask, MongoDB, có kinh nghiệm làm việc với LLM API.',
-        benefits: 'Làm việc từ xa hoàn toàn, thưởng dự án AI.',
+        description:
+          '- Xây dựng và tối ưu dịch vụ Backend Python (Flask/FastAPI) tích hợp mô hình ngôn ngữ lớn (LLM) và pipeline RAG.\n- Thiết kế luồng thu thập, làm sạch và đánh chỉ mục dữ liệu phục vụ tìm kiếm thông minh trên Elasticsearch/MongoDB.\n- Đánh giá chất lượng đầu ra của AI, tối ưu độ trễ (latency) và chi phí gọi API.\n- Phối hợp với team Frontend/Product để đưa tính năng AI vào sản phẩm thực tế.',
+        requirements:
+          '- Từ 2 năm kinh nghiệm lập trình Python Backend (FastAPI/Flask hoặc Django).\n- Có kinh nghiệm làm việc với MongoDB/PostgreSQL, RESTful API và Docker.\n- Hiểu biết về LLM API, prompt engineering, RAG hoặc embedding/vector search.\n- Điểm cộng: Đã từng sử dụng Elasticsearch, LangChain hoặc có sản phẩm AI cá nhân.',
+        benefits:
+          '- Mức lương: 20 – 32 triệu VNĐ/tháng.\n- Làm việc Remote 100%, linh hoạt sắp xếp thời gian theo kết quả công việc.\n- Cấp tài khoản AI coding tools & ngân sách học tập/chứng chỉ hàng năm.\n- Thưởng dự án và tháng 13 đầy đủ.',
         skills: ['Python', 'Flask', 'MongoDB', 'Elasticsearch', 'Docker'],
         location: 'Đà Nẵng',
         workMode: 'remote',
@@ -230,16 +245,19 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
       {
         categorySlug: 'cong-nghe-thong-tin',
         title: 'Thực tập sinh Fullstack TypeScript',
-        description: 'Tham gia phát triển module quản trị với Next.js, Ant Design và NestJS.',
-        requirements: 'Sinh viên năm 3-4 CNTT, biết cơ bản React/TypeScript.',
-        benefits: 'Trợ cấp thực tập 5 triệu/tháng, cơ hội lên nhân viên chính thức.',
+        description:
+          '- Tham gia phát triển các tính năng thực tế cho hệ thống quản trị web bằng React/Next.js và Node.js (NestJS).\n- Hỗ trợ kết nối RESTful API, sửa lỗi (fix bug) và viết unit test cơ bản dưới sự hướng dẫn của Mentor.\n- Làm việc theo quy trình Agile/Scrum, sử dụng Git/GitHub và tham gia Code Review hàng tuần.',
+        requirements:
+          '- Sinh viên năm 3–4 hoặc mới tốt nghiệp chuyên ngành CNTT, Kỹ thuật phần mềm hoặc ngành liên quan.\n- Nắm vững kiến thức nền tảng HTML5, CSS3, JavaScript (ES6+), OOP và cấu trúc dữ liệu cơ bản.\n- Đã từng làm đồ án môn học hoặc project cá nhân với React/Node.js (gửi kèm link GitHub là lợi thế).\n- Cam kết thực tập tối thiểu 4 ngày/tuần (Full-time hoặc Part-time linh hoạt).',
+        benefits:
+          '- Phụ cấp thực tập: 3.5 – 6 triệu VNĐ/tháng (tùy năng lực và số buổi làm việc).\n- Được Mentor 1-1 kèm cặp trực tiếp trên dự án thật.\n- Hỗ trợ dấu mộc và xác nhận báo cáo thực tập tốt nghiệp.\n- Xét lên Fresher/Junior chính thức sau 2–3 tháng thực tập.',
         skills: ['TypeScript', 'React', 'Next.js', 'NestJS'],
         location: 'Đà Nẵng',
         workMode: 'onsite',
         level: 'intern',
         education: 'Đại học',
-        salaryMin: 4000000,
-        salaryMax: 7000000,
+        salaryMin: 3500000,
+        salaryMax: 6000000,
         status: JobStatus.Approved,
       },
     ],
@@ -260,24 +278,30 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
       {
         categorySlug: 'kinh-doanh-ban-hang',
         title: 'Chuyên viên Phát triển Kinh doanh B2B (Sales SME)',
-        description: 'Tư vấn giải pháp phần mềm quản lý bán hàng cho khách hàng doanh nghiệp vừa và nhỏ.',
-        requirements: 'Kỹ năng giao tiếp tốt, có kinh nghiệm B2B Sales hoặc Telesales là lợi thế.',
-        benefits: 'Lương cứng + hoa hồng không giới hạn 10-20%.',
+        description:
+          '- Tìm kiếm, tiếp cận và tư vấn giải pháp phần mềm quản lý bán hàng – vận hành kho cho khách hàng doanh nghiệp SME.\n- Thực hiện gọi điện (cold calling), gửi báo giá, demo sản phẩm online/trực tiếp và đàm phán ký kết hợp đồng.\n- Quản lý phễu khách hàng trên hệ thống CRM, chăm sóc sau bán để gia hạn và upsell dịch vụ.\n- Phối hợp đội ngũ Customer Success hỗ trợ khách hàng triển khai ban đầu.',
+        requirements:
+          '- Tốt nghiệp Cao đẳng/Đại học các khối ngành Kinh tế, QTKD, Marketing hoặc có đam mê kinh doanh công nghệ.\n- Có từ 6 tháng – 1.5 năm kinh nghiệm Sales B2B, Telesales hoặc tư vấn phần mềm SaaS.\n- Giao tiếp tự tin, kỹ năng thuyết phục tốt và chịu được áp lực chỉ tiêu KPI.\n- Sử dụng thành thạo tin học văn phòng (Excel, PowerPoint) và các công cụ CRM cơ bản.',
+        benefits:
+          '- Lương cứng 8 – 12 triệu VNĐ/tháng + hoa hồng doanh số 10–20% (tổng thu nhập thực tế 15 – 25 triệu+/tháng).\n- Được đào tạo bài bản về kỹ năng bán hàng B2B và kiến thức sản phẩm.\n- Hưởng đầy đủ BHXH/BHYT/BHTN, du lịch công ty và thưởng nóng theo tháng/quý.',
         skills: ['Sales B2B', 'CRM', 'Đàm phán', 'Excel'],
         location: 'Hồ Chí Minh',
         workMode: 'onsite',
         level: 'junior',
         education: 'Cao đẳng / Đại học',
-        salaryMin: 11000000,
+        salaryMin: 8000000,
         salaryMax: 25000000,
         status: JobStatus.Approved,
       },
       {
         categorySlug: 'cong-nghe-thong-tin',
         title: 'Mobile Developer (Flutter / React Native)',
-        description: 'Phát triển ứng dụng giao vận và kiểm kho trên iOS/Android.',
-        requirements: 'Tối thiểu 1.5 năm kinh nghiệm Flutter hoặc React Native.',
-        benefits: 'Thưởng quý, team building hàng năm.',
+        description:
+          '- Phát triển và tối ưu ứng dụng di động quản lý giao vận & kiểm kho trên cả iOS và Android.\n- Tích hợp RESTful API, push notification, bản đồ GPS và đồng bộ dữ liệu offline.\n- Theo dõi crash log, tối ưu hiệu năng render và thực hiện phát hành ứng dụng lên App Store / Google Play.',
+        requirements:
+          '- Từ 1.5–2.5 năm kinh nghiệm phát triển ứng dụng với Flutter (Dart) hoặc React Native (TypeScript).\n- Nắm vững quản lý state (Bloc/Riverpod hoặc Redux Toolkit), REST API và Git.\n- Điểm cộng: Có ứng dụng đã publish trên CH Play / App Store.',
+        benefits:
+          '- Lương 18 – 28 triệu VNĐ/tháng + thưởng quý theo KPI sản phẩm.\n- Làm việc Hybrid, cung cấp thiết bị test iOS/Android đầy đủ.\n- BHXH full lương, lương tháng 13 và team building hàng năm.',
         skills: ['Flutter', 'React Native', 'TypeScript', 'REST API'],
         location: 'Hồ Chí Minh',
         workMode: 'hybrid',
@@ -305,9 +329,12 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
       {
         categorySlug: 'cong-nghe-thong-tin',
         title: 'DevOps / Cloud Engineer (Docker / AWS)',
-        description: 'Vận hành hệ thống CI/CD, Docker Swarm/Kubernetes và giám sát ELK Stack.',
-        requirements: 'Thành thạo Linux, Docker, AWS, có kinh nghiệm CI/CD GitHub Actions.',
-        benefits: 'Hỗ trợ chi phí thi chứng chỉ AWS, làm việc linh hoạt.',
+        description:
+          '- Thiết kế, vận hành và tối ưu hạ tầng Cloud trên AWS/GCP bằng Docker, Kubernetes và Terraform.\n- Xây dựng, duy trì pipeline CI/CD (GitHub Actions / GitLab CI) giúp đội ngũ Dev triển khai an toàn và tự động.\n- Thiết lập hệ thống giám sát (ELK Stack, Prometheus, Grafana), cảnh báo sự cố và tối ưu chi phí hạ tầng.\n- Phối hợp đảm bảo an toàn thông tin, backup/restore định kỳ.',
+        requirements:
+          '- Từ 2–3 năm kinh nghiệm quản trị Linux, Docker và ít nhất 1 nền tảng Cloud (AWS/GCP).\n- Thành thạo CI/CD (GitHub Actions/GitLab CI/Jenkins) và hiểu rõ mạng máy tính (DNS, Nginx, SSL/TLS).\n- Có kinh nghiệm với Kubernetes, ELK Stack hoặc Prometheus/Grafana là lợi thế lớn.',
+        benefits:
+          '- Mức lương 22 – 35 triệu VNĐ/tháng.\n- Tài trợ 100% chi phí thi chứng chỉ AWS/CKA khi đạt.\n- Làm việc Hybrid linh hoạt, thưởng tháng 13 và thưởng dự án.',
         skills: ['Docker', 'AWS', 'Linux', 'Kubernetes', 'Elasticsearch'],
         location: 'Hà Nội',
         workMode: 'hybrid',
@@ -320,16 +347,19 @@ const EXTRA_EMPLOYERS: SeedEmployerSpec[] = [
       {
         categorySlug: 'cong-nghe-thong-tin',
         title: 'QA / Automation Tester',
-        description: 'Viết kịch bản kiểm thử tự động API & Web với Playwright/Jest.',
-        requirements: 'Nắm vững quy trình kiểm thử phần mềm, biết TypeScript hoặc Python.',
-        benefits: 'Môi trường trẻ trung, đóng BHXH full lương.',
+        description:
+          '- Phân tích tài liệu yêu cầu, lập test plan, viết test case cho ứng dụng Web và RESTful API.\n- Xây dựng và bảo trì kịch bản kiểm thử tự động (E2E/API) bằng Playwright, Cypress hoặc Jest.\n- Log bug rõ ràng trên Jira, phối hợp Dev tái hiện và xác nhận sửa lỗi trước khi release.\n- Tích hợp bộ test tự động vào pipeline CI/CD.',
+        requirements:
+          '- Từ 1–2 năm kinh nghiệm kiểm thử phần mềm (có ít nhất 6 tháng làm Automation Test).\n- Thành thạo Postman, kiểm thử API và biết lập trình cơ bản với TypeScript/JavaScript hoặc Python.\n- Cẩn thận, tư duy phân tích tình huống biên tốt.',
+        benefits:
+          '- Lương 11 – 18 triệu VNĐ/tháng (tùy năng lực).\n- Đóng BHXH full lương, hỗ trợ ăn trưa và gửi xe.\n- Môi trường trẻ trung, rõ ràng lộ trình lên QA Lead.',
         skills: ['QA', 'Playwright', 'TypeScript', 'API Testing'],
         location: 'Hà Nội',
         workMode: 'onsite',
         level: 'junior',
         education: 'Đại học',
-        salaryMin: 12000000,
-        salaryMax: 19000000,
+        salaryMin: 11000000,
+        salaryMax: 18000000,
         status: JobStatus.Pending,
       },
     ],
@@ -948,32 +978,18 @@ async function seed() {
       company: mainCompany._id,
       category: itCategoryId,
       title: 'Backend Developer (NestJS / TypeScript)',
-      description: 'Phát triển REST API cho nền tảng tuyển dụng JobNet với NestJS và MongoDB.',
-      benefits: 'Thưởng dự án, làm việc linh hoạt hybrid, hỗ trợ ăn trưa.',
-      requirements: 'Thành thạo TypeScript, NestJS, MongoDB, nắm vững RESTful API.',
+      description:
+        '- Thiết kế và phát triển RESTful API cho nền tảng tuyển dụng trực tuyến bằng NestJS và TypeScript.\n- Làm việc với MongoDB (Mongoose), tối ưu truy vấn, phân quyền JWT/RBAC và tích hợp tìm kiếm Elasticsearch.\n- Tích hợp các dịch vụ bên thứ ba: cổng thanh toán VNPay, gửi email SMTP và lưu trữ file MinIO/S3.\n- Phối hợp team Frontend (Next.js) và Chatbot AI (Flask), viết unit test và tham gia code review.',
+      benefits:
+        '- Mức lương: 13 – 22 triệu VNĐ/tháng (Gross) tùy kinh nghiệm.\n- Làm việc Hybrid linh hoạt, hỗ trợ ăn trưa và gửi xe miễn phí.\n- Thưởng tháng 13, thưởng dự án và xét tăng lương định kỳ 2 lần/năm.\n- Đóng BHXH đầy đủ sau thử việc, nghỉ phép 12 ngày/năm.',
+      requirements:
+        '- Từ 1–2 năm kinh nghiệm Backend Node.js (ưu tiên NestJS hoặc Express + TypeScript).\n- Thành thạo MongoDB hoặc PostgreSQL, nắm vững thiết kế RESTful API và bảo mật cơ bản.\n- Biết sử dụng Git, Docker cơ bản và đọc hiểu tài liệu kỹ thuật tiếng Anh.\n- Điểm cộng: Từng làm việc với Elasticsearch, Redis hoặc thanh toán trực tuyến.',
       skills: ['TypeScript', 'NestJS', 'MongoDB', 'Docker'],
       location: 'Hà Nội',
       workMode: 'hybrid',
       level: 'junior',
       education: 'Đại học',
-      salaryMin: 15000000,
-      salaryMax: 25000000,
-      deadline,
-      status: JobStatus.Approved,
-    },
-    {
-      company: mainCompany._id,
-      category: itCategoryId,
-      title: 'Frontend Developer (Next.js / React)',
-      description: 'Xây dựng giao diện web tương tác với Next.js, Ant Design và TanStack Query.',
-      benefits: 'Review lương 2 lần/năm, bảo hiểm đầy đủ.',
-      requirements: 'Kinh nghiệm React/Next.js từ 1 năm, biết TypeScript và Redux Toolkit.',
-      skills: ['React', 'Next.js', 'TypeScript', 'Ant Design'],
-      location: 'Hà Nội',
-      workMode: 'onsite',
-      level: 'junior',
-      education: 'Cao đẳng / Đại học',
-      salaryMin: 14000000,
+      salaryMin: 13000000,
       salaryMax: 22000000,
       deadline,
       status: JobStatus.Approved,
@@ -981,17 +997,40 @@ async function seed() {
     {
       company: mainCompany._id,
       category: itCategoryId,
+      title: 'Frontend Developer (Next.js / React)',
+      description:
+        '- Phát triển giao diện người dùng (UI) cho các phân hệ Ứng viên, Nhà tuyển dụng và Admin bằng Next.js (App Router), React và TypeScript.\n- Tích hợp RESTful API với TanStack Query/Axios, quản lý trạng thái và tối ưu hiệu năng hiển thị (Core Web Vitals, SEO).\n- Phối hợp cùng UI/UX Designer chuyển đổi bản thiết kế Figma thành component tái sử dụng chuẩn Responsive.\n- Kiểm thử chéo trình duyệt, sửa lỗi giao diện và duy trì chất lượng code sạch.',
+      benefits:
+        '- Mức lương: 12 – 20 triệu VNĐ/tháng (tùy năng lực).\n- Review lương 2 lần/năm, thưởng lễ Tết và lương tháng 13.\n- Đóng bảo hiểm đầy đủ theo luật lao động, trang bị màn hình phụ làm việc.\n- Thời gian làm việc: Thứ 2 – Thứ 6 (08:30 – 17:30).',
+      requirements:
+        '- Từ 1 năm kinh nghiệm thực tế với ReactJS/Next.js và TypeScript.\n- Nắm vững HTML5, CSS3, Responsive Design và sử dụng tốt thư viện UI (Ant Design / Tailwind CSS).\n- Hiểu cách tối ưu render, xử lý form validation và làm việc với Git/RESTful API.\n- Điểm cộng: Biết Redux Toolkit, TanStack Query hoặc có sản phẩm demo/GitHub.',
+      skills: ['React', 'Next.js', 'TypeScript', 'Ant Design'],
+      location: 'Hà Nội',
+      workMode: 'onsite',
+      level: 'junior',
+      education: 'Cao đẳng / Đại học',
+      salaryMin: 12000000,
+      salaryMax: 20000000,
+      deadline,
+      status: JobStatus.Approved,
+    },
+    {
+      company: mainCompany._id,
+      category: itCategoryId,
       title: 'Python AI / Data Engineer (Chờ duyệt)',
-      description: 'Phát triển chatbot tìm việc với Groq LLM và hệ thống crawler Scrapy.',
-      benefits: 'Môi trường R&D cởi mở, tài trợ khóa học.',
-      requirements: 'Thành thạo Python, Flask/Scrapy, làm việc được với MongoDB.',
+      description:
+        '- Phát triển và tối ưu dịch vụ Chatbot AI hỗ trợ tìm việc (Python Flask + Groq LLM / RAG).\n- Xây dựng, vận hành pipeline thu thập dữ liệu (Scrapy) và tổng hợp báo cáo thị trường tuyển dụng định kỳ.\n- Làm sạch, chuẩn hóa dữ liệu lưu trữ trên MongoDB và đánh giá độ chính xác của mô hình gợi ý.\n- Phối hợp cùng team Backend NestJS tích hợp API ổn định và bảo mật.',
+      benefits:
+        '- Mức lương: 18 – 30 triệu VNĐ/tháng.\n- Làm việc Remote 100%, môi trường R&D cởi mở.\n- Tài trợ khóa học chuyên sâu về AI/NLP và chi phí API phục vụ nghiên cứu.\n- Lương tháng 13, thưởng hiệu suất theo quý.',
+      requirements:
+        '- Từ 1.5–3 năm kinh nghiệm lập trình Python (Flask/FastAPI) và xử lý dữ liệu.\n- Thành thạo MongoDB/SQL, có kinh nghiệm thu thập dữ liệu (Scrapy/BeautifulSoup) hoặc làm việc với LLM API.\n- Tư duy logic tốt, chủ động nghiên cứu và cập nhật công nghệ mới.',
       skills: ['Python', 'Flask', 'Scrapy', 'MongoDB'],
       location: 'Hồ Chí Minh',
       workMode: 'remote',
       level: 'middle',
       education: 'Đại học',
-      salaryMin: 20000000,
-      salaryMax: 32000000,
+      salaryMin: 18000000,
+      salaryMax: 30000000,
       deadline,
       status: JobStatus.Pending,
     },
@@ -999,9 +1038,13 @@ async function seed() {
 
   const allSeededJobs: Array<{ _id: mongoose.Types.ObjectId; status: string; company: mongoose.Types.ObjectId }> = [];
   for (const job of mainJobs) {
+    const { status, company, title, ...contentFields } = job;
     const doc = await JobModel.findOneAndUpdate(
-      { company: job.company, title: job.title },
-      { $setOnInsert: job },
+      { company, title },
+      {
+        $set: contentFields,
+        $setOnInsert: { company, title, status },
+      },
       { upsert: true, new: true },
     );
     allSeededJobs.push({ _id: doc._id, status: doc.status, company: doc.company });
@@ -1078,10 +1121,8 @@ async function seed() {
       const jobDoc = await JobModel.findOneAndUpdate(
         { company: compDoc._id, title: j.title },
         {
-          $setOnInsert: {
-            company: compDoc._id,
+          $set: {
             category: categoryMap.get(j.categorySlug) || itCategoryId,
-            title: j.title,
             description: j.description,
             requirements: j.requirements,
             benefits: j.benefits,
@@ -1093,6 +1134,10 @@ async function seed() {
             salaryMin: j.salaryMin,
             salaryMax: j.salaryMax,
             deadline: variedDeadline,
+          },
+          $setOnInsert: {
+            company: compDoc._id,
+            title: j.title,
             status: j.status,
           },
         },

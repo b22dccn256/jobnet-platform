@@ -85,8 +85,8 @@ export default function JobsSearchClient({ initialJobs, categories, initialFilte
   } = useInfiniteQuery({
     queryKey: ['searchJobsInfinite', debouncedQ, category, location, workMode, level, salaryMin],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      searchService.searchJobs({
+    queryFn: async ({ pageParam }) => {
+      const request = searchService.searchJobs({
         q: debouncedQ,
         category,
         location,
@@ -95,7 +95,16 @@ export default function JobsSearchClient({ initialJobs, categories, initialFilte
         salaryMin,
         page: pageParam,
         limit: PAGE_SIZE,
-      }),
+      });
+      if (pageParam > 1) {
+        const [result] = await Promise.all([
+          request,
+          new Promise((resolve) => setTimeout(resolve, 1000)),
+        ]);
+        return result;
+      }
+      return request;
+    },
     getNextPageParam: (lastPage, allPages) => {
       const loaded = allPages.reduce((sum, p) => sum + (p.items?.length || 0), 0);
       if (loaded >= (lastPage.total || 0) || !lastPage.items?.length) {

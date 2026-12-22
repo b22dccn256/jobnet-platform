@@ -307,6 +307,56 @@ export class JobService {
     return updated;
   }
 
+  async parseJdFile(file?: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn file JD (.pdf, .docx, .txt hoặc .md)');
+    }
+    const lowerName = (file.originalname || '').toLowerCase();
+    const allowed = ['.pdf', '.docx', '.txt', '.md'];
+    if (!allowed.some((ext) => lowerName.endsWith(ext))) {
+      throw new BadRequestException('Chỉ hỗ trợ file .pdf, .docx, .txt hoặc .md');
+    }
+
+    const chatbotBase = (process.env.CHATBOT_URL || 'http://localhost:8000').replace(/\/+$/, '');
+    const form = new FormData();
+    const bytes = new Uint8Array(file.buffer);
+    form.append(
+      'file',
+      new Blob([bytes], { type: file.mimetype || 'application/octet-stream' }),
+      file.originalname || 'jd.txt',
+    );
+
+    let res: Response;
+    try {
+      res = await fetch(`${chatbotBase}/parse-jd`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (error) {
+      const err = error as Error;
+      this.logger.warn(`JD parser service unreachable: ${err.message}`);
+      const isTimeout = err.name === 'TimeoutError' || /timeout|abort/i.test(err.message);
+      throw new BadRequestException(
+        isTimeout
+          ? 'Quá thời gian bóc tách file JD (có thể do PDF nặng/nhiều ảnh hoặc AI phản hồi chậm). Vui lòng thử lại hoặc dùng file .docx / .txt.'
+          : 'Dịch vụ bóc tách JD (Flask Chatbot) hiện chưa chạy. Vui lòng khởi động lại npm run dev hoặc nhập tay.',
+      );
+    }
+
+    const data = (await res.json().catch(() => null)) as {
+      error?: string;
+      filename?: string;
+      parsed?: Record<string, unknown>;
+      mode?: string;
+    } | null;
+
+    if (!res.ok) {
+      throw new BadRequestException(data?.error || 'Không thể bóc tách nội dung từ file JD này');
+    }
+    return data;
+  }
+
   async removeForEmployer(id: string, actor: AuthUserPayload) {
     const doc = await this.model.findById(id).populate('company', 'user').exec();
     if (!doc) throw new NotFoundException('Không tìm thấy tin tuyển dụng');

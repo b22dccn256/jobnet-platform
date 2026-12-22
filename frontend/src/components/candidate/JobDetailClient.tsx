@@ -242,7 +242,21 @@ export default function JobDetailClient({
 
       {/* Breadcrumb bar matching Hình 3.4 */}
       <div className="job-detail-topbar">
-        <button type="button" className="job-detail-back" onClick={() => router.back()}>
+        <button
+          type="button"
+          className="job-detail-back"
+          onClick={() => {
+            if (typeof window !== 'undefined' && window.history.length > 1) {
+              const sameOriginReferrer =
+                !document.referrer || document.referrer.startsWith(window.location.origin);
+              if (sameOriginReferrer) {
+                router.back();
+                return;
+              }
+            }
+            router.push('/jobs');
+          }}
+        >
           <ArrowLeftOutlined /> {tr('Quay lại', 'Back')}
         </button>
         <div className="job-detail-crumb">

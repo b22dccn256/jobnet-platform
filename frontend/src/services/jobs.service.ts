@@ -31,6 +31,27 @@ export interface UpsertJobPayload {
   deadline?: string;
 }
 
+export interface ParsedJdResponse {
+  filename: string;
+  text: string;
+  mode: 'llm' | 'fallback';
+  parsed: {
+    title?: string | null;
+    categoryHint?: string | null;
+    location?: string | null;
+    workMode?: 'onsite' | 'remote' | 'hybrid' | null;
+    level?: 'intern' | 'junior' | 'middle' | 'senior' | null;
+    education?: string | null;
+    salaryMin?: number | null;
+    salaryMax?: number | null;
+    deadline?: string | null;
+    skills?: string[];
+    description?: string | null;
+    requirements?: string | null;
+    benefits?: string | null;
+  };
+}
+
 export const jobsService = {
   getJobs: (params?: JobQueryFilter) =>
     api.get<PaginatedResponse<Job>>('/jobs', { params }).then((res) => res.data),
@@ -57,4 +78,15 @@ export const jobsService = {
 
   deleteJob: (id: string) =>
     api.delete(`/jobs/${id}`).then((res) => res.data),
+
+  parseJdFile: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api
+      .post<ParsedJdResponse>('/jobs/parse-jd', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 35000,
+      })
+      .then((res) => res.data);
+  },
 };
