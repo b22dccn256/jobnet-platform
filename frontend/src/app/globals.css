@@ -925,7 +925,10 @@ button {
    Auth pages
    ========================================================================== */
 .auth-shell {
-  padding-block: clamp(24px, 5vw, 64px);
+  min-height: calc(100vh - 72px);
+  display: flex;
+  align-items: center;
+  padding-block: 20px;
 }
 
 .auth-shell__inner {

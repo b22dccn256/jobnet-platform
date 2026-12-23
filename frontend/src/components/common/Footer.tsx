@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Modal } from 'antd';
 import {
   EnvironmentOutlined,
@@ -94,10 +95,26 @@ const SUPPORT_DOCS: Array<{
   },
 ];
 
+const HIDDEN_FOOTER_PREFIXES = [
+  '/admin',
+  '/employer',
+  '/chatbot',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+];
+
 export default function AppFooter() {
+  const pathname = usePathname();
   const { lang, tr } = useLanguage();
   const [activeDoc, setActiveDoc] = useState<SupportDocKey | null>(null);
   const currentDoc = SUPPORT_DOCS.find((d) => d.key === activeDoc) || null;
+
+  if (pathname && HIDDEN_FOOTER_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+    return null;
+  }
 
   return (
     <footer className="site-footer">

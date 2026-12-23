@@ -128,8 +128,9 @@ export default function EmployerJobsPage() {
             },
             {
               title: tr('Thao tác', 'Actions'),
+              width: 220,
               render: (_, r) => (
-                <Space wrap>
+                <Space size={6} style={{ whiteSpace: 'nowrap' }}>
                   <Link href={`/employer/jobs/${r._id}`}>
                     <Button size="small">{tr('Sửa', 'Edit')}</Button>
                   </Link>

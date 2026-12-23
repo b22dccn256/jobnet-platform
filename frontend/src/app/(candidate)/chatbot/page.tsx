@@ -118,7 +118,15 @@ export default function ChatbotPage() {
   };
 
   return (
-    <div className="container section">
+    <div
+      className="container section"
+      style={{
+        minHeight: 'calc(100vh - 72px)',
+        display: 'flex',
+        flexDirection: 'column',
+        paddingBottom: 24,
+      }}
+    >
       <div className="section__head">
         <div>
           <h1 className="section__title">
@@ -161,7 +169,10 @@ export default function ChatbotPage() {
         </Space>
       </div>
 
-      <Card style={{ borderRadius: 16 }}>
+      <Card
+        style={{ borderRadius: 16, flex: 1, display: 'flex', flexDirection: 'column' }}
+        styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 } }}
+      >
         <div style={{ marginBottom: 14 }}>
           <Space wrap style={{ width: '100%' }}>
             {samplePrompts.map((p) => (
@@ -188,8 +199,8 @@ export default function ChatbotPage() {
         <div
           ref={listRef}
           style={{
-            minHeight: 340,
-            maxHeight: 520,
+            flex: 1,
+            minHeight: 300,
             overflowY: 'auto',
             overflowX: 'hidden',
             padding: 16,

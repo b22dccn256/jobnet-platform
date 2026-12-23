@@ -237,31 +237,29 @@ export default function AdminPackagesPage() {
           <Form.Item name="featuresText" label={tr('Quyền lợi (phân cách bởi dấu phẩy)', 'Features (comma-separated)')}>
             <Input placeholder={tr('Đăng tối đa 15 tin, Mở khóa gợi ý ứng viên 105 điểm', 'Up to 15 job posts, Unlock 105-point candidate matching')} />
           </Form.Item>
-          <div className="form-grid-2">
-            <Form.Item
-              name="allowCandidateSuggestion"
-              label={tr('Mở khóa Gợi ý ứng viên thông minh (chuẩn 105đ)', 'Unlock Smart Candidate Matching (standard 105pt)')}
-              valuePropName="checked"
-              initialValue={true}
-            >
-              <Switch checkedChildren={tr('Có', 'Yes')} unCheckedChildren={tr('Không', 'No')} />
-            </Form.Item>
-            <Form.Item
-              name="allowCustomWeights"
-              label={tr('Mở khóa Tùy chỉnh đầu điểm 9 tiêu chí (Gói Pro)', 'Unlock Custom 9-Criteria Weights (Pro)')}
-              valuePropName="checked"
-              initialValue={false}
-            >
-              <Switch
-                checkedChildren={tr('Bật (Pro)', 'On (Pro)')}
-                unCheckedChildren={tr('Tắt', 'Off')}
-                onChange={(checked) => {
-                  if (checked) {
-                    form.setFieldValue('allowCandidateSuggestion', true);
-                  }
-                }}
-              />
-            </Form.Item>
+          <div className="form-grid-2" style={{ marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Form.Item name="allowCandidateSuggestion" valuePropName="checked" initialValue={true} noStyle>
+                <Switch />
+              </Form.Item>
+              <span style={{ fontWeight: 500, color: '#0f172a' }}>
+                {tr('Mở khóa Gợi ý ứng viên thông minh (chuẩn 105đ)', 'Unlock Smart Candidate Matching (standard 105pt)')}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Form.Item name="allowCustomWeights" valuePropName="checked" initialValue={false} noStyle>
+                <Switch
+                  onChange={(checked) => {
+                    if (checked) {
+                      form.setFieldValue('allowCandidateSuggestion', true);
+                    }
+                  }}
+                />
+              </Form.Item>
+              <span style={{ fontWeight: 500, color: '#0f172a' }}>
+                {tr('Mở khóa Tùy chỉnh đầu điểm 9 tiêu chí (Gói Pro)', 'Unlock Custom 9-Criteria Weights (Pro)')}
+              </span>
+            </div>
           </div>
           <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={createMutation.isPending}>
             {tr('Tạo gói dịch vụ', 'Create package')}
@@ -290,11 +288,11 @@ export default function AdminPackagesPage() {
                   },
                 ]),
             {
-              title: '',
-              width: 52,
-              align: 'center' as const,
+              title: tr('Thao tác', 'Actions'),
+              width: 100,
+              align: 'right' as const,
               render: (_, r) => (
-                <Space direction="vertical" size={8}>
+                <Space size={8} style={{ whiteSpace: 'nowrap' }}>
                   <Button
                     size="small"
                     aria-label={tr('Chỉnh sửa gói dịch vụ', 'Edit package')}

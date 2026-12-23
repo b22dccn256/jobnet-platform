@@ -143,9 +143,10 @@ export default function AdminCategoriesPage() {
             },
             {
               title: tr('Thao tác', 'Actions'),
-              width: 140,
+              width: 170,
+              align: 'right',
               render: (_, r) => (
-                <Space>
+                <Space size={6} style={{ whiteSpace: 'nowrap' }}>
                   <Button
                     size="small"
                     icon={<EditOutlined />}

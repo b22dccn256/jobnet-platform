@@ -108,8 +108,10 @@ export default function AdminJobsModerationPage() {
             },
             {
               title: tr('Xét duyệt', 'Review'),
+              width: 210,
+              align: 'right',
               render: (_, r) => (
-                <Space>
+                <Space size={6} style={{ whiteSpace: 'nowrap' }}>
                   {r.status !== 'approved' && (
                     <Button
                       type="primary"

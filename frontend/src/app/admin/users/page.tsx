@@ -153,6 +153,7 @@ export default function AdminUsersPage() {
             {
               title: tr('Thao tác', 'Actions'),
               width: 110,
+              align: 'right',
               render: (_, r) => {
                 const isSelf = r._id === currentUser?.id;
                 return (
