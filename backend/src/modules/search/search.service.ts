@@ -161,10 +161,35 @@ export class SearchService implements OnModuleInit {
     }
   }
 
+  private buildMongoActiveDeadlineClause(now = new Date()): Record<string, unknown> {
+    return {
+      $or: [
+        { deadline: { $exists: false } },
+        { deadline: null },
+        { deadline: { $gte: now } },
+      ],
+    };
+  }
+
+  private buildEsActiveDeadlineFilter(nowIso = new Date().toISOString()): Record<string, unknown> {
+    return {
+      bool: {
+        should: [
+          { bool: { must_not: { exists: { field: 'deadline' } } } },
+          { range: { deadline: { gte: nowIso } } },
+        ],
+        minimum_should_match: 1,
+      },
+    };
+  }
+
   private async syncApprovedFromMongo() {
     const docs = await this.connection
       .collection('jobs')
-      .find({ status: JobStatus.Approved })
+      .find({
+        status: JobStatus.Approved,
+        ...this.buildMongoActiveDeadlineClause(),
+      })
       .toArray();
     if (docs.length === 0) return { indexed: 0 };
 
@@ -285,7 +310,10 @@ export class SearchService implements OnModuleInit {
 
     try {
       const must: Record<string, unknown>[] = [];
-      const filterClauses: Record<string, unknown>[] = [{ term: { status: JobStatus.Approved } }];
+      const filterClauses: Record<string, unknown>[] = [
+        { term: { status: JobStatus.Approved } },
+        this.buildEsActiveDeadlineFilter(),
+      ];
 
       if (q?.trim()) {
         must.push({
@@ -357,7 +385,10 @@ export class SearchService implements OnModuleInit {
   private async searchFallbackMongo(q: string, filters: SearchJobsDto) {
     const page = filters.page || 1;
     const limit = filters.limit || 10;
-    const andConditions: Record<string, unknown>[] = [{ status: JobStatus.Approved }];
+    const andConditions: Record<string, unknown>[] = [
+      { status: JobStatus.Approved },
+      this.buildMongoActiveDeadlineClause(),
+    ];
 
     if (q?.trim()) {
       const regex = new RegExp(escapeRegex(q.trim()), 'i');
@@ -426,7 +457,13 @@ export class SearchService implements OnModuleInit {
     const regex = new RegExp(escapeRegex(clean), 'i');
     const docs = await this.connection
       .collection('jobs')
-      .find({ status: JobStatus.Approved, $or: [{ title: regex }, { skills: regex }] })
+      .find({
+        status: JobStatus.Approved,
+        $and: [
+          this.buildMongoActiveDeadlineClause(),
+          { $or: [{ title: regex }, { skills: regex }] },
+        ],
+      })
       .project<{ title?: string; skills?: string[] }>({ title: 1, skills: 1 })
       .limit(8)
       .toArray();
@@ -465,7 +502,10 @@ export class SearchService implements OnModuleInit {
         _source: ['title', 'skills'],
         query: {
           bool: {
-            filter: [{ term: { status: JobStatus.Approved } }],
+            filter: [
+              { term: { status: JobStatus.Approved } },
+              this.buildEsActiveDeadlineFilter(),
+            ],
             should: [
               { match_phrase_prefix: { title: clean } },
               { match_phrase_prefix: { skills: clean } },

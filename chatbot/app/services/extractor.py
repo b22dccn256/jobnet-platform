@@ -305,6 +305,28 @@ CONVERSATIONAL_FOLLOWUP_HINTS = (
     "sure",
 )
 
+TOPIC_RESET_HINTS = (
+    "viec khac",
+    "cong viec khac",
+    "nganh khac",
+    "vi tri khac",
+    "doi chu de",
+    "doi nganh",
+    "chuyen sang",
+    "khong phai viec nay",
+    "khong phai nganh nay",
+    "bo qua cai cu",
+    "bo qua lich su",
+    "tim cai khac",
+    "tim nganh khac",
+    "other job",
+    "different job",
+    "another job",
+    "another role",
+    "new topic",
+    "change topic",
+)
+
 
 def extract_filters(message: str, history: list[dict] | None = None) -> dict:
     """Trích vị trí, kỹ năng, địa điểm, lương, cấp độ (hỗ trợ kế thừa ngữ cảnh hội thoại nhiều lượt)."""
@@ -319,8 +341,11 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
         category=category,
     )
 
+    is_topic_reset = any(h in norm_text for h in TOPIC_RESET_HINTS)
+
     is_meta_conversation = bool(
-        not skills
+        not is_topic_reset
+        and not skills
         and not location
         and not salary_min
         and not level
@@ -331,7 +356,8 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
     is_conversational_reply = bool(
         is_meta_conversation
         or (
-            history
+            not is_topic_reset
+            and history
             and not skills
             and not location
             and not salary_min
@@ -347,7 +373,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
         intent = "career_advice"
 
     # Kế thừa ngữ cảnh từ các câu hỏi gần nhất của user nếu câu hiện tại là câu hỏi nối tiếp
-    if history and (not skills or not location or not category):
+    if not is_topic_reset and history and (not skills or not location or not category):
         recent_user_msgs = [
             str(m.get("content") or "")
             for m in reversed(history[-6:])
@@ -394,7 +420,7 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
                 if skills and location:
                     break
 
-    clean_tokens = [] if is_conversational_reply else clean_keyword_tokens(norm_text)
+    clean_tokens = [] if (is_conversational_reply or is_topic_reset) else clean_keyword_tokens(norm_text)
     result = {
         "keyword": " ".join(clean_tokens),
         "skills": skills,
@@ -404,11 +430,13 @@ def extract_filters(message: str, history: list[dict] | None = None) -> dict:
         "category": category,
         "intent": intent,
         "is_meta_conversation": is_meta_conversation,
+        "is_topic_reset": is_topic_reset,
     }
 
     # Nếu rule-based không trích được tiêu chí cụ thể nào và đang tìm việc mới thì nhờ LLM phân tích thêm
     if (
         not is_conversational_reply
+        and not is_topic_reset
         and not skills
         and not location
         and not salary_min

@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { JobStatus } from '../../common/enums/job-status.enum';
 import { Role } from '../../common/enums/role.enum';
@@ -305,6 +306,35 @@ export class JobService {
       .exec();
     await this.safeRemoveFromSearch(id);
     return updated;
+  }
+
+  /** Tự động đóng các tin tuyển dụng đã duyệt nhưng quá hạn nộp hồ sơ (mỗi giờ). */
+  @Cron(CronExpression.EVERY_HOUR)
+  async closeExpiredJobs(now = new Date()) {
+    const expiredJobs = await this.model
+      .find({
+        status: JobStatus.Approved,
+        deadline: { $ne: null, $lt: now },
+      })
+      .select('_id')
+      .lean()
+      .exec();
+
+    if (expiredJobs.length === 0) {
+      return { closedCount: 0 };
+    }
+
+    const ids = expiredJobs.map((j) => j._id);
+    await this.model
+      .updateMany({ _id: { $in: ids } }, { $set: { status: JobStatus.Closed } })
+      .exec();
+
+    for (const id of ids) {
+      await this.safeRemoveFromSearch(String(id));
+    }
+
+    this.logger.log(`Closed ${ids.length} expired job posting(s).`);
+    return { closedCount: ids.length };
   }
 
   async parseJdFile(file?: Express.Multer.File) {

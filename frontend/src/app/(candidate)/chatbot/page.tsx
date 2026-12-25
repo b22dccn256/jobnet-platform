@@ -121,13 +121,16 @@ export default function ChatbotPage() {
     <div
       className="container section"
       style={{
-        minHeight: 'calc(100vh - 72px)',
+        height: 'calc(100vh - 72px)',
+        maxHeight: 'calc(100vh - 72px)',
+        overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
-        paddingBottom: 24,
+        paddingTop: 20,
+        paddingBottom: 20,
       }}
     >
-      <div className="section__head">
+      <div className="section__head" style={{ flexShrink: 0, marginBottom: 14 }}>
         <div>
           <h1 className="section__title">
             <RobotOutlined style={{ color: '#2563eb' }} /> {tr('Trợ lý AI hỗ trợ tìm việc', 'AI Job Search Assistant')}
@@ -170,10 +173,25 @@ export default function ChatbotPage() {
       </div>
 
       <Card
-        style={{ borderRadius: 16, flex: 1, display: 'flex', flexDirection: 'column' }}
-        styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 } }}
+        style={{
+          borderRadius: 16,
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+        styles={{
+          body: {
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          },
+        }}
       >
-        <div style={{ marginBottom: 14 }}>
+        <div style={{ marginBottom: 14, flexShrink: 0 }}>
           <Space wrap style={{ width: '100%' }}>
             {samplePrompts.map((p) => (
               <Tag
@@ -200,9 +218,10 @@ export default function ChatbotPage() {
           ref={listRef}
           style={{
             flex: 1,
-            minHeight: 300,
+            minHeight: 0,
             overflowY: 'auto',
             overflowX: 'hidden',
+            overscrollBehavior: 'contain',
             padding: 16,
             borderRadius: 12,
             background: '#f8fafc',
@@ -257,7 +276,7 @@ export default function ChatbotPage() {
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
           <Input
             ref={inputRef}
             size="large"

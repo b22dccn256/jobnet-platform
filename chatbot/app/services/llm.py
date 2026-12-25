@@ -146,6 +146,7 @@ def generate_reply(
     market_summary: str = "",
     lang: str | None = None,
     is_meta_conversation: bool = False,
+    is_topic_reset: bool = False,
 ) -> str:
     msg_lower = message.lower()
     if any(k in msg_lower for k in ("tiếng việt", "tieng viet", "vietnamese")):
@@ -157,6 +158,13 @@ def generate_reply(
     else:
         is_en = str(lang or "").upper() == "EN"
         lang_hint = "English" if is_en else "Tiếng Việt (hoặc theo ngôn ngữ của câu hỏi)"
+
+    if is_topic_reset and not jobs:
+        return (
+            "Got it! Let's start fresh. What new role, skills, location, or salary range would you like to look for?"
+            if is_en
+            else "Đã rõ! Mình chuyển sang tìm kiếm mới nhé. Bạn đang muốn tìm vị trí, ngành nghề, kỹ năng, địa điểm hay mức lương nào?"
+        )
 
     groq_key, _ = _resolve_groq_config()
 
@@ -198,6 +206,13 @@ def generate_reply(
 
 def extract_with_llm(message: str) -> dict:
     """Cơ chế dự phòng: gọi Groq LLaMA 3.3 trích xuất JSON {keyword, skills, location, salary_min, level}."""
+    if is_topic_reset and not jobs:
+        return (
+            "Got it! Let's start fresh. What new role, skills, location, or salary range would you like to look for?"
+            if is_en
+            else "Đã rõ! Mình chuyển sang tìm kiếm mới nhé. Bạn đang muốn tìm vị trí, ngành nghề, kỹ năng, địa điểm hay mức lương nào?"
+        )
+
     groq_key, _ = _resolve_groq_config()
     if not groq_key or not message.strip():
         return {}

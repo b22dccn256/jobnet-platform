@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { Alert, Button, Card, Form, Input, InputNumber, Select, Upload, message } from 'antd';
-import { FileTextOutlined, UploadOutlined } from '@ant-design/icons';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Alert, Button, Card, Form, Input, InputNumber, Modal, Select, Upload, message } from 'antd';
+import { ExclamationCircleOutlined, FileTextOutlined, UploadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { getErrorMessage } from '@/lib/error';
 import { localizeCategoryName } from '@/lib/format';
@@ -18,13 +19,84 @@ interface Props {
 }
 
 export default function JobEditorForm({ initialJob, submitting, disabled = false, onSubmit }: Props) {
+  const router = useRouter();
   const { lang, tr } = useLanguage();
   const [form] = Form.useForm();
   const [parsingJd, setParsingJd] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const submittedRef = useRef(false);
+  const isCreateMode = !initialJob;
+  const shouldWarnLeave = isCreateMode && isDirty && !submittedRef.current;
+
   const { data: categories, isLoading: categoriesLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: () => jobsService.getCategories(),
   });
+
+  useEffect(() => {
+    if (!shouldWarnLeave) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+
+    const handleDocumentClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+
+      const rawHref = anchor.getAttribute('href');
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) {
+        return;
+      }
+
+      const nextUrl = new URL(anchor.href, window.location.href);
+      if (
+        nextUrl.origin === window.location.origin &&
+        nextUrl.pathname === window.location.pathname &&
+        nextUrl.search === window.location.search
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      Modal.confirm({
+        title: tr('Xác nhận rời khỏi trang đăng tin?', 'Leave new job posting page?'),
+        icon: <ExclamationCircleOutlined />,
+        content: tr(
+          'Bạn đang có thông tin chưa lưu. Nếu chuyển sang trang khác, toàn bộ thông tin đang điền sẽ bị xóa bỏ.',
+          'You have unsaved changes. If you leave this page, all entered information will be cleared.',
+        ),
+        okText: tr('Rời đi & xóa thông tin', 'Leave & discard'),
+        okButtonProps: { danger: true },
+        cancelText: tr('Ở lại tiếp tục', 'Stay here'),
+        onOk: () => {
+          submittedRef.current = true;
+          form.resetFields();
+          setIsDirty(false);
+          if (nextUrl.origin === window.location.origin) {
+            router.push(`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
+          } else {
+            window.location.href = nextUrl.href;
+          }
+        },
+      });
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('click', handleDocumentClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('click', handleDocumentClick, true);
+    };
+  }, [shouldWarnLeave, form, router, tr]);
 
   const handleImportJd = async (file: File) => {
     setParsingJd(true);
@@ -61,6 +133,9 @@ export default function JobEditorForm({ initialJob, submitting, disabled = false
       }
 
       form.setFieldsValue(nextValues);
+      if (Object.keys(nextValues).length > 0) {
+        setIsDirty(true);
+      }
       message.success(
         res.mode === 'llm'
           ? tr(
@@ -147,6 +222,11 @@ export default function JobEditorForm({ initialJob, submitting, disabled = false
         form={form}
         layout="vertical"
         disabled={disabled}
+        onValuesChange={() => {
+          if (isCreateMode && !isDirty) {
+            setIsDirty(true);
+          }
+        }}
         initialValues={{
           title: initialJob?.title,
           category: initialCategory,
@@ -163,6 +243,8 @@ export default function JobEditorForm({ initialJob, submitting, disabled = false
           benefits: initialJob?.benefits,
         }}
         onFinish={(values) => {
+          submittedRef.current = true;
+          setIsDirty(false);
           const skills = String(values.skillsText || '')
             .split(',')
             .map((s) => s.trim())

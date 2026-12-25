@@ -20,21 +20,41 @@ def chat():
     filters = extract_filters(message, history=history)
     intent = filters.get("intent", "job_search")
     is_meta = bool(filters.get("is_meta_conversation"))
-    should_search_jobs = not is_meta and intent == "job_search"
+    is_topic_reset = bool(filters.get("is_topic_reset"))
+    has_structured_criteria = bool(
+        filters.get("skills")
+        or filters.get("location")
+        or filters.get("level")
+        or filters.get("salary_min")
+        or filters.get("category")
+    )
+    should_search_jobs = (
+        not is_meta
+        and intent == "job_search"
+        and (not is_topic_reset or has_structured_criteria)
+    )
     jobs = search_jobs(filters) if should_search_jobs else []
     market_summary = (
         get_market_summary()
-        if (not is_meta and intent in ("market_salary", "career_advice"))
+        if (not is_meta and not is_topic_reset and intent in ("market_salary", "career_advice"))
         else ""
     )
+    # Khi người dùng chủ động đổi chủ đề hoặc nêu rõ kỹ năng/ngành mới, bỏ lịch sử cũ để tránh nhiễu ngữ cảnh
+    is_fresh_topic = is_topic_reset or (
+        not is_meta
+        and intent == "job_search"
+        and bool(filters.get("skills") or filters.get("category"))
+    )
+    effective_history = [] if is_fresh_topic else history
     reply = generate_reply(
         message,
         jobs,
-        history,
+        effective_history,
         intent=intent,
         market_summary=market_summary,
         lang=lang,
         is_meta_conversation=is_meta,
+        is_topic_reset=is_topic_reset and not has_structured_criteria,
     )
 
     return jsonify({"reply": reply, "filters": filters, "jobs": jobs})
