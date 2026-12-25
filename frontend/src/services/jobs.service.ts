@@ -84,7 +84,6 @@ export const jobsService = {
     formData.append('file', file);
     return api
       .post<ParsedJdResponse>('/jobs/parse-jd', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
         timeout: 35000,
       })
       .then((res) => res.data);

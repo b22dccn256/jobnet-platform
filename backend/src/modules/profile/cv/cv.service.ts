@@ -236,4 +236,276 @@ export class CvService {
       }
     }
   }
+
+  async parseCvFile(file?: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn file CV (.pdf, .docx, .txt hoặc .md)');
+    }
+    const lowerName = (file.originalname || '').toLowerCase();
+    const allowed = ['.pdf', '.docx', '.txt', '.md'];
+    if (!allowed.some((ext) => lowerName.endsWith(ext))) {
+      throw new BadRequestException('Chỉ hỗ trợ file .pdf, .docx, .txt hoặc .md');
+    }
+
+    const chatbotBase = (
+      this.cfg.get<string>('CHATBOT_URL') ||
+      process.env.CHATBOT_URL ||
+      'http://localhost:8000'
+    ).replace(/\/+$/, '');
+    const form = new FormData();
+    const bytes = new Uint8Array(file.buffer);
+    form.append(
+      'file',
+      new Blob([bytes], { type: file.mimetype || 'application/octet-stream' }),
+      file.originalname || 'cv.txt',
+    );
+
+    let res: Response;
+    try {
+      res = await fetch(`${chatbotBase}/parse-cv`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (error) {
+      const err = error as Error;
+      this.logger.warn(`CV parser service unreachable: ${err.message}`);
+      const isTimeout = err.name === 'TimeoutError' || /timeout|abort/i.test(err.message);
+      throw new BadRequestException(
+        isTimeout
+          ? 'Quá thời gian bóc tách file CV (có thể do PDF nặng hoặc AI phản hồi chậm). Vui lòng thử lại hoặc dùng file .docx / .txt.'
+          : 'Dịch vụ bóc tách CV (Flask Chatbot) hiện chưa chạy. Vui lòng khởi động lại npm run dev.',
+      );
+    }
+
+    const data = (await res.json().catch(() => null)) as {
+      error?: string;
+      filename?: string;
+      parsed?: Record<string, unknown>;
+      mode?: string;
+    } | null;
+
+    if (!res.ok) {
+      this.logger.warn(
+        `CV parser returned HTTP ${res.status}: ${data?.error || 'non-JSON response (check if Flask reloaded /parse-cv)'}`,
+      );
+      throw new BadRequestException(data?.error || 'Không thể bóc tách nội dung từ file CV này');
+    }
+    return data;
+  }
+
+  private parseOptionalDate(val: unknown): Date | undefined {
+    if (typeof val !== 'string' || !val.trim()) return undefined;
+    const d = new Date(val.trim());
+    return Number.isNaN(d.getTime()) ? undefined : d;
+  }
+
+  async applyParsedCv(
+    userId: string,
+    parsed: Record<string, unknown>,
+    replaceExisting = false,
+  ): Promise<CandidateCvData> {
+    const user = await this.userModel.findById(userId).exec();
+    if (!user) throw new NotFoundException('Không tìm thấy ứng viên');
+    if (user.role !== Role.Candidate) {
+      throw new BadRequestException('Tài khoản này không phải là ứng viên');
+    }
+
+    const userObjectId = new Types.ObjectId(userId);
+    const str = (v: unknown, max = 500) =>
+      typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
+
+    const userUpdates: Record<string, unknown> = {};
+    const fullName = str(parsed.fullName, 120);
+    const phone = str(parsed.phone, 30);
+    const address = str(parsed.address, 200);
+    const website = str(parsed.website, 250);
+    const bio = str(parsed.bio, 1000);
+    const desiredTitle = str(parsed.desiredTitle, 140);
+    const desiredLocation = str(parsed.desiredLocation, 120);
+    const desiredLevel =
+      typeof parsed.desiredLevel === 'string' &&
+      ['intern', 'junior', 'middle', 'senior'].includes(parsed.desiredLevel)
+        ? parsed.desiredLevel
+        : undefined;
+    const desiredSalaryMin =
+      typeof parsed.desiredSalaryMin === 'number' &&
+      Number.isFinite(parsed.desiredSalaryMin) &&
+      parsed.desiredSalaryMin > 0
+        ? Math.round(parsed.desiredSalaryMin)
+        : undefined;
+
+    if (fullName && (replaceExisting || !user.fullName)) userUpdates.fullName = fullName;
+    if (phone && (replaceExisting || !user.phone)) userUpdates.phone = phone;
+    if (address && (replaceExisting || !user.address)) userUpdates.address = address;
+    if (website && (replaceExisting || !user.website)) userUpdates.website = website;
+    if (bio && (replaceExisting || !user.bio)) userUpdates.bio = bio;
+    if (desiredTitle && (replaceExisting || !user.desiredTitle)) userUpdates.desiredTitle = desiredTitle;
+    if (desiredLocation && (replaceExisting || !user.desiredLocation)) {
+      userUpdates.desiredLocation = desiredLocation;
+    }
+    if (desiredLevel && (replaceExisting || !user.desiredLevel)) userUpdates.desiredLevel = desiredLevel;
+    if (desiredSalaryMin && (replaceExisting || !user.desiredSalaryMin)) {
+      userUpdates.desiredSalaryMin = desiredSalaryMin;
+    }
+
+    if (Array.isArray(parsed.skills)) {
+      const incoming = parsed.skills
+        .map((s) => (typeof s === 'string' ? s.trim() : ''))
+        .filter(Boolean);
+      if (incoming.length > 0) {
+        const base = replaceExisting ? [] : user.skills || [];
+        const seen = new Set(base.map((s) => s.toLowerCase()));
+        const merged = [...base];
+        for (const sk of incoming) {
+          if (!seen.has(sk.toLowerCase())) {
+            seen.add(sk.toLowerCase());
+            merged.push(sk);
+          }
+        }
+        userUpdates.skills = merged;
+      }
+    }
+
+    if (Object.keys(userUpdates).length > 0) {
+      await this.userModel.findByIdAndUpdate(userId, { $set: userUpdates }).exec();
+    }
+
+    const workExps = Array.isArray(parsed.workExperiences)
+      ? (parsed.workExperiences as Array<Record<string, unknown>>)
+      : [];
+    if (workExps.length > 0) {
+      if (replaceExisting) {
+        await this.workExperienceModel.deleteMany({ user: userObjectId }).exec();
+      }
+      const existing = replaceExisting
+        ? []
+        : await this.workExperienceModel.find({ user: userObjectId }).select('company position').lean().exec();
+      const existingKeys = new Set(
+        existing.map((e) => `${(e.company || '').toLowerCase()}|${(e.position || '').toLowerCase()}`),
+      );
+      const toInsert = [];
+      for (const w of workExps.slice(0, 15)) {
+        const company = str(w.company, 150) || 'Công ty';
+        const position = str(w.position, 150) || 'Nhân viên';
+        const key = `${company.toLowerCase()}|${position.toLowerCase()}`;
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          toInsert.push({
+            user: userObjectId,
+            company,
+            position,
+            startDate: this.parseOptionalDate(w.startDate),
+            endDate: this.parseOptionalDate(w.endDate),
+            description: str(w.description, 1500) || '',
+          });
+        }
+      }
+      if (toInsert.length > 0) {
+        await this.workExperienceModel.insertMany(toInsert);
+      }
+    }
+
+    const educations = Array.isArray(parsed.educations)
+      ? (parsed.educations as Array<Record<string, unknown>>)
+      : [];
+    if (educations.length > 0) {
+      if (replaceExisting) {
+        await this.educationModel.deleteMany({ user: userObjectId }).exec();
+      }
+      const existing = replaceExisting
+        ? []
+        : await this.educationModel.find({ user: userObjectId }).select('school major').lean().exec();
+      const existingKeys = new Set(
+        existing.map((e) => `${(e.school || '').toLowerCase()}|${(e.major || '').toLowerCase()}`),
+      );
+      const toInsert = [];
+      for (const e of educations.slice(0, 10)) {
+        const school = str(e.school, 180) || '';
+        const major = str(e.major, 150) || '';
+        if (!school && !major) continue;
+        const key = `${school.toLowerCase()}|${major.toLowerCase()}`;
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          toInsert.push({
+            user: userObjectId,
+            school,
+            major,
+            degree: str(e.degree, 120) || 'Đại học',
+            startDate: this.parseOptionalDate(e.startDate),
+            endDate: this.parseOptionalDate(e.endDate),
+          });
+        }
+      }
+      if (toInsert.length > 0) {
+        await this.educationModel.insertMany(toInsert);
+      }
+    }
+
+    const projects = Array.isArray(parsed.projects)
+      ? (parsed.projects as Array<Record<string, unknown>>)
+      : [];
+    if (projects.length > 0) {
+      if (replaceExisting) {
+        await this.projectModel.deleteMany({ user: userObjectId }).exec();
+      }
+      const existing = replaceExisting
+        ? []
+        : await this.projectModel.find({ user: userObjectId }).select('name').lean().exec();
+      const existingKeys = new Set(existing.map((p) => (p.name || '').toLowerCase()));
+      const toInsert = [];
+      for (const p of projects.slice(0, 10)) {
+        const name = str(p.name, 160);
+        if (!name) continue;
+        const key = name.toLowerCase();
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          toInsert.push({
+            user: userObjectId,
+            name,
+            description: str(p.description, 1200) || '',
+            technologies: Array.isArray(p.technologies)
+              ? p.technologies.map((t) => (typeof t === 'string' ? t.trim() : '')).filter(Boolean)
+              : [],
+            url: str(p.url, 300) || '',
+          });
+        }
+      }
+      if (toInsert.length > 0) {
+        await this.projectModel.insertMany(toInsert);
+      }
+    }
+
+    const languages = Array.isArray(parsed.languages)
+      ? (parsed.languages as Array<Record<string, unknown>>)
+      : [];
+    if (languages.length > 0) {
+      if (replaceExisting) {
+        await this.languageModel.deleteMany({ user: userObjectId }).exec();
+      }
+      const existing = replaceExisting
+        ? []
+        : await this.languageModel.find({ user: userObjectId }).select('name').lean().exec();
+      const existingKeys = new Set(existing.map((l) => (l.name || '').toLowerCase()));
+      const toInsert = [];
+      for (const l of languages.slice(0, 10)) {
+        const name = str(l.name, 80);
+        if (!name) continue;
+        const key = name.toLowerCase();
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          toInsert.push({
+            user: userObjectId,
+            name,
+            level: str(l.level, 80) || 'Trung cấp',
+          });
+        }
+      }
+      if (toInsert.length > 0) {
+        await this.languageModel.insertMany(toInsert);
+      }
+    }
+
+    return this.getCandidateCv(userId);
+  }
 }

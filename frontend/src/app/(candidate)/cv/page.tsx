@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import {
+  Alert,
   Button,
+  Checkbox,
   Dropdown,
   Empty,
   Form,
@@ -29,6 +31,7 @@ import {
   DownOutlined,
   EditOutlined,
   EyeOutlined,
+  FileTextOutlined,
   GlobalOutlined,
   HeartOutlined,
   PlusOutlined,
@@ -36,6 +39,7 @@ import {
   SafetyCertificateOutlined,
   SwapOutlined,
   TrophyOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CvPaperPreview from '@/components/candidate/CvPaperPreview';
@@ -51,7 +55,7 @@ import {
 } from '@/lib/format';
 import { useLanguage } from '@/providers/LanguageProvider';
 import { authService } from '@/services/auth.service';
-import { cvService, type ProfileSectionName } from '@/services/cv.service';
+import { cvService, type ParsedCvResponse, type ProfileSectionName } from '@/services/cv.service';
 import type { CandidateCvData, CvTemplateType } from '@/types';
 
 const SUB_TABS = [
@@ -95,13 +99,50 @@ function CandidateCvContent() {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
+  const [parsingCv, setParsingCv] = useState(false);
+  const [parsedPreview, setParsedPreview] = useState<ParsedCvResponse | null>(null);
+  const [replaceOnImport, setReplaceOnImport] = useState(false);
 
   const { data: cv, isLoading } = useQuery({
     queryKey: ['myCv'],
     queryFn: () => cvService.getMyCv(),
   });
 
-  const invalidateCv = () => queryClient.invalidateQueries({ queryKey: ['myCv'] });
+  const invalidateCv = () => {
+    queryClient.invalidateQueries({ queryKey: ['myCv'] });
+    queryClient.invalidateQueries({ queryKey: ['recommendedJobs'] });
+  };
+
+  const applyParsedCvMutation = useMutation({
+    mutationFn: cvService.applyParsedCv,
+    onSuccess: () => {
+      invalidateCv();
+      setParsedPreview(null);
+      setReplaceOnImport(false);
+      message.success(
+        tr(
+          'Đã cập nhật hồ sơ từ file CV! Hệ thống gợi ý 105 điểm sẽ tự động sử dụng dữ liệu mới này.',
+          'Profile updated from CV file! The 105-point matching engine will now use this data.',
+        ),
+      );
+    },
+    onError: (err) =>
+      message.error(getErrorMessage(err, tr('Không thể lưu dữ liệu CV đã bóc tách', 'Could not apply parsed CV'))),
+  });
+
+  const handleImportCvFile = async (file: File) => {
+    setParsingCv(true);
+    try {
+      const res = await cvService.parseCvFile(file);
+      setParsedPreview(res);
+    } catch (err) {
+      message.error(
+        getErrorMessage(err, tr('Không thể bóc tách nội dung từ file CV', 'Could not parse CV file')),
+      );
+    } finally {
+      setParsingCv(false);
+    }
+  };
 
   const settingsMutation = useMutation({
     mutationFn: cvService.updateSettings,
@@ -356,6 +397,24 @@ function CandidateCvContent() {
             </div>
 
             <div className="cv-hero__actions">
+              <Upload
+                accept=".pdf,.docx,.txt,.md"
+                showUploadList={false}
+                disabled={parsingCv}
+                beforeUpload={(file) => {
+                  void handleImportCvFile(file as unknown as File);
+                  return false;
+                }}
+              >
+                <Button
+                  icon={<UploadOutlined />}
+                  loading={parsingCv}
+                  className="cv-hero__ghost-btn"
+                  style={{ height: 'auto' }}
+                >
+                  {tr('Import file CV', 'Import CV file')}
+                </Button>
+              </Upload>
               <button type="button" className="cv-hero__ghost-btn" onClick={handleCopyShareLink}>
                 <CopyOutlined /> {tr('Sao chép liên kết', 'Copy link')}
               </button>
@@ -1611,6 +1670,138 @@ function CandidateCvContent() {
         <div className="cv-preview-frame">
           <CvPaperPreview cv={cv} template={previewTemplate} />
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(parsedPreview)}
+        onCancel={() => {
+          setParsedPreview(null);
+          setReplaceOnImport(false);
+        }}
+        width={680}
+        title={
+          <Space>
+            <FileTextOutlined style={{ color: '#2563eb' }} />
+            <span>
+              {tr('Xem trước dữ liệu bóc tách từ file CV', 'Preview extracted CV data')}
+            </span>
+          </Space>
+        }
+        okText={tr('Xác nhận lưu vào hồ sơ', 'Save to profile')}
+        cancelText={tr('Hủy', 'Cancel')}
+        confirmLoading={applyParsedCvMutation.isPending}
+        onOk={() => {
+          if (!parsedPreview) return;
+          applyParsedCvMutation.mutate({
+            parsed: parsedPreview.parsed,
+            replaceExisting: replaceOnImport,
+          });
+        }}
+      >
+        {parsedPreview && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <Alert
+              type={parsedPreview.mode === 'llm' ? 'success' : 'info'}
+              showIcon
+              message={
+                parsedPreview.mode === 'llm'
+                  ? tr(
+                      `Đã bóc tách "${parsedPreview.filename}" bằng AI. Kiểm tra nhanh trước khi lưu để hệ thống chấm điểm 105đ chính xác hơn.`,
+                      `Parsed "${parsedPreview.filename}" with AI. Review below before saving to improve 105-point matching.`,
+                    )
+                  : tr(
+                      `Đã đọc "${parsedPreview.filename}" (chế độ cơ bản). Bạn có thể bổ sung thêm sau khi lưu.`,
+                      `Read "${parsedPreview.filename}" (basic mode). You can edit details after saving.`,
+                    )
+              }
+            />
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 13 }}>
+              <div>
+                <strong>{tr('Họ tên:', 'Name:')}</strong> {parsedPreview.parsed.fullName || '—'}
+              </div>
+              <div>
+                <strong>{tr('SĐT:', 'Phone:')}</strong> {parsedPreview.parsed.phone || '—'}
+              </div>
+              <div>
+                <strong>{tr('Vị trí mong muốn:', 'Desired title:')}</strong>{' '}
+                {parsedPreview.parsed.desiredTitle || '—'}
+              </div>
+              <div>
+                <strong>{tr('Cấp bậc / Khu vực:', 'Level / Location:')}</strong>{' '}
+                {[parsedPreview.parsed.desiredLevel, parsedPreview.parsed.desiredLocation]
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
+              </div>
+            </div>
+
+            {parsedPreview.parsed.skills && parsedPreview.parsed.skills.length > 0 && (
+              <div>
+                <div style={{ fontWeight: 600, marginBottom: 6 }}>
+                  {tr('Kỹ năng', 'Skills')} ({parsedPreview.parsed.skills.length})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {parsedPreview.parsed.skills.map((sk) => (
+                    <Tag key={sk} color="blue">
+                      {sk}
+                    </Tag>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <Tag color="geekblue">
+                {tr('Kinh nghiệm:', 'Experiences:')} {parsedPreview.parsed.workExperiences?.length || 0}
+              </Tag>
+              <Tag color="purple">
+                {tr('Học vấn:', 'Education:')} {parsedPreview.parsed.educations?.length || 0}
+              </Tag>
+              <Tag color="cyan">
+                {tr('Dự án:', 'Projects:')} {parsedPreview.parsed.projects?.length || 0}
+              </Tag>
+              <Tag color="green">
+                {tr('Ngoại ngữ:', 'Languages:')} {parsedPreview.parsed.languages?.length || 0}
+              </Tag>
+            </div>
+
+            {parsedPreview.parsed.workExperiences && parsedPreview.parsed.workExperiences.length > 0 && (
+              <div style={{ fontSize: 13 }}>
+                <strong>{tr('Kinh nghiệm trích xuất:', 'Extracted experiences:')}</strong>
+                <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                  {parsedPreview.parsed.workExperiences.slice(0, 4).map((w, i) => (
+                    <li key={i}>
+                      {w.position} — {w.company}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {parsedPreview.parsed.educations && parsedPreview.parsed.educations.length > 0 && (
+              <div style={{ fontSize: 13 }}>
+                <strong>{tr('Học vấn trích xuất:', 'Extracted education:')}</strong>
+                <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                  {parsedPreview.parsed.educations.slice(0, 3).map((e, i) => (
+                    <li key={i}>
+                      {e.school} {e.major ? `— ${e.major}` : ''} ({e.degree})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <Checkbox
+              checked={replaceOnImport}
+              onChange={(e) => setReplaceOnImport(e.target.checked)}
+            >
+              {tr(
+                'Ghi đè dữ liệu cũ (nếu không chọn, hệ thống sẽ gộp thêm thông tin mới và giữ nguyên dữ liệu hiện có)',
+                'Overwrite existing profile data (unchecked = merge new items and keep current data)',
+              )}
+            </Checkbox>
+          </div>
+        )}
       </Modal>
     </div>
   );

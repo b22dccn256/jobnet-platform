@@ -10,6 +10,47 @@ export type ProfileSectionName =
   | 'health'
   | 'other-info';
 
+export interface ParsedCvPayload {
+  fullName?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  website?: string | null;
+  bio?: string | null;
+  desiredTitle?: string | null;
+  desiredLevel?: 'intern' | 'junior' | 'middle' | 'senior' | null;
+  desiredLocation?: string | null;
+  desiredSalaryMin?: number | null;
+  skills?: string[];
+  workExperiences?: Array<{
+    company: string;
+    position: string;
+    startDate?: string | null;
+    endDate?: string | null;
+    description?: string;
+  }>;
+  educations?: Array<{
+    school: string;
+    major: string;
+    degree: string;
+    startDate?: string | null;
+    endDate?: string | null;
+  }>;
+  projects?: Array<{
+    name: string;
+    technologies?: string[];
+    description?: string;
+    url?: string;
+  }>;
+  languages?: Array<{ name: string; level: string }>;
+}
+
+export interface ParsedCvResponse {
+  filename: string;
+  text: string;
+  mode: 'llm' | 'fallback';
+  parsed: ParsedCvPayload;
+}
+
 export const cvService = {
   getMyCv: () => api.get<CandidateCvData>('/cv/me').then((res) => res.data),
 
@@ -67,4 +108,17 @@ export const cvService = {
 
   deleteSectionItem: (section: ProfileSectionName, id: string) =>
     api.delete(`/${section}/${id}`).then((res) => res.data),
+
+  parseCvFile: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api
+      .post<ParsedCvResponse>('/cv/me/parse-file', formData, {
+        timeout: 35000,
+      })
+      .then((res) => res.data);
+  },
+
+  applyParsedCv: (payload: { parsed: ParsedCvPayload; replaceExisting?: boolean }) =>
+    api.post<CandidateCvData>('/cv/me/apply-parsed', payload).then((res) => res.data),
 };
